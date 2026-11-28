@@ -6,6 +6,14 @@ Source: spec.md (approved 28 November 2026), sections 1 to 6. Sections 2 and 3 o
 
 ## 0. Read this first
 
+### 0.0 Open questions for the user (noticed by the PM, not resolved)
+
+The PM raised these while answering Q-1 to Q-12 and did not resolve them. Nothing below is designed for them, and no answer is assumed.
+
+- U-1 If GET /api/config fails, what do O1 and S4 show? O1: is `KeyNotSetBadge` shown on `owner.new`? S4: are owner-situation persona cards shown with `KeyNotSetBadge` and disabled, or enabled? (PM-6 covers only the mode badge.)
+- U-2 An owner-created persona can be opened straight from a `/practice?staff=&lang=&situation=&persona=` URL while the LLM is inactive. That gets around the disabled card on S4 (D-20). What should /practice show in this case?
+- U-3 If the owner leaves O2 by "Peeche" after "Haan", the owner situation has no personas (Q-1, PM-3). Personas cannot be added later and the situation cannot be deleted (spec 1.4), so it stays on O1 with 0 guests for good. Is that acceptable, or should something change?
+
 ### 0.1 IRREVERSIBLE decisions
 
 This design introduces no irreversible decisions. The items below are fixed by the spec (not by this design) and would be costly to change after build, because tests, stored data or user devices depend on them:
@@ -18,26 +26,25 @@ This design introduces no irreversible decisions. The items below are fixed by t
 | Copy keys in spec 3.5 | spec 3.5 | lib/copy.ts and AC-11 depend on them |
 | Attempt shape saved to db.json | spec 2.5 | Stored attempts and D-30 measurement depend on it |
 
-### 0.2 Open questions (behaviour the spec does not define)
+### 0.2 Answered questions Q-1 to Q-12 (from spec-clarifications.md)
 
-These are not designed below. Each place that depends on one is marked "OPEN Q-n". Options are listed only to make answering quick; none is chosen.
+The answers come from spec-clarifications.md and are designed below. Every place that uses one names its source:
+- "spec": answered from spec.md. No decision is needed.
+- "PM decision PM-n": not stated in the spec. These are PM proposals and are **not yet confirmed by the user**. Please confirm or change them.
+- "user decision": decided by the user on 28 November 2026.
 
-- Q-1 "Peeche" on the practice phases and overlays. Spec 3.1 says every screen except S1 has "Peeche". Where does it lead, and what happens to a running call?
-  - S6 (during a call): (a) end the call with `end_button` and save the attempt, (b) discard the call without saving, (c) no Peeche on S6.
-  - S7: (a) back to S4, (b) back to S5 for the same persona.
-  - O2 after "Haan" (situation saved, no personas yet): leaving leaves a situation with no personas, which staff never see. Is that acceptable, or should Peeche be absent in that phase?
-  - N1 to N4 overlays: is Peeche shown on overlays, and does it close the overlay or go to the previous route?
-- Q-2 Mode badge before GET /api/config returns, and if it fails. Spec 3.1 defines only the two loaded texts. Options: (a) show nothing until loaded and nothing on failure, (b) show `badge.demo` until loaded.
-- Q-3 Loading, error and empty states not given in spec 3.3. Spec gives them only for S2 (`common.loading`; `error.load` with `common.retry`). Spec 6 says storage failure on load shows N4 with `error.load`. Which applies to S4 (GET /api/situations), the /practice load (GET /api/situations/:id), O1 (situation list) and O3 (GET /api/dashboard): the inline S2 pattern or the N4 overlay? Also, S2 (no staff), S4 (no situation with a persona) and O1 (no situations) have no empty copy key; none is reachable with the seed. Should they have an empty state, and with which copy?
-- Q-4 Invalid or missing query parameters (unknown `staff`, `lang`, `situation` or `persona`, or a persona not in the situation) on S3, S4 and /practice. What does the user see?
-- Q-5 `call.bannerUnclear` banner lifetime. When is it hidden: when the guest's unclear line ends, at the next clear staff turn, or after a fixed time?
-- Q-6 Unclear staff turns in the caption list. Are they shown as staff bubbles (and if so, styled differently from clear turns)? Does "Yeh nahi bola" apply to an unclear turn?
-- Q-7 Replay buttons on S7 versus the mic. When `result.replayFeedback` or a `result.replay` button is tapped while the coach is speaking or while S7 is listening for "phir se"/"agla": does it cancel the coach, stop the recogniser (half duplex, D-17), and does the 30 second listening window restart after the replay ends?
-- Q-8 "Agla" (D-13) for an owner-created situation with fewer than 3 personas (P1, "Sirf yeh rakho"). Next persona in the order Easy, Medium, Hard skipping missing ones (so one persona repeats itself), or something else?
-- Q-9 Where is `voice.noHindi` shown when the first fallback speech happens on S5 (briefing) or O2, not S6? Spec 3.3 lists it under S6 only; spec 4.2 says once per session.
-- Q-10 Header title: spec 3.1 says the header shows "Abhyaas". Is that the fixed text "Abhyaas" in every language, or `app.name` in the UI language (which is "अभ्यास" in Hindi)?
-- Q-11 Caption list scrolling on S6: should it auto-scroll to the newest bubble? If the user has scrolled up, does a new bubble still pull the view down?
-- Q-12 O2 confirm phase, `owner.speakAgain` ("Badlaav boliye"). Spec 4.13 step 5 already listens for a confirm or correction turn after the read-back. What does tapping this button do: (a) cancel the read-back if still speaking and open the mic for a correction turn, (b) only open the mic again after the listening window has ended, (c) something else?
+- Q-1 "Peeche" on S6, S7, O2 and N1 to N4. Shown on all of them (spec 3.1, 3.2). S6: does what End does (PM decision PM-1). S7: goes to S4 (PM decision PM-2). O2: goes to O1 in every phase (PM decision PM-3). After "Haan" the situation stays saved with no personas (spec D-20, 2.9, 1.4; see U-3). Voice screens cancel speech and stop the recogniser first (PM decision PM-4). Overlays: see PM decision PM-5.
+- Q-2 Mode badge: none until GET /api/config returns, and none if it fails (PM decision PM-6).
+- Q-3 Loading: `common.loading` in place of the content (PM decision PM-7). Load error: N4 with `error.load` (spec 6, 3.3 N4). Empty: not reachable (spec 1.4, D-26, 2.5 seed). If a list is empty anyway, the heading shows with no items and no message (PM decision PM-8).
+- Q-4 Missing or invalid query parameter on S3, S4 or /practice: N4 with `error.load` (PM decision PM-9).
+- Q-5 `call.bannerUnclear` stays until the next clear staff turn ends or the call ends (PM decision PM-10).
+- Q-6 Display: unclear turns with text stay as normal staff bubbles. Empty-transcript turns have no bubble (PM decision PM-11). Undo: no `call.undo` while the latest staff turn is `unclear` (user decision, option (a), amending the spec 4.3 TAP_UNDO guard).
+- Q-7 A replay on S7 cancels speech, stops the recogniser, speaks the line, then starts a new 30 s listening window (spec D-17 for stop and 300 ms restart; PM decision PM-12 for the cancel and the new window).
+- Q-8 "Agla" goes to the next existing persona in the order easy, medium, hard, wrapping around (spec D-13, 2.5).
+- Q-9 `voice.noHindi` fires once per session at the first fallback speech, on any voice screen (spec 4.2, AC-41). It shows as a `Banner` on that screen (PM decision PM-13).
+- Q-10 Header title: `app.name` in the UI language (spec 3.1, 3.5, D-5).
+- Q-11 The caption list always scrolls to the newest bubble (PM decision PM-14).
+- Q-12 `owner.speakAgain` cancels the speech and opens the mic at once. While the mic is on it is disabled (PM decision PM-15).
 
 ### 0.3 Assumptions
 
@@ -47,7 +54,7 @@ Each is backed by the spec or the instructions; none is a guess.
 - A-2 UI text is only from spec 3.5 copy keys, in the language set per D-5. Badge texts are English in all languages (D-5).
 - A-3 S5, S6 and S7 are phases of one client page `/practice` (spec 3.2).
 - A-4 On S5, tapping `briefing.start` while the briefing is still being spoken cancels the speech and opens S6. Backed by spec 3.3 S5 ("tap skips speech") and AC-13 ("tapping the start button opens the call screen").
-- A-5 "Peeche" on the plain (non-voice) screens goes to the previous screen in the flow: S2 to S1, S3 to S2, S4 to S3, O1 to S1, O3 to O1, and S5 to S4 (S5 has no call running yet). Backed by the copy meaning ("Back") and the flow order in spec 3.2. Practice phases after S5, O2 and overlays are OPEN Q-1.
+- A-5 "Peeche" on the plain (non-voice) screens goes to the previous screen in the flow: S2 to S1, S3 to S2, S4 to S3, O1 to S1, O3 to O1, and S5 to S4 (S5 has no call running yet). Backed by the copy meaning ("Back") and the flow order in spec 3.2. For S6, S7, O2 and the overlays, see Q-1 (PM decisions PM-1 to PM-5).
 - A-6 `result.home` goes to S1 (`/`). Backed by the copy text ("Shuruaat par jaayein", "Home").
 - A-7 Layout choices marked "Layout" below are design gaps the spec leaves open (spec 1.5 allows the designer to fill these). They add no screens, features or behaviour.
 - A-8 P1 and P2 screens (O2, O3, share button) are designed because spec 3.3 defines them; they are built only in their tasks (T18, T19, T21, T22).
@@ -69,9 +76,9 @@ Each is backed by the spec or the instructions; none is a guess.
 +------------------------------------------+
 ```
 
-- Header: title left (text OPEN Q-10), `ModeBadge` right.
-- `ModeBadge`: demo shows `badge.demo`. Keyed shows `badge.keyed` on line 1 and the active providers on line 2, for example "LLM: openai, STT: browser, TTS: browser" (spec 3.1). Before /api/config loads or if it fails: OPEN Q-2.
-- "Peeche" (`common.back`): Layout: text link under the header on the left, tap target at least 48 px high. Destinations per A-5 and OPEN Q-1.
+- Header: title left, `ModeBadge` right. Title text: `app.name` in the UI language, so "Abhyaas" in Hinglish and English and "अभ्यास" in Hindi (Q-10, spec 3.1, 3.5, D-5).
+- `ModeBadge`: demo shows `badge.demo`. Keyed shows `badge.keyed` on line 1 and the active providers on line 2, for example "LLM: openai, STT: browser, TTS: browser" (spec 3.1). PM decision PM-6 (Q-2): no badge until /api/config returns, and no badge if it fails. After a successful load the badge follows D-23.
+- "Peeche" (`common.back`): Layout: text link under the header on the left, tap target at least 48 px high. Destinations per A-5 and Q-1 (PM decisions PM-1 to PM-5).
 - Body text at least 16 px; every tap target at least 48 px high (spec 3.1).
 
 ### 1.2 Reused components (from spec 2.3) and their look
@@ -83,7 +90,7 @@ Each is backed by the spec or the instructions; none is a guess.
 | LanguageSwitch | S1, O1 | Layout: three-segment control "हिन्दी" / "Hinglish" / "English"; the active segment uses the primary style (slate-900, white text); sets `abhyaas.lang` |
 | BigButton | S1, S2, S3, S5, S7, O1, O2 | Primary: slate-900 background, white text, full column width, at least 48 px high; optional subtitle line below the label |
 | MicIndicator | S5, S6, S7, O2 | Dot plus label: `mic.on` green, `mic.off` grey |
-| Banner | S1, S6, S7 | amber-100 background, amber-900 text |
+| Banner | S1, S6, S7; S5 and O2 for `voice.noHindi` only (PM decision PM-13, Q-9) | amber-100 background, amber-900 text |
 | FullScreenNotice | N1, N2, N3, N4 | Full-screen overlay over the screen, white background, title, body, actions |
 | SituationCard | S4 | Card with the situation title in the UI language. Selected: Layout: the same check outline as S3 |
 | PersonaCard | S4 | Name, difficulty label, description, `persona.speaks`; disabled variant for owner situations without LLM |
@@ -197,7 +204,7 @@ Purpose: choose Owner or Staff; set the UI language.
 
 - Elements: header, `LanguageSwitch`, title `app.name`, `app.tagline`, BigButton `start.owner` with subtitle `start.ownerSub`, BigButton `start.staff` with subtitle `start.staffSub`, `Banner` `unsupported.banner` when unsupported (D-36). No "Peeche".
 - Actions: Owner goes to O1. Staff goes to S2, or shows N1 if unsupported. LanguageSwitch changes all copy at once.
-- States: the page always loads (D-36). Mode badge loading or failure: OPEN Q-2. No empty, loading or error state of its own.
+- States: the page always loads (D-36). Mode badge loading or failure: no badge (PM decision PM-6, Q-2). No empty, loading or error state of its own.
 
 ### S2 Staff picker
 
@@ -217,7 +224,7 @@ Purpose: staff identify themselves.
   - loading: `common.loading` in place of the buttons.
   - error: `error.load` (errors red-600) and a BigButton `common.retry` that reloads the list.
   - success: the name buttons.
-  - empty: OPEN Q-3.
+  - empty: not reachable, because staff cannot be added or deleted and the seed has Ravi and Pooja (Q-3, spec 1.4, 2.5, D-26). If it happens anyway, the heading shows with no buttons and no message (PM decision PM-8).
 
 ### S3 Language
 
@@ -233,8 +240,8 @@ Purpose: choose the language for briefings, feedback and UI.
 
 - Elements: `lang.title`; three BigButtons "हिन्दी", "Hinglish", "English" (fixed names, D-5). The current `abhyaas.lang` has the check outline.
 - Actions: tap sets `abhyaas.lang` and goes to S4 with `?staff=&lang=`. Peeche goes to S2.
-- Validation: missing or unknown `staff`: OPEN Q-4.
-- States: no data load; no loading, error or empty state.
+- Validation (PM decision PM-9, Q-4): `staff` must be present and must be an id returned by GET /api/staff. If not, N4 with `error.load`: `common.retry` reloads the page and `result.home` goes to S1.
+- States (PM decision PM-9, Q-4): loading: `common.loading` while GET /api/staff runs, as on S2. Invalid or failed: N4 with `error.load` as above. No empty state.
 
 ### S4 Situation and persona
 
@@ -264,8 +271,12 @@ Purpose: choose what to practise and with which guest.
 - PersonaCard: name; difficulty label (`difficulty.easy`, `difficulty.medium`, `difficulty.hard`); description in the UI language; `persona.speaks` with the persona's language name ("हिन्दी", "Hinglish", "English").
 - Owner situation while the LLM is inactive: each card shows `KeyNotSetBadge` and `situ.needsKey`, and is disabled (spec 3.3).
 - Actions: tap a situation card to select it (persona section updates). Tap an enabled persona card to go to /practice with `?staff=&lang=&situation=&persona=`. Peeche goes to S3.
-- Validation: invalid query: OPEN Q-4.
-- States: loading, error and empty: OPEN Q-3. Success: as drawn.
+- Validation (PM decision PM-9, Q-4): the S3 check, plus `lang` must be `hi`, `hinglish` or `en`. If not, N4 with `error.load`: `common.retry` reloads the page and `result.home` goes to S1.
+- States:
+  - loading: `common.loading` in place of the situation and persona lists (PM decision PM-7, Q-3).
+  - error: N4 with `error.load`, `common.retry` (repeats the load) and `result.home` (to S1) (Q-3, spec 6, 3.3 N4).
+  - empty: not reachable, because situations cannot be deleted and the seed situation has 3 personas (Q-3, spec 1.4, 2.5, D-26). If it happens anyway, the headings show with no items and no message (PM decision PM-8).
+  - success: as drawn.
 
 ### S5 Briefing (phase of /practice)
 
@@ -291,21 +302,22 @@ Purpose: tell staff the situation, then start the call by voice.
   - `briefing.start`, or saying a start command (4.10): goes to S6. While speaking, the tap cancels the briefing speech first (A-4).
   - `common.micOn`: back to listening for another 30 s.
   - Headphones toggle: saves the value; used on S6.
-  - Peeche: S4 (A-5).
+  - Peeche: S4 (A-5). Any speech is cancelled and the recogniser is stopped first (PM decision PM-4, Q-1).
 - States (`data-voice-state`):
-  - loading the situation: OPEN Q-3.
+  - loading the situation: `common.loading` in place of the S5 content. Nothing is spoken, the recogniser does not start and `data-voice-state` is `idle` until GET /api/situations/:id succeeds (PM decision PM-7, Q-3). A load error shows N4 with `error.load`, `common.retry` (repeats the load) and `result.home` (to S1) (Q-3, spec 6, 3.3 N4).
+  - invalid query (PM decision PM-9, Q-4): the S4 checks, plus GET /api/situations/:id must succeed (404 `not_found` counts as invalid), plus `persona` must be an id in that situation's `personas`. If not, N4 with `error.load`: `common.retry` reloads the page and `result.home` goes to S1. Nothing is spoken and the recogniser does not start.
   - `speaking`: the app voice reads the briefing; status `briefing.speaking`; mic indicator `mic.off`; start enabled.
   - `listening`: status `briefing.listening`; `mic.on`; up to 30 s (D-40).
   - `idle`: after 30 s; status `briefing.micOff`; `mic.off`; `common.micOn` shown.
   - `error`: N3 (mic denied) or N4 (`error.network` or other).
-- No-Hindi-voice notice here: OPEN Q-9.
+- No-Hindi-voice notice (Q-9): if the first fallback speech of the session happens here, `voice.noHindi` fires here, once per session (spec 4.2, AC-41). PM decision PM-13: it shows as a `Banner` at the top of the content under "Peeche" until the screen is left.
 
 ### S6 Call (phase of /practice)
 
 Purpose: the practice conversation.
 
 ```
-|  < Peeche   (OPEN Q-1)                   |
+|  < Peeche   (PM-1: same as End)          |
 |  Mr. Sharma   Hard            1:23 / 4:00|  CallHeader
 |  [Banner area]                           |  unclear, ptt, no-Hindi
 |  +------------------------------------+  |
@@ -317,7 +329,7 @@ Purpose: the practice conversation.
 |            | Sorry sir, room ...     |   |
 |            | Yeh nahi bola           |   |  undo link, latest only
 |            +-------------------------+   |
-|  ...                                     |  CaptionList scrolls (OPEN Q-11)
+|  ...                                     |  CaptionList scrolls (PM-14)
 |------------------------------------------|
 |  (o) Mic chalu    status line            |
 |  call.endHint                            |
@@ -328,21 +340,24 @@ Purpose: the practice conversation.
 - Elements:
   - `CallHeader`: persona name, difficulty label, timer "m:ss / 4:00" counting up from 0:00 when the opening starts (D-18), frozen while paused.
   - Banner area. Layout: between CallHeader and the captions, so it never covers a bubble. Holds `call.bannerUnclear`, `call.pttNotice` (once), `voice.noHindi` (once per session).
-  - `CaptionList` with `CaptionBubble`s. Guest: label persona name, Roman text, slate-100, left. Staff: label `call.you`, sky-50, right; interim text slate-400 italic, replaced by the final text at turn end (AC-16).
-  - `call.undo` link on the latest final staff bubble until the next staff turn starts.
+  - `CaptionList` with `CaptionBubble`s. Guest: label persona name, Roman text, slate-100, left. Staff: label `call.you`, sky-50, right; interim text slate-400 italic, replaced by the final text at turn end (AC-16). PM decision PM-14 (Q-11): the list always scrolls to the newest bubble when a bubble is added and when the newest bubble's text changes (interim updates), even if the user has scrolled up. The user can still scroll up between updates.
+  - `call.undo` link on the latest final staff bubble until the next staff turn starts. User decision (Q-6 part 2, option (a), amends spec 4.3 TAP_UNDO): while the latest staff turn is `unclear`, no bubble shows `call.undo`.
   - Bottom area (Layout: fixed to the bottom of the column): `MicIndicator`, status line, `call.endHint` under the status line, `PushToTalkButton` (push-to-talk mode only), End button `call.end` (BigButton, always visible).
 - Actions:
   - Tap the guest bubble while the guest speaks: guest speech stops, state `listening` within 500 ms, guest turn saved as `cut`. Layout: only the bubble currently being spoken is tappable.
   - `call.undo`: removes that staff turn and the guest reply after it from the captions; mic opens; state `listening`.
   - Push-to-talk: mic on only while held (pointer down to pointer up). Layout: shown disabled while the state is not `listening`.
   - End: ends the call with `end_button`. Saying an end command ends with `staff_command`.
-  - Peeche: OPEN Q-1.
+  - Peeche (PM decision PM-1, Q-1): does exactly what End does. TAP_END, `cancelSpeech`, `stopRecognizer`, endReason `end_button`, the attempt is saved, `ended.title` and `ended.end_button` show for 1.5 s, then S7. This applies in `idle`, `speaking`, `listening`, `thinking`, `unclear` and `paused`. In `ended` it is disabled, like End.
 - States (`data-voice-state`):
   - `idle`: before the opening (under 1 s); status empty.
   - `speaking`: status `call.speaking`; the bubble being spoken has a pulsing outline; `mic.off` (or `mic.on` with headphones on).
   - `listening`: status `call.listening`; `mic.on`.
   - `thinking`: status `call.thinking`.
-  - `unclear`: banner `call.bannerUnclear` (lifetime OPEN Q-5); status `call.unclear`; then the guest speaks its unclear line. After 3 in a row: banner `call.pttNotice` once and the push-to-talk button for the rest of the call. How the unclear staff turn appears in captions: OPEN Q-6.
+  - `unclear`: banner `call.bannerUnclear`; status `call.unclear`; then the guest speaks its unclear line. After 3 in a row: banner `call.pttNotice` once and the push-to-talk button for the rest of the call.
+    - Banner lifetime (PM decision PM-10, Q-5): it shows when the state becomes `unclear` and stays through the guest's unclear line and any following unclear turns. It hides when the next clear staff turn ends (status `ok` or `interrupted`) or when the call ends.
+    - Captions (PM decision PM-11, Q-6): an unclear staff turn with text (rule 2 short, rule 3 low confidence) stays as a normal staff bubble with the final heard text and no special style. An empty-transcript turn (rule 1) has no bubble. The guest's unclear line is a normal guest bubble.
+    - Undo (user decision, Q-6 part 2): no `call.undo` while the latest staff turn is `unclear`.
   - `paused`: `PausedOverlay` over the call with `paused.title`, `paused.body`, BigButtons `paused.resume` (back to `listening`, timer resumes) and `paused.end` (ends with `end_button`). Voice resume is not offered (D-14).
   - `ended`: status shows `ended.title` and `ended.<reason>` for 1.5 s; End, push-to-talk, undo and bubble taps are disabled; then S7.
   - `error`: N3 or N4 overlay.
@@ -353,7 +368,7 @@ Purpose: the practice conversation.
 Purpose: spoken coach feedback and scorecard; retry or next by voice.
 
 ```
-|  < Peeche   (OPEN Q-1)                   |
+|  < Peeche   (PM-2: to S4)                |
 |  [Banner: error.save]                    |  only if save failed
 |  +------------------------------------+  |
 |  | result.coach                       |  |  CoachPanel
@@ -399,14 +414,19 @@ Purpose: spoken coach feedback and scorecard; retry or next by voice.
   - Section `result.bannedTitle`: each hit in red-600: phrase, `result.yourLine` and the staff line, "-15", `result.replay`. No hits: `result.noBanned`.
   - Interruption notes (D-45): Layout: after the banned section, one neutral slate note per `interrupted` staff turn: `result.interrupted` and the next counted staff line, or `result.interruptedNoReply`; label `result.notScored`; `result.replay` only when there is a line.
   - Bottom (Layout: after the scorecard): `MicIndicator`, status line, `result.voiceHint`, BigButtons `result.retry` and `result.next`, P2 button `result.share`, link `result.home`, `common.micOn` in idle.
+  - No-Hindi-voice notice (Q-9): if the first fallback speech of the session happens here, `voice.noHindi` fires here, once per session (spec 4.2, AC-41). PM decision PM-13: it shows as a `Banner` at the top of the content under "Peeche", where `error.save` goes, until the screen is left.
 - Actions:
   - `result.retry` or "phir se": S5, same persona. If both retry and next match, retry wins.
-  - `result.next` or "agla": S5, next persona (Easy, Medium, Hard, Easy). Owner situations with fewer personas: OPEN Q-8.
+  - `result.next` or "agla": S5, next persona (Easy, Medium, Hard, Easy). Owner situations with fewer personas (Q-8, spec D-13, 2.5, D-20, 4.13 step 7): the next persona in the situation's own list, sorted easy, medium, hard, wrapping from the last back to the first. Difficulties the situation does not have are skipped. With one persona, "Agla" opens S5 for that same persona.
   - `result.home`: S1.
-  - `result.replayFeedback`, `result.replay`: speak the text in the coach voice. Interaction with the mic and listening window: OPEN Q-7.
+  - `result.replayFeedback`, `result.replay` (Q-7). Tapping one in `speaking`, `listening` or `idle`:
+    1. cancels any speech that is playing, and the interrupted feedback is not resumed (PM decision PM-12).
+    2. stops the recogniser if it is running (spec D-17).
+    3. speaks the text in the coach voice (state `speaking`, `mic.off`).
+    4. when that speech ends, waits 300 ms and starts the recogniser (spec D-17), with a new 30 s window for "phir se" or "agla" (state `listening`, PM decision PM-12). After 30 s it goes to `idle` as in D-40.
   - `result.share` (P2): opens `https://wa.me/?text=` with the 3.5 summary.
   - `common.micOn`: listen again for 30 s.
-  - Peeche: OPEN Q-1.
+  - Peeche (PM decision PM-2, Q-1): goes to S4 (`/staff/situations?staff=&lang=` with the same values). Any speech is cancelled and the recogniser is stopped first (PM decision PM-4).
 - States (`data-voice-state`):
   - `thinking`: `result.scoring` in place of the coach panel and scorecard while POST /api/attempts runs.
   - `speaking`: coach speaks the feedback; text and scorecard shown; `mic.off`.
@@ -418,27 +438,27 @@ Purpose: spoken coach feedback and scorecard; retry or next by voice.
 
 - Purpose: tell the user to open the app in Chrome.
 - Shown: on tapping Staff (S1) or `owner.new` (O1, LLM active) when support fails, and on any voice screen when support fails.
-- Elements: `unsupported.title`, `unsupported.body`, the current URL in a copyable box (Layout: read-only text field, full width, selectable). Peeche: OPEN Q-1.
+- Elements: `unsupported.title`, `unsupported.body`, the current URL in a copyable box (Layout: read-only text field, full width, selectable). Peeche is shown (spec 3.1, 3.2). PM decision PM-5 (Q-1): after a tap on Staff (S1) or `owner.new` (O1), Peeche closes the overlay and the user stays on S1 or O1. On any other screen it does what that screen's Peeche does.
 - States: static.
 
 ### N2 Insecure (overlay)
 
 - Purpose: tell the user the mic needs https or localhost.
 - Shown: on voice screens when `window.isSecureContext` is false.
-- Elements: `insecure.title`, `insecure.body`. Peeche: OPEN Q-1.
+- Elements: `insecure.title`, `insecure.body`. Peeche is shown (spec 3.1, 3.2) and does what the underlying screen's Peeche does (PM decision PM-5, Q-1).
 - States: static.
 
 ### N3 Mic denied (overlay)
 
 - Purpose: help the user allow the mic.
 - Elements: `mic.title`; heading `mic.desktopTitle` with `mic.desktop1` to `mic.desktop3`; heading `mic.androidTitle` with `mic.android1` to `mic.android4`; BigButton `mic.retry`.
-- Actions: `mic.retry` re-checks permission. Granted: the overlay closes and the screen resumes. Still denied: the overlay stays. Peeche: OPEN Q-1.
+- Actions: `mic.retry` re-checks permission. Granted: the overlay closes and the screen resumes. Still denied: the overlay stays. Peeche is shown (spec 3.1, 3.2) and does what the underlying screen's Peeche does. For example, N3 on S5 goes to S4, and N3 on S6 ends the call as in PM-1 (PM decision PM-5, Q-1).
 
 ### N4 Error (overlay)
 
 - Purpose: show a failure with a way out.
 - Elements: `error.title`; one message: `error.network` (recogniser network error), `error.load` (data load failure), or `error.generic`; BigButton `common.retry`; link `result.home` (to S1).
-- Actions: `common.retry` repeats the failed action. `result.home` goes to S1.
+- Actions: `common.retry` repeats the failed action. `result.home` goes to S1. Peeche is shown (spec 3.1, 3.2) and does what the underlying screen's Peeche does (PM decision PM-5, Q-1).
 
 ### O1 Owner home
 
@@ -457,14 +477,18 @@ Purpose: see situations; start creating one.
 
 - Elements: `LanguageSwitch`, `owner.title`, Layout: section heading `owner.situations`, list of situations (title in UI language, `owner.personaCount`), BigButton `owner.new` with `KeyNotSetBadge` when the LLM is inactive, P2 link `owner.dashboard`.
 - Actions: `owner.new` per flow 2.2 step 2. `owner.dashboard` goes to O3. Peeche goes to S1. List rows are display only (no editing, spec 1.4).
-- States: loading, error and empty of the list: OPEN Q-3.
+- States of the list:
+  - loading: `common.loading` in place of the situation list (PM decision PM-7, Q-3).
+  - error: N4 with `error.load`, `common.retry` (repeats the load) and `result.home` (to S1) (Q-3, spec 6, 3.3 N4).
+  - empty: not reachable, because situations cannot be deleted and the seed situation always exists (Q-3, spec 1.4, 2.5, D-26). If it happens anyway, `owner.situations` shows with no rows and no message (PM decision PM-8).
+  - An owner situation saved with no personas (O2 left after "Haan") is listed with `owner.personaCount` showing 0 (Q-1, spec D-20, 2.9; see U-3).
 
 ### O2 New situation (P1)
 
 Purpose: the owner creates a situation by voice.
 
 ```
-|  < Peeche   (OPEN Q-1)                   |
+|  < Peeche   (PM-3: to O1)                |
 |  (o) Mic chalu    status line            |
 |  [ prompt text / live captions box     ] |
 |  owner.listening  (Listening. 74 seconds left.)
@@ -487,13 +511,17 @@ Purpose: the owner creates a situation by voice.
   - listening (description): live captions box, countdown `owner.listening` from 90, BigButton `owner.done`.
   - thinking (extraction): `owner.thinking`, up to 30 s.
   - unclear: empty transcript, the app says `owner.empty`; extraction `unclear: true`, the app says `owner.unclear`; back to listening.
-  - confirm: `OwnerChecklist` with sections `owner.facts`, `owner.actions` (at most 6), `owner.banned`; read-back spoken (4.13), then listening; status `owner.confirm`; BigButtons `owner.yes` (same as saying "Haan") and `owner.speakAgain` (what it does: OPEN Q-12).
+  - confirm: `OwnerChecklist` with sections `owner.facts`, `owner.actions` (at most 6), `owner.banned`; read-back spoken (4.13), then listening; status `owner.confirm`; BigButtons `owner.yes` (same as saying "Haan") and `owner.speakAgain`.
+    - `owner.speakAgain` (PM decision PM-15, Q-12): while the read-back, the changes-only read-back or `owner.unclear` is being spoken, the tap cancels the speech and starts the recogniser at once (state `listening`). The next turn is handled by 4.13 step 5 as usual. While the state is already `listening`, the button does nothing and is shown disabled (existing disabled style, 1.2).
   - correction thinking: `owner.thinking`; after it, the checklist updates and only the changes are spoken.
   - personas thinking: `owner.personasThinking`.
   - personas choose: three cards (name, difficulty label, description, opening line, `owner.keepOne`); the app says `owner.personasPrompt`; BigButton `owner.keepAll`.
   - saved: the app says `owner.saved`; text `owner.saved`; BigButton `owner.backHome` (to O1).
   - error: `owner.error` with BigButton `common.retry` (repeats the failed request, D-21).
-- Peeche: OPEN Q-1.
+- No-Hindi-voice notice (Q-9): if the first fallback speech of the session happens here, `voice.noHindi` fires here, once per session (spec 4.2, AC-41). PM decision PM-13: it shows as a `Banner` at the top of the content under "Peeche" until the phase is left.
+- Peeche (PM decision PM-3, Q-1): goes to O1 in every phase. Any speech is cancelled and the recogniser is stopped first (PM decision PM-4).
+  - Before "Haan": nothing is saved, because POST /api/situations runs only on the yes command or `owner.yes` (spec 4.13 steps 5 and 6). Any request still running is ignored.
+  - After "Haan": the situation stays saved with `personas: []` (spec D-20). Staff do not see it (spec D-20, 2.9). O1 lists it with 0 guests (see U-3).
 
 ### O3 Dashboard (P2)
 
@@ -501,4 +529,4 @@ Purpose: the owner sees staff progress.
 
 - Elements: Layout: heading `dash.title`. `DashboardTable` with columns `dash.staff`, `dash.situation`, `dash.best`, `dash.passed` (`common.yes` / `common.no`), `dash.attempts`. Layout: the table scrolls horizontally inside the 480 px column if it does not fit.
 - Actions: Peeche goes to O1. Rows are display only.
-- States: empty `dash.empty`. Loading and error: OPEN Q-3.
+- States: empty `dash.empty`. Loading: `common.loading` in place of the table (PM decision PM-7, Q-3). Error: N4 with `error.load`, `common.retry` (repeats the load) and `result.home` (to S1) (Q-3, spec 6, 3.3 N4).

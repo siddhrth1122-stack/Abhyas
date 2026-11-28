@@ -340,3 +340,108 @@ All other assumptions (E-1 to E-6, A-1 to A-30) are approved as written.
 5. Keyed mode (A-21, B-4): built and tested with mocks only. Default model and speaker names are not checked against provider docs.
 6. Real voice (A-22): calls by voice in desktop Chrome and on Android need you.
 7. Confirm or change PM-18 to PM-28.
+
+---
+
+## 7. PM review of build questions G1 to G5
+
+Made on 28 November 2026 while the user was asleep, under the user's delegation (only true blockers go to the user). Reviewed: build-notes.md sections G1 to G5, against spec.md and sections 0 to 6 of this file. spec.md, design.md, architecture.md, assumptions.md, build-notes.md and the code are not edited. No features, copy keys, screens, states, endpoints, log events or log field values are added. New PM decisions PM-29 to PM-39 are proposals until the user confirms them (as AS-C6). BUILD uses them. Each item is APPROVED, CORRECTED or TRUE BLOCKER. No item is a true blocker.
+
+### 7.1 Assumptions
+
+- AS-C16: AS-C1, AS-C2, AS-C4 and AS-C12 apply unchanged.
+- AS-C17: Sources read: build-notes.md G1 to G5; sections 0 to 6 of this file; spec.md 1.7, 1.10, 2.3 to 2.5, 2.9, 2.10, 3.1 to 3.3, 3.5 (seed briefing, WhatsApp summary), 4.1 to 4.7, 4.10 to 4.12, 4.15, 5.1, 5.4, 6 and the section 7 task file lists; architecture.md AD-10. `src/lib/call/callMachine.ts` and `src/lib/voice/recognizer.ts` were read only, to check G5-Q1 and G5-Q6.
+- AS-C18: What build-notes.md says was built is accurate. The PM ran no code or tests.
+- AS-C19: "Owner persona" means a persona with `script: null` (2.5, 5.4). Every seed persona has a script.
+- AS-C20: U-2 (section 4) stands: an owner persona can run from a /practice URL while the LLM is inactive. So G5-Q6 needs a rule for both LLM active and LLM inactive.
+- AS-C21: Only the listed items are reviewed (G1-Q1, G1-Q2, G2-A1 to A3, G3-Q1, G3-Q2, G4-Q1 to Q5, G5-Q1 to Q14). G3-A4 is covered only because G5-Q6 depends on it.
+- AS-C22: APPROVED means the build stays as it is. CORRECTED means the described change is made in files of the task that owns them, with a test written and run first, then re-run after the change.
+
+### 7.2 Priority items
+
+G5-Q6 Owner personas (no script) in a call. DECIDED (PM-29).
+
+Scope: every persona with `script: null`, with the LLM active or inactive (AS-C20).
+
+1. Opening: `persona.opening`, as built (2.5). No change.
+2. The "owner line" in this section is the D-35 text in the persona's language:
+   - Hinglish: roman "Achha, aur bataiye.", deva "अच्छा, और बताइए।"
+   - Hindi: roman "Achha, aur bataiye.", deva "अच्छा, और बताइए।"
+   - English: roman "Okay, please go on.", deva null
+   - Language: `persona.language`, but English when `persona.englishOnly` is true.
+   - It is a guest line like the 4.7 scripts, not UI copy, so it is not a copy key.
+3. Guest reply after a clear staff turn:
+   - LLM active: POST /api/guest/reply as for seed personas (4.3 last note, 5.1). The reply is passed as `reply` on REPLY_READY, as built. Approved.
+   - Request fails, times out or hits the D-34 guard, or the LLM is inactive (then no request is made, because useCall calls keyed routes only when active, 2.4): the owner line, kind `fallback`, replySource `fallback`, ends false. Engine state does not change (D-35 "does not advance the pushback count"). It is still pushed to `engineHistory`, as on every REPLY_READY, so "Yeh nahi bola" stays in step (4.3, AC-30).
+4. Silence nudge at 8 s: the owner line, kind `nudge`, replySource `fallback`. All other 4.3 effects as built (stop recogniser, `nudged = true`, `silence_nudge`, pause at 20 s). The LLM is not asked: 4.6 (last paragraph) says the call machine speaks the nudge and unclear lines directly, and 2.9 and 5.1 define no LLM request for them.
+5. Unclear turn: the owner line, kind `unclear`, replySource `fallback`. All other 4.3 unclear entry effects as built (banner `call.bannerUnclear`, `unclearStreak`, push-to-talk switch, `unclear_turn`, silence reset). Nothing goes to the LLM (4.5 "never passed to the engine"; 5.1 "excluding unclear turns").
+6. Hard owner persona (interruptAfterSec 20, 5.4): the turn ends `interrupted` as in 4.3 and is scored. With the LLM, the request says `interrupted: true` and the LLM writes its own cut-in (5.1 user message and schema). When the owner line is used instead (rule 3), no prefix is added, because the prefix is the Script field `interrupt` (2.5, 4.6 step 7) and owner personas have none. The D-45 note still shows.
+7. Ending: the owner line never ends the call. An owner persona call ends after an LLM `accept` line (endReason `guest_closed`) or `unhappy_close` line (`guest_unhappy`) is spoken (5.1; endReason names as in 4.6 steps 4 and 6), or on the end command, End or 4:00 (AC-23 b to d). With the LLM inactive, only the last three apply.
+8. Engine: `nextGuestReply` is unchanged and still throws on `script: null` (G3-A4 approved). The call machine never calls it, or `scriptLine`, for an owner persona.
+
+Where and when: `src/lib/call/callMachine.ts` and `tests/callMachine.test.ts` (both T9 files), as a G5 follow-up before T10 is verified. First add unit tests that show the throw for an owner persona (keyless REPLY_READY, the 8 s nudge, an unclear turn). Then make the change and re-run them. They check the owner line in the persona's language, the kind and replySource above, that the engine state is unchanged and that the call continues.
+
+Basis: D-35 is the only spec rule for the lines owner personas lack ("Keyless fallback for owner-created situations (they have no script)"); 4.3, 4.5, 4.6, 5.1; D-6 (Devanagari twin for Hinglish, none for English); D-3 (a keyless guest speaks its own language); 4.2 (englishOnly uses the en-GB voice); 2.5 Turn kind `fallback`; AC-44. PM decision: the owner line for the nudge and unclear lines (D-35 names replies only), the Hinglish deva taken from the D-35 Hindi entry (same Roman text), englishOnly first, replySource `fallback`, no prefix on the owner line. Not chosen: an LLM request for the nudge or unclear line (a request type that is not in 2.9 or 5.1); skipping the nudge or unclear line (changes the 4.3 transitions). Known limit: "Okay, please go on." as an unclear line does not ask the staff to repeat; only the banner does. A better line needs new text in the spec (7.7 item 1).
+
+G5-Q5 Tap on the guest bubble (or, with headphones on, a speech result) during the closing line. APPROVED as built.
+- The closing line is cut like any guest line: turn status `cut`, state `listening`, the pending close is dropped, and the call goes on.
+- Keyless result: the engine state is already at the close, so the next clear staff turn gets the same closing line again (4.6 step 4 or 6; step 2 escalation first if a banned phrase is said). The call ends when that line finishes. With the LLM, the next reply is the LLM's.
+- Basis: 4.3 (the TAP_GUEST_BUBBLE row and the H-on STT_RESULT row have no guard); 3.3 S6 (guest bubble "tappable while speaking (cuts the guest)", no exception); spec 6 Barge-in row; AC-25. AC-23 (a) ends the call "after the guest's acceptance or unhappy closing line finishes"; a cut line has not finished, so D-8 and AC-23 still hold. Not chosen: an uncuttable closing line, or ending the call on the cut, because each needs a change to 4.3 (7.7 item 2).
+
+### 7.3 G1 and G2
+
+- G1-Q1 APPROVED. T3 logs `server_start` from `src/instrumentation.ts`, which is already in T3's file list. `config_invalid_value` now fires at start (G2-A3). Basis: 2.10, D-26 (instrumentation.ts runs at server start), T3 file list.
+- G1-Q2 APPROVED. `llm.model` is the LLM_MODEL value only when the LLM is active, else null. Basis: 2.9 (example `"provider": "none"` with `"model": null`; an inactive provider reports its fallback), D-22, D-23.
+- G2-A1 APPROVED (PM-30). The rejecting stand-in stays until T20 replaces it. If T20 stops the adapter under AD-12 (PM-20), the stand-in stays and the T20 report says so. Basis: D-43 ("the token is missing or the blob cannot be read or written": `"db":"error"` and `storage_error`), AC-51; PM decision for the stand-in.
+- G2-A2 APPROVED. Basis: 2.9 ("personas without `script`"). GET /api/situations/:id keeps `script`, which is null for owner personas (2.9 "including scripts", 5.4).
+- G2-A3 APPROVED, as G1-Q1.
+
+### 7.4 G3
+
+- G3-Q1 APPROVED (PM-31). Optional fifth argument `opts: { interrupted?: boolean }`; the four-argument call works as in 2.4; the prefix is applied to roman and deva. All seed lines have deva (4.7), so the null case does not occur for seed personas, and owner personas never reach the engine (PM-29). Basis: 4.6 step 7, 2.4; PM decision for the signature.
+- G3-Q2 APPROVED (PM-32). Optional fourth argument `opts: { noCountedTurns?: boolean }`; template C takes precedence. T12 passes `countedTurns(turns).length === 0` in POST /api/attempts and in the client-side scoring fallback, so both give the same feedback. Basis: 4.12 ("If there are no counted staff turns: template C"), 4.11, D-33 ("the same shared module"), 2.4; PM decision for the signature.
+
+### 7.5 G4
+
+- G4-Q1 APPROVED (PM-33). No header component (none in 2.3 or the T7 file list); each page renders the header inline. `useConfig()` and `ClientConfig` stay in `ModeBadge.tsx`; T12 does not move them (6.3 Q-5). Basis: 3.1 (header), 2.3, T7 file list, CLAUDE.md rule 3; PM decision for where the hook lives.
+- G4-Q2 APPROVED. S4 uses the validated `lang` query value for its copy. The same rule applies to /practice (S5 to S7), which also gets `lang` from the query. Basis: D-3 (the staff's chosen language controls briefings, coach feedback and UI copy), D-39 (practice state is in the URL), PM-9.
+- G4-Q3 APPROVED. An unknown event name is accepted and logged at `info`. Only malformed shapes and more than 50 events get 400. Basis: 2.9 (`event: string`), 2.10, AD-10.
+- G4-Q4 APPROVED (PM-34). `unsupported_browser` and `insecure_context` are logged each time N1 or N2 is shown. The S1 banner alone logs nothing. Basis: spec 6 rows "Unsupported browser" and "Insecure context", 2.10; PM decision for when they are logged.
+- G4-Q5 CORRECTED (PM-35).
+  - Approved: copy.ts holds the copy table and the spoken table, and the seed briefing stays as `situation.briefing` data in seed.ts (2.5; 3.5 "Seed briefing (situation.briefing ...)").
+  - Correction: T22 adds no copy key. The three WhatsApp summary templates from 3.5 are written verbatim in `src/components/Scorecard.tsx`, T22's only listed file.
+  - Basis: 3.5 gives the summary as templates, not keys, like the 4.12 feedback templates that live in `feedback/templates.ts` (2.3); T22 file list; AS-C2 (no new copy keys); PM decision for the file.
+
+### 7.6 G5 (other questions)
+
+- G5-Q1 APPROVED with one check (PM-36). Storing the recogniser-built `text` and `confidence` in `currentTurn` meets 4.1. Check (suspected by the PM from reading recognizer.ts, not reproduced): `start()` clears the earlier finals. In push-to-talk, a PTT_DOWN within 1200 ms of PTT_UP continues the same turn, because the turn-end timer is cleared. The new `start()` would then drop the first press's text, against 4.1 ("all final results of the turn"). The developer first reproduces this with a test (rule 5). Only if the test fails, the developer fixes it in the T8 or T10 file that owns the behaviour and re-runs the test. Basis: 4.1, 4.3 PTT rows; PM decision for the field shape.
+- G5-Q2 APPROVED (PM-37). "Once per session" means once per page load (module flag). A full reload can show the notice again. No storage key is added. Basis: 4.2, AC-41, PM-13.
+- G5-Q3 APPROVED. Basis: spec 6 row "Mic denied" (`mic_denied` with error code), 2.10, 4.1.
+- G5-Q4 CORRECTED (PM-38).
+  - A recogniser error code not named in 4.1 (for example `language-not-supported` or `bad-grammar`) is logged as `recognizer_error` with its code and is a fatal recogniser error: state `error`, N4 with `error.generic`, `common.retry` and `result.home`.
+  - Reason: 4.1 names only `no-speech` and `aborted` as ignored. An ignored error in `listening` restarts the recogniser at once (4.1 auto restart), and this can repeat with no end.
+  - Changed files: `src/lib/voice/recognizer.ts` (T8) and the machine's error kind in `src/lib/call/callMachine.ts` (T9), each with a unit test written first.
+  - Basis: 4.1, 4.3 ("fatal recogniser error": `error`, "show N3 or N4"), 3.3 N4 (`error.generic`); PM decision for the message.
+- G5-Q5: see 7.2.
+- G5-Q6: see 7.2.
+- G5-Q7 APPROVED. Only finalised turns are saved. TAP_END and CALL_TIMER have no "finalise turn" effect. Basis: 4.3 rows, AC-37 (the attempt holds its non-deleted turns).
+- G5-Q8 APPROVED. Basis: D-14 ("It resets when a staff turn ends (clear or unclear)"); 4.3 notes (a clear turn resets `silentListenMs` and `nudged`); 4.3 TAP_RESUME resets both.
+- G5-Q9 APPROVED. Basis: 4.3 notes ("no speech result yet in the current turn"), the more specific rule; D-2 also measures from the first speech result.
+- G5-Q10 APPROVED. Basis: 3.3 S6 (unclear: "status `call.unclear`; then the guest speaks its unclear line"), 3.4, 3.1 (`data-voice-state`).
+- G5-Q11 APPROVED. Basis: 4.3 PTT_DOWN and PTT_UP rows; 3.3 S6 ("mic is on only while held"); 4.5 rule 1 (empty turn); 4.3 notes (silence counts while the button is not held).
+- G5-Q12 APPROVED. Basis: D-17 and AC-24 (the 300 ms guard applies with headphones off); 4.3 H-on STT_RESULT row; AC-26; 3.3 S6 speaking ("Mic chalu" if headphones on); spec 6 Echo row ("headphones off").
+- G5-Q13 APPROVED. Basis: 4.3 (`guest_audio_start` is an effect of REPLY_READY only, which also gives the closing lines); 2.10 fields; AC-18 and the 4.15 common checks (each reply against its `turn_end`); 2.5 (`interruptAfterSec` 20 for hard, the 20,000 ms of 4.3).
+- G5-Q14 APPROVED (PM-39).
+  - The `Line` argument is needed for the 4.2 text choice, and `onStart` is needed for SPEECH_STARTED and `guest_audio_start`.
+  - Resolving on cancel follows PM-12 and 4.2 (`cancel()` stops the queue).
+  - Treating "no voices within 2 s" as "no hi voice" follows the 2 s wait in 4.2.
+  - The coach avoids the last guest voice used on the page. On S7 that is the guest of the call that just ended, which is the "current guest" in 4.2.
+  - Basis: 2.4 synth row, 4.2, PM-12; PM decision for the signature.
+
+### 7.7 Items for the user at 6 am
+
+1. Owner personas in a call (G5-Q6, PM-29): their silence nudge and unclear line, and their reply when the LLM fails or is off, are the D-35 line ("Achha, aur bataiye." / "Okay, please go on."). As an unclear line it does not ask the staff to repeat (only the banner does). A Hard owner persona gets no "Ek minute" prefix on that line. Better lines need new text in the spec.
+2. Closing line can be cut (G5-Q5): tapping the guest bubble during the acceptance or unhappy closing line keeps the call going, and the guest says the closing line again after the next staff turn. Say if you want it uncuttable, or the call to end on the cut (either changes spec 4.3).
+3. Unknown mic errors (G5-Q4, PM-38): now shown as the error screen with retry instead of being ignored.
+4. Push-to-talk text (G5-Q1, PM-36): a suspected loss of the first part of a turn when the button is pressed twice within 1.2 s. The developer reproduces it before any fix.
+5. Confirm or change PM-29 to PM-39.

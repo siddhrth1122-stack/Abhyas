@@ -1,0 +1,410 @@
+import { describe, expect, it } from "vitest";
+import {
+  type CallEffect,
+  type CallEvent,
+  type CallState,
+  callMsAt,
+  callReducer,
+  canUndo,
+  createCallState,
+  type TimerEvent,
+} from "../src/lib/call/callMachine";
+import { t as copy } from "../src/lib/copy";
+import { countedTurns } from "../src/lib/scoring/score";
+import { seedDb } from "../src/lib/seed/seed";
+import type { Persona } from "../src/lib/types";
+
+// AC-17, AC-22, AC-24, AC-27, AC-28, AC-29, AC-30 (engine restore): call machine with a fake clock.
+// The harness plays the part of useCall: it runs timer effects on the fake clock, reports recogniser
+// start and stop, and (when autoReply is on) answers requestReply at once with the scripted engine.
+
+const situation = seedDb.situations[0];
+const persona = (id: string): Persona => situation.personas.find((p) => p.id === id)!;
+
+type Logged = { at: number; effect: CallEffect };
+
+class Harness {
+  now = 0;
+  state: CallState;
+  timers = new Map<TimerEvent, number>();
+  effects: Logged[] = [];
+  recOn = false;
+  speaking: number | null = null; // speakId of the speech being played
+  speechEnds: number[] = [];
+  autoReply = true;
+  private queue: CallEvent[] = [];
+  private busy = false;
+
+  constructor(p: Persona, headphones = false) {
+    this.state = createCallState({ callId: "c1", persona: p, situation, headphones });
+  }
+
+  dispatch(ev: CallEvent) {
+    this.queue.push(ev);
+    if (this.busy) return;
+    this.busy = true;
+    while (this.queue.length > 0) {
+      const next = this.queue.shift()!;
+      const step = callReducer(this.state, next);
+      this.state = step.state;
+      for (const e of step.effects) this.exec(e);
+    }
+    this.busy = false;
+  }
+
+  private exec(e: CallEffect) {
+    this.effects.push({ at: this.now, effect: e });
+    switch (e.type) {
+      case "setTimer":
+        this.timers.set(e.event, this.now + e.ms);
+        break;
+      case "clearTimer":
+        this.timers.delete(e.event);
+        break;
+      case "startRecognizer":
+        if (!this.recOn) {
+          this.recOn = true;
+          this.queue.push({ type: "REC_STARTED", now: this.now });
+        }
+        break;
+      case "stopRecognizer":
+        if (this.recOn) {
+          this.recOn = false;
+          this.queue.push({ type: "REC_STOPPED", now: this.now });
+        }
+        break;
+      case "speak":
+        this.speaking = e.speakId;
+        this.queue.push({ type: "SPEECH_STARTED", now: this.now, speakId: e.speakId });
+        break;
+      case "cancelSpeech":
+        this.speaking = null;
+        break;
+      case "requestReply":
+        if (this.autoReply) this.queue.push({ type: "REPLY_READY", now: this.now, turnId: e.turnId });
+        break;
+      default:
+        break;
+    }
+  }
+
+  advance(ms: number) {
+    const target = this.now + ms;
+    for (;;) {
+      let due: [TimerEvent, number] | null = null;
+      for (const [ev, at] of this.timers) if (at <= target && (due === null || at < due[1])) due = [ev, at];
+      if (due === null) break;
+      this.timers.delete(due[0]);
+      this.now = due[1];
+      this.dispatch({ type: due[0], now: this.now } as CallEvent);
+    }
+    this.now = target;
+  }
+
+  // The current speech plays for `ms`, then ends.
+  speechDone(ms = 1000) {
+    this.advance(ms);
+    const id = this.speaking;
+    if (id === null) throw new Error("nothing is being spoken");
+    this.speaking = null;
+    this.speechEnds.push(this.now);
+    this.dispatch({ type: "SPEECH_DONE", now: this.now, speakId: id });
+  }
+
+  result(text: string, confidence: number | null = 0.9) {
+    this.dispatch({ type: "STT_RESULT", now: this.now, text, isFinal: true, confidence });
+  }
+
+  // Start the call and finish the opening; the recogniser starts 300 ms later.
+  open() {
+    this.dispatch({ type: "CALL_START", now: this.now });
+    this.speechDone();
+    this.advance(300);
+  }
+
+  // One clear staff turn and its reply (spoken to the end), back in listening with the recogniser on.
+  staffTurn(text: string) {
+    this.result(text);
+    this.advance(1200);
+    this.speechDone();
+    this.advance(300);
+  }
+
+  logs(event: string) {
+    return this.effects.filter((l) => l.effect.type === "log" && l.effect.event === event);
+  }
+
+  guestTurns() {
+    return this.state.turns.filter((t) => t.speaker === "guest");
+  }
+}
+
+describe("AC-17 turn end after 1200 ms", () => {
+  it("is listening at t + 1199 ms and thinking at t + 1200 ms", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.autoReply = false;
+    h.open();
+    h.advance(700);
+    h.result("namaste ma'am");
+    h.advance(500);
+    h.result("namaste ma'am main abhi check karta hoon");
+    h.advance(1199);
+    expect(h.state.name).toBe("listening");
+    h.advance(1);
+    expect(h.state.name).toBe("thinking");
+  });
+});
+
+describe("AC-22 hard interruption", () => {
+  function talk20s(p: Persona) {
+    const h = new Harness(p);
+    h.open();
+    const t0 = h.now;
+    // results every 500 ms, up to 25 s, while still listening
+    for (let k = 0; k <= 50 && h.state.name === "listening"; k++) {
+      h.result(`sorry sir main abhi check kar raha hoon ${k}`);
+      h.advance(500);
+    }
+    h.advance(1200);
+    return { h, t0 };
+  }
+
+  it("Hard: the turn ends at 20,000 ms as interrupted, recogniser stopped first, caption starts with the interrupt", () => {
+    const { h, t0 } = talk20s(persona("p-sharma"));
+    const turnEnd = h.logs("turn_end");
+    expect(turnEnd).toHaveLength(1);
+    expect(turnEnd[0].at - t0).toBe(20000);
+    const staff = h.state.turns.find((t) => t.speaker === "staff")!;
+    expect(staff.status).toBe("interrupted");
+
+    const speakIdx = h.effects.findIndex((l) => l.effect.type === "speak" && l.effect.why !== "opening");
+    const before = h.effects.slice(0, speakIdx).filter((l) => l.effect.type === "startRecognizer" || l.effect.type === "stopRecognizer");
+    expect(before[before.length - 1].effect.type).toBe("stopRecognizer");
+
+    const reply = h.guestTurns()[1];
+    expect(reply.text.startsWith("Ek minute, ek minute.")).toBe(true);
+    expect(reply.textDeva!.startsWith("एक मिनट, एक मिनट।")).toBe(true);
+  });
+
+  for (const id of ["p-emma", "p-gupta"]) {
+    it(`${id}: the same input does not end the turn early`, () => {
+      const { h, t0 } = talk20s(persona(id));
+      const turnEnd = h.logs("turn_end");
+      // results continue to 25 s; the turn only ends 1200 ms after the last one
+      expect(turnEnd).toHaveLength(1);
+      expect(turnEnd[0].at - t0).toBe(25000 + 1200);
+      expect(h.state.turns.find((t) => t.speaker === "staff")!.status).toBe("ok");
+    });
+  }
+});
+
+describe("AC-24 half duplex guard (headphones off)", () => {
+  it("stops the recogniser before every speech and starts it only 300 ms after speech ends", () => {
+    const h = new Harness(persona("p-gupta"));
+    // record whether the recogniser was on when each speech started
+    const recAtSpeak: boolean[] = [];
+    const exec = h["exec"].bind(h);
+    h["exec"] = (e: CallEffect) => {
+      if (e.type === "speak") recAtSpeak.push(h.recOn);
+      exec(e);
+    };
+    h.open();
+    h.staffTurn("namaste ma'am");
+    h.staffTurn("main check karta hoon");
+    h.advance(8000); // silence nudge
+    h.speechDone();
+    h.advance(300);
+    h.result("main check karta hoon", 0.3); // unclear (low confidence)
+    h.advance(1200);
+    h.speechDone();
+    h.advance(300);
+
+    expect(recAtSpeak.length).toBe(5); // opening, 2 replies, nudge, unclear line
+    expect(recAtSpeak.every((on) => on === false)).toBe(true);
+
+    const starts = h.effects.filter((l) => l.effect.type === "startRecognizer").map((l) => l.at);
+    expect(starts).toHaveLength(5);
+    for (const at of starts) {
+      const end = Math.max(...h.speechEnds.filter((e) => e <= at));
+      expect(at - end).toBe(300);
+      expect(h.effects.some((l) => l.effect.type === "speak" && l.at >= end && l.at <= at)).toBe(false);
+    }
+  });
+});
+
+describe("AC-27 unclear turns", () => {
+  const gupta = persona("p-gupta");
+  const cases: { rule: string; run: (h: Harness) => void }[] = [
+    {
+      rule: "empty",
+      run: (h) => {
+        h.dispatch({ type: "REC_SPEECH_START", now: h.now });
+        h.advance(1500);
+        h.dispatch({ type: "REC_SPEECH_END", now: h.now });
+        h.advance(1199);
+        expect(h.state.name).toBe("listening");
+        h.advance(1);
+      },
+    },
+    {
+      rule: "short",
+      run: (h) => {
+        h.dispatch({ type: "REC_SPEECH_START", now: h.now });
+        h.advance(3500);
+        h.result("haan");
+        h.advance(1200);
+      },
+    },
+    {
+      rule: "low_confidence",
+      run: (h) => {
+        h.result("namaste ma'am main check karta hoon", 0.5);
+        h.advance(1200);
+      },
+    },
+  ];
+
+  for (const c of cases) {
+    it(`rule ${c.rule}: turn unclear, unclear line, banner shown, not scored`, () => {
+      const h = new Harness(gupta);
+      h.open();
+      c.run(h);
+      expect(h.logs("unclear_turn").map((l) => (l.effect as { data: Record<string, unknown> }).data.rule)).toEqual([c.rule]);
+      const staff = h.state.turns.filter((t) => t.speaker === "staff");
+      expect(staff).toHaveLength(1);
+      expect(staff[0].status).toBe("unclear");
+      expect(countedTurns(h.state.turns)).toHaveLength(0);
+      // the engine was not called
+      expect(h.state.engineHistory).toHaveLength(0);
+      expect(h.state.pendingReply).toBeNull();
+      // the guest replies with its unclear line
+      const last = h.guestTurns().at(-1)!;
+      expect(last.kind).toBe("unclear");
+      expect(last.text).toBe(gupta.script!.unclear.roman);
+      expect(h.state.bannerUnclear).toBe(true);
+      expect(copy("call.bannerUnclear", "hinglish")).toBe("Phone mooh ke paas rakhiye.");
+      // banner stays through the unclear line (PM-10), hides after the next clear turn ends
+      h.speechDone();
+      h.advance(300);
+      expect(h.state.bannerUnclear).toBe(true);
+      h.result("sorry ma'am");
+      h.advance(1200);
+      expect(h.state.bannerUnclear).toBe(false);
+    });
+  }
+});
+
+describe("AC-28 push-to-talk after 3 unclear turns in a row", () => {
+  function unclearTurn(h: Harness) {
+    h.result("kuch kuch", 0.4);
+    h.advance(1200);
+    h.speechDone();
+    h.advance(300);
+  }
+
+  it("switches to push-to-talk on the third unclear turn", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    unclearTurn(h);
+    unclearTurn(h);
+    expect(h.state.pushToTalk).toBe(false);
+    unclearTurn(h);
+    expect(h.state.pushToTalk).toBe(true);
+    expect(h.logs("push_to_talk_on")).toHaveLength(1);
+    expect(copy("call.pttButton", "hinglish")).toBe("Dabaa kar boliye");
+    // push-to-talk: the recogniser runs only while the button is held
+    const starts = h.effects.filter((l) => l.effect.type === "startRecognizer").length;
+    expect(h.recOn).toBe(false);
+    h.dispatch({ type: "PTT_DOWN", now: h.now });
+    expect(h.effects.filter((l) => l.effect.type === "startRecognizer").length).toBe(starts + 1);
+  });
+
+  it("a clear turn between unclear turns resets the count", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    unclearTurn(h);
+    unclearTurn(h);
+    h.staffTurn("namaste ma'am");
+    expect(h.state.unclearStreak).toBe(0);
+    unclearTurn(h);
+    unclearTurn(h);
+    expect(h.state.unclearStreak).toBe(2);
+    expect(h.state.pushToTalk).toBe(false);
+  });
+});
+
+describe("AC-29 silence nudge and pause", () => {
+  it("nudges at 8,000 ms and pauses at 20,000 ms of silent listening; the call timer stops while paused", () => {
+    const p = persona("p-gupta");
+    const h = new Harness(p);
+    h.open();
+    const listen1 = h.now;
+    h.advance(7999);
+    expect(h.state.name).toBe("listening");
+    h.advance(1);
+    expect(h.state.name).toBe("speaking");
+    expect(h.guestTurns().at(-1)!.text).toBe(p.script!.silenceNudge.roman);
+    expect(h.logs("silence_nudge")[0].at - listen1).toBe(8000);
+
+    h.speechDone(2000);
+    h.advance(300);
+    const listen2 = h.now;
+    h.advance(11999);
+    expect(h.state.name).toBe("listening");
+    h.advance(1);
+    expect(h.state.name).toBe("paused");
+    expect(h.now - listen2 + 8000).toBe(20000);
+    expect(h.state.silentListenMs).toBe(20000);
+
+    const pausedAt = callMsAt(h.state, h.now);
+    h.advance(60000);
+    expect(callMsAt(h.state, h.now)).toBe(pausedAt);
+    expect(h.state.name).toBe("paused");
+
+    h.dispatch({ type: "TAP_RESUME", now: h.now });
+    expect(h.state.name).toBe("listening");
+    h.advance(1000);
+    expect(callMsAt(h.state, h.now)).toBe(pausedAt + 1000);
+  });
+});
+
+describe("AC-30 Yeh nahi bola", () => {
+  it("removes the latest staff turn and its reply and restores the engine state", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    h.staffTurn("namaste ma'am");
+    const engineBefore = structuredClone(h.state.engineState);
+    const turnsBefore = h.state.turns.map((t) => t.id);
+    h.result("main aapke liye chai bhejta hoon");
+    h.advance(1200);
+    expect(h.state.name).toBe("speaking");
+    expect(h.state.engineState).not.toEqual(engineBefore);
+    expect(canUndo(h.state)).toBe(true);
+
+    h.dispatch({ type: "TAP_UNDO", now: h.now });
+    expect(h.state.name).toBe("listening");
+    expect(h.state.turns.map((t) => t.id)).toEqual(turnsBefore);
+    expect(h.state.engineState).toEqual(engineBefore);
+    expect(h.logs("undo_turn")).toHaveLength(1);
+    expect(h.effects.some((l) => l.effect.type === "cancelSpeech")).toBe(true);
+    expect(h.recOn).toBe(true);
+
+    // the undone turn is absent from the saved attempt
+    h.dispatch({ type: "TAP_END", now: h.now });
+    expect(h.state.name).toBe("ended");
+    expect(h.effects.at(-1)!.effect.type).toBe("saveAttempt");
+    expect(h.state.turns.some((t) => t.text === "main aapke liye chai bhejta hoon")).toBe(false);
+  });
+
+  it("is not available while the latest staff turn is unclear (clarification 0.3)", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    h.staffTurn("namaste ma'am");
+    h.result("kuch kuch", 0.4);
+    h.advance(1200);
+    expect(canUndo(h.state)).toBe(false);
+    const before = h.state;
+    h.dispatch({ type: "TAP_UNDO", now: h.now });
+    expect(h.state).toBe(before);
+  });
+});

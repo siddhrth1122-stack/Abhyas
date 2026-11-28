@@ -75,3 +75,33 @@ next 16.4.6 (engines `>=20.9.0`, so Node 24 is supported), react and react-dom 1
 - AC-40 (insecure notice on voice screens): the N2 variant and its log are built; the voice screens that show it come in T10. Not verifiable in G4.
 - AC-39 was checked in headless Google Chrome with SpeechRecognition removed, not in Firefox (not installed).
 - Owner persona cards (disabled, `KeyNotSetBadge`, `situ.needsKey`, PM-16) were not exercised in the browser, because the seed has no owner situation.
+
+## G5 (T8, T9)
+
+### Questions (not blocking, built around)
+
+- G5-Q1 `currentTurn` fields. Spec 4.3 lists `finals` and `confidences`. Built meanwhile: the recognizer builds the turn text (all finals since `start()`, across auto restarts, plus the latest interim) and the turn confidence (4.1), so each `STT_RESULT` carries `text` and `confidence` and `currentTurn` stores those two instead. PM to confirm.
+- G5-Q2 "Once per session" for `voice.noHindi` and `no_hindi_voice` (4.2): built meanwhile as once per page load (a module flag in synth.ts). `onNoHindiVoice(cb)` tells the screen that speaks the first fallback (PM-13). PM to confirm.
+- G5-Q3 `mic_denied` from the permission check (4.1): built meanwhile with `errorCode: "denied"` (the permission state). Recogniser errors log `mic_denied` with their own code for not-allowed, service-not-allowed and audio-capture. PM to confirm.
+- G5-Q4 Recogniser error codes not listed in 4.1 (for example `language-not-supported`): logged as `recognizer_error` and ignored like `no-speech`. PM to confirm.
+- G5-Q5 TAP_GUEST_BUBBLE (and, with headphones on, a speech result) during the closing line: the 4.3 table has no guard, so it is followed as written: listening, the call goes on. PM to decide whether the closing line should be uncuttable or end the call.
+- G5-Q6 Owner personas have no script, so they have no silence nudge or unclear line (D-35 covers replies only). The machine throws if it must speak one of those for a persona with `script: null`. A keyed reply is passed as `reply` on REPLY_READY. Needs a decision before G6, G8 or G10 run an owner persona.
+- G5-Q7 TAP_END or timeout during an unfinished staff turn: the unfinished turn is not saved (only finalised turns are in `turns`). PM to confirm.
+- G5-Q8 "Reset silence counter" on unclear (4.3) resets both `silentListenMs` and `nudged`, as a clear turn does (D-14: the counter resets when a staff turn ends, clear or unclear). PM to confirm.
+- G5-Q9 The silence counter stops at the first speech result of the turn (4.3 notes), not at `speechstart` (D-14 wording). PM to confirm.
+- G5-Q10 State `unclear` lasts until the unclear line starts playing (SPEECH_STARTED), then `speaking`, so `data-voice-state` shows `unclear` (design S6 states). PM to confirm.
+- G5-Q11 Push-to-talk: the turn-end timer does not run while the button is held; PTT_UP with no result ends the turn at once as an empty (unclear) turn, as 4.3 says. In push-to-talk mode the recogniser is not started after speech. PM to confirm.
+- G5-Q12 Headphones on: the recogniser is started when each guest or app line starts, so staff can talk over it; there is no 300 ms guard. PM to confirm.
+- G5-Q13 `guest_audio_start` is logged for guest replies only (not the opening, nudge or unclear lines). `turn_end` and `guest_audio_start` `ms` = call time in ms. HARD_INTERRUPT uses `persona.interruptAfterSec * 1000`. PM to confirm.
+- G5-Q14 synth.ts signature: `speak(text: Line, role: "app" | "coach" | persona.voice, lang: "hi-IN" | "en-IN" | "en-GB", opts?: { onStart })`. `lang` is the voice preference from the 4.2 table. `speak` resolves (does not reject) when cancelled. If no voices load within 2 s, hi-IN counts as "no hi voice" (fallback and notice). The coach avoids the last guest voice used on the page. PM to confirm.
+
+### Notes
+
+- Machine interface: every event carries `now`; timers are `setTimer` and `clearTimer` effects that useCall (T10) runs, dispatching the named event when one fires. In keyless mode useCall answers `requestReply` with REPLY_READY (no `reply`) at once and the machine runs the scripted engine. `canUndo(state)` and `callMsAt(state, now)` are exported for the UI.
+- Bug found and fixed (rule 5): after a turn ended, `currentTurn` still held that turn, so "Yeh nahi bola" was refused while the reply was spoken. Reproduced by the AC-30 test (`canUndo` false). Fix: the finished turn is cleared from `currentTurn` in `finaliseTurn`. Re-run: passes.
+- T8 verify in headless Chromium, on a temporary dev page (not committed) with a fake SpeechRecognition and stubbed voices: no hi voice gives Roman text on the en-IN voice, the notice fires once across two Hindi lines and logs `no_hindi_voice` with `fallbackVoiceLang: "en-IN"`; with hi voices the Devanagari text is spoken on the "Google" hi voice and the coach takes the other hi voice; sentences are queued; results are rebuilt from the session list, finals carry over an auto restart, confidence is averaged over values above 0; `no-speech` is ignored and `not-allowed` is classed mic and logs `recognizer_error` and `mic_denied`. Speaking Hindi and English into a real mic needs the user (A-22).
+- MicIndicator: dot and label are both green-600 for `mic.on`; for `mic.off` the dot is slate-400 and the label slate-500 (grey).
+
+### Unrelated problems noticed (not fixed)
+
+- `next dev` creates AGENTS.md and rewrites next-env.d.ts to `.next/dev/types`; `tsc` writes tsconfig.tsbuildinfo, which .gitignore does not list. None of these were committed.

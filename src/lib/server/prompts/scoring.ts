@@ -1,0 +1,92 @@
+import "server-only";
+import type { Lang, Situation, Turn } from "../../types";
+
+// Scoring prompt, user message and response schema `call_score` from spec 5.2.
+
+const FEEDBACK_LANGUAGE_RULE: Record<Lang, string> = {
+  hinglish: "Hinglish in Roman script, and give a Devanagari transliteration in the *_devanagari fields",
+  hi: "Hindi in Devanagari script, and repeat the same text in the *_devanagari fields",
+  en: "simple English, and set the *_devanagari fields to null",
+};
+
+const nullableString = { type: ["string", "null"] } as const;
+
+export const callScoreSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["actions", "banned", "feedback"],
+  properties: {
+    actions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "done", "turn_id", "evidence"],
+        properties: {
+          id: { type: "string" },
+          done: { type: "boolean" },
+          turn_id: nullableString,
+          evidence: nullableString,
+        },
+      },
+    },
+    banned: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "turn_id", "evidence"],
+        properties: {
+          id: { type: "string" },
+          turn_id: { type: "string" },
+          evidence: { type: "string" },
+        },
+      },
+    },
+    feedback: {
+      type: "object",
+      additionalProperties: false,
+      required: ["well_done", "biggest_miss", "better_line", "well_done_devanagari", "biggest_miss_devanagari", "better_line_devanagari"],
+      properties: {
+        well_done: { type: "string" },
+        biggest_miss: { type: "string" },
+        better_line: { type: "string" },
+        well_done_devanagari: nullableString,
+        biggest_miss_devanagari: nullableString,
+        better_line_devanagari: nullableString,
+      },
+    },
+  },
+} as const;
+
+// `counted` = the counted staff turns (4.11): only these are sent.
+export function buildScoringPrompt(input: { situation: Situation; lang: Lang; counted: Turn[] }): {
+  system: string;
+  user: string;
+  schemaName: string;
+  schema: object;
+} {
+  const { situation } = input;
+  const system = `You score a spoken training call between a hotel front-desk staff member and a guest.
+Judge only whether the staff member did each required action and whether they used a banned phrase, based on what they said.
+Accept Hindi, English, Hinglish and Devanagari or Roman script. Judge meaning, not exact words: "maaf kijiye" and "sorry" are both an apology.
+A banned phrase counts if the staff member said it or a direct equivalent in another language (for example "I don't know" for "pata nahi").
+Never comment on or score accent, pronunciation, grammar or fluency.
+Evidence must be copied exactly from the staff turn text.
+Write the feedback fields in ${FEEDBACK_LANGUAGE_RULE[input.lang]}. Each feedback field is short: well_done under 8 words, biggest_miss under 12 words, better_line under 20 words and is a line the staff member could say to this guest.
+If there is no miss, biggest_miss and better_line are empty strings.
+Return JSON only, matching the schema.`;
+
+  const actions = situation.actions.map((a) => `- id: ${a.id}: ${a.label.en}`).join("\n");
+  const banned = situation.banned.map((b) => `- id: ${b.id}: ${b.phrase.roman} / ${b.phrase.deva}`).join("\n");
+  const turns = input.counted.map((t) => `- turn_id: ${t.id}: ${t.text}`).join("\n");
+  const user = `Situation: ${situation.title.en}
+Required actions:
+${actions}
+Banned phrases:
+${banned}
+Staff turns (only these count):
+${turns}`;
+
+  return { system, user, schemaName: "call_score", schema: callScoreSchema };
+}

@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { readDb, updateDb } from "@/lib/server/db";
 import { log } from "@/lib/server/log";
-import { buildFeedback } from "@/lib/feedback/build";
-import { countedTurns, scoreAttempt } from "@/lib/scoring/score";
+import { getLlmProvider } from "@/lib/server/config";
+import { scoreOnServer } from "@/lib/server/llmScoring";
 import type { Attempt } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -57,25 +57,25 @@ export async function POST(request: Request) {
   const input = parsed.data;
 
   try {
-    const attempt = await updateDb((db): Attempt | null => {
-      const situation = db.situations.find((s) => s.id === input.situationId);
-      // AD-2: unknown staffId or situationId, or a personaId not in that situation.
-      if (!db.staff.some((s) => s.id === input.staffId) || !situation) return null;
-      if (!situation.personas.some((p) => p.id === input.personaId)) return null;
-      const result = scoreAttempt(input.turns, situation);
-      // G3-Q2, PM-32: template C when there are no counted staff turns.
-      const fb = buildFeedback(result, situation, input.lang, { noCountedTurns: countedTurns(input.turns).length === 0 });
-      const saved: Attempt = {
-        id: `att_${randomBytes(8).toString("hex")}`,
-        ...input,
-        result,
-        feedback: { text: fb.text, lang: input.lang },
-        scoringSource: "keyword",
-      };
-      db.attempts.push(saved);
-      return saved;
+    // Read and check first, score outside the db lock (LLM scoring can take up to 8 s), then save.
+    const db = await readDb();
+    const situation = db.situations.find((s) => s.id === input.situationId);
+    // AD-2: unknown staffId or situationId, or a personaId not in that situation.
+    if (!db.staff.some((s) => s.id === input.staffId) || !situation || !situation.personas.some((p) => p.id === input.personaId)) {
+      return error(400, "bad_request", "Unknown staff, situation or persona.");
+    }
+    // D-33: LLM scoring with keyword fallback when the LLM is active, else keyword scoring.
+    const scored = await scoreOnServer(input.turns, situation, input.lang, getLlmProvider());
+    const attempt: Attempt = {
+      id: `att_${randomBytes(8).toString("hex")}`,
+      ...input,
+      result: scored.result,
+      feedback: { text: scored.feedbackText, lang: input.lang },
+      scoringSource: scored.scoringSource,
+    };
+    await updateDb((d) => {
+      d.attempts.push(attempt);
     });
-    if (!attempt) return error(400, "bad_request", "Unknown staff, situation or persona.");
     log("info", "attempt_saved", {
       attemptId: attempt.id,
       personaId: attempt.personaId,

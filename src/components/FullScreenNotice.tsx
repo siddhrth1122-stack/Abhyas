@@ -8,10 +8,11 @@ import { t, type CopyKey } from "@/lib/copy";
 import type { Lang } from "@/lib/types";
 import type { Missing } from "@/lib/voice/support";
 
-// Full-screen overlays (spec 3.3, design N1, N2, N4). N3 is added in T11.
+// Full-screen overlays (spec 3.3, design N1, N2, N3, N4).
 export type Notice =
   | { kind: "unsupported"; missing: Missing[] }
   | { kind: "insecure" }
+  | { kind: "mic"; onRetry: () => void }
   | { kind: "error"; message: Extract<CopyKey, "error.network" | "error.load" | "error.generic">; onRetry: () => void };
 
 export function FullScreenNotice({ notice, lang, onBack }: { notice: Notice; lang: Lang; onBack: () => void }) {
@@ -47,6 +48,21 @@ export function FullScreenNotice({ notice, lang, onBack }: { notice: Notice; lan
           <>
             <h1 className="text-2xl font-semibold">{t("insecure.title", lang)}</h1>
             <p className="text-base">{t("insecure.body", lang)}</p>
+          </>
+        ) : null}
+        {notice.kind === "mic" ? (
+          <>
+            <h1 className="text-2xl font-semibold">{t("mic.title", lang)}</h1>
+            <h2 className="text-xl font-semibold">{t("mic.desktopTitle", lang)}</h2>
+            <p className="text-base">{t("mic.desktop1", lang)}</p>
+            <p className="text-base">{t("mic.desktop2", lang)}</p>
+            <p className="text-base">{t("mic.desktop3", lang)}</p>
+            <h2 className="text-xl font-semibold">{t("mic.androidTitle", lang)}</h2>
+            <p className="text-base">{t("mic.android1", lang)}</p>
+            <p className="text-base">{t("mic.android2", lang)}</p>
+            <p className="text-base">{t("mic.android3", lang)}</p>
+            <p className="text-base">{t("mic.android4", lang)}</p>
+            <BigButton label={t("mic.retry", lang)} onClick={notice.onRetry} />
           </>
         ) : null}
         {notice.kind === "error" ? (

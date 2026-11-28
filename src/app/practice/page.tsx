@@ -1,0 +1,646 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Banner } from "@/components/Banner";
+import { BigButton } from "@/components/BigButton";
+import { CallHeader } from "@/components/CallHeader";
+import { type CaptionItem, CaptionList } from "@/components/CaptionList";
+import { CoachPanel } from "@/components/CoachPanel";
+import { FullScreenNotice, type Notice } from "@/components/FullScreenNotice";
+import { MicIndicator } from "@/components/MicIndicator";
+import { type ClientConfig, ModeBadge } from "@/components/ModeBadge";
+import { PausedOverlay } from "@/components/PausedOverlay";
+import { PushToTalkButton } from "@/components/PushToTalkButton";
+import { Scorecard, lineOf } from "@/components/Scorecard";
+import { type CallState, callMsAt, canUndo } from "@/lib/call/callMachine";
+import { type EndedCall, useCall } from "@/lib/call/useCall";
+import { saveAttempt } from "@/lib/client/api";
+import { logEvent } from "@/lib/client/log";
+import { t } from "@/lib/copy";
+import { type Command, matchCommand } from "@/lib/detection/commands";
+import { buildFeedback } from "@/lib/feedback/build";
+import { isLang } from "@/lib/lang";
+import { countedTurns, scoreAttempt } from "@/lib/scoring/score";
+import type { Difficulty, Lang, Line, Persona, Result, Situation, Staff } from "@/lib/types";
+import { checkMicPermission, createRecognizer, type Recognizer, type RecognizerLang } from "@/lib/voice/recognizer";
+import { missingVoiceSupport, isSecure } from "@/lib/voice/support";
+import { cancel as cancelSpeech, onNoHindiVoice, speak, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
+
+// /practice: S5 briefing, S6 call and S7 result as phases of one client page (spec 3.2, 3.3, design S5 to S7).
+// Practice state is in the URL query: staff, lang, situation, persona (D-39).
+
+const ORDER: Difficulty[] = ["easy", "medium", "hard"];
+const HEADPHONES_KEY = "abhyaas.headphones";
+const COMMAND_WINDOW_MS = 30000; // D-40
+const MIC_GUARD_MS = 300; // D-17
+const ENDED_MS = 1500; // 4.4
+
+type Phase = "briefing" | "call" | "result";
+type VoiceState = "idle" | "listening" | "thinking" | "speaking" | "error";
+type Load =
+  | { status: "loading" }
+  | { status: "invalid" } // PM-9
+  | { status: "error" } // PM-7
+  | { status: "ok"; situation: Situation; persona: Persona; config: ClientConfig };
+
+// D-4: briefing and scorecard listen in hi-IN for Hindi and Hinglish, en-IN for English.
+const uiRecLang = (lang: Lang): RecognizerLang => (lang === "en" ? "en-IN" : "hi-IN");
+// 4.2: app and coach voices use the language of the UI or feedback.
+const uiVoiceLang = (lang: Lang): SpeechLang => (lang === "en" ? "en-IN" : "hi-IN");
+
+function readHeadphones(): boolean {
+  try {
+    return window.localStorage.getItem(HEADPHONES_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeHeadphones(on: boolean) {
+  try {
+    window.localStorage.setItem(HEADPHONES_KEY, on ? "true" : "false");
+  } catch {
+    // Storage blocked: the toggle still applies to this page view.
+  }
+}
+
+// Design 1.3: support, secure context, mic permission, in this order.
+async function voiceCheck(onMicRetry: () => void): Promise<Notice | null> {
+  const missing = missingVoiceSupport();
+  if (missing.length > 0) return { kind: "unsupported", missing };
+  if (!isSecure()) return { kind: "insecure" };
+  if ((await checkMicPermission()) === "denied") return { kind: "mic", onRetry: onMicRetry };
+  return null;
+}
+
+const sortPersonas = (ps: Persona[]) => [...ps].sort((a, b) => ORDER.indexOf(a.difficulty) - ORDER.indexOf(b.difficulty));
+
+// S5 and S7 voice: speak a line with the recogniser off (D-17), then listen for commands for 30 s (D-40).
+function useCommandVoice(recLang: RecognizerLang, allowed: Command[], onCommand: (c: Command) => void, onError: (kind: "mic" | "network" | "generic") => void) {
+  const [vs, setVs] = useState<VoiceState>("idle");
+  const [micOn, setMicOn] = useState(false);
+  const rec = useRef<Recognizer | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const token = useRef(0);
+  const handlers = useRef({ onCommand, onError, allowed });
+  handlers.current = { onCommand, onError, allowed };
+
+  const clear = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+
+  const getRec = () => {
+    if (!rec.current) {
+      rec.current = createRecognizer({
+        onResult: (r) => {
+          const c = matchCommand(r.text, handlers.current.allowed);
+          if (c) handlers.current.onCommand(c);
+        },
+        onRunning: (running) => setMicOn(running),
+        onError: (e) => {
+          if (e.kind === "ignore") return;
+          token.current++;
+          clear();
+          setVs("error");
+          handlers.current.onError(e.kind);
+        },
+      });
+    }
+    return rec.current;
+  };
+
+  const stopAll = useCallback(() => {
+    token.current++;
+    clear();
+    cancelSpeech();
+    rec.current?.stop();
+  }, []);
+
+  const listen = useCallback(() => {
+    const my = ++token.current;
+    clear();
+    setVs("listening");
+    getRec().start(recLang);
+    timer.current = setTimeout(() => {
+      if (my !== token.current) return;
+      rec.current?.stop();
+      setVs("idle");
+    }, COMMAND_WINDOW_MS);
+  }, [recLang]);
+
+  const say = useCallback(
+    (line: Line, role: SynthRole, lang: SpeechLang) => {
+      const my = ++token.current;
+      clear();
+      rec.current?.stop();
+      setVs("speaking");
+      void speak(line, role, lang).then(() => {
+        if (my !== token.current) return;
+        timer.current = setTimeout(() => my === token.current && listen(), MIC_GUARD_MS);
+      });
+    },
+    [listen],
+  );
+
+  useEffect(() => stopAll, [stopAll]);
+
+  return { vs, setVs, micOn, say, listen, stopAll };
+}
+
+function PracticeInner({ restart }: { restart: () => void }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const staffId = params.get("staff");
+  const langParam = params.get("lang");
+  const situationId = params.get("situation");
+  const personaId = params.get("persona");
+  const lang: Lang = isLang(langParam) ? langParam : "hinglish";
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [phase, setPhase] = useState<Phase>("briefing");
+  const phaseRef = useRef<Phase>(phase);
+  phaseRef.current = phase;
+  const [ended, setEnded] = useState<EndedCall | null>(null);
+  const [noHindiOn, setNoHindiOn] = useState<Phase | null>(null);
+
+  const fetchAll = useCallback(() => {
+    if (!staffId || !isLang(langParam) || !situationId || !personaId) {
+      setLoad({ status: "invalid" });
+      return;
+    }
+    setLoad({ status: "loading" });
+    const get = <T,>(url: string) => fetch(url).then((res) => (res.ok ? (res.json() as Promise<T>) : Promise.reject(res.status)));
+    Promise.all([
+      get<{ staff: Staff[] }>("/api/staff"),
+      get<{ situation: Situation }>(`/api/situations/${encodeURIComponent(situationId)}`),
+      get<ClientConfig>("/api/config"),
+    ])
+      .then(([staffBody, situBody, config]) => {
+        const persona = situBody.situation.personas.find((p) => p.id === personaId);
+        if (!staffBody.staff.some((s) => s.id === staffId) || !persona) {
+          setLoad({ status: "invalid" });
+          return;
+        }
+        setLoad({ status: "ok", situation: situBody.situation, persona, config });
+      })
+      .catch((e) => setLoad({ status: e === 404 ? "invalid" : "error" }));
+  }, [staffId, langParam, situationId, personaId]);
+
+  useEffect(fetchAll, [fetchAll]);
+
+  // PM-13: voice.noHindi shows on the screen where the first fallback speech happens.
+  useEffect(() => onNoHindiVoice(() => setNoHindiOn(phaseRef.current)), []);
+
+  const s4Url = `/staff/situations?staff=${encodeURIComponent(staffId ?? "")}&lang=${lang}`;
+  const practiceUrl = (pid: string) =>
+    `/practice?staff=${encodeURIComponent(staffId ?? "")}&lang=${lang}&situation=${encodeURIComponent(situationId ?? "")}&persona=${encodeURIComponent(pid)}`;
+
+  const header = (
+    <header className="flex items-start justify-between gap-4">
+      <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+      <ModeBadge config={load.status === "ok" ? load.config : null} />
+    </header>
+  );
+
+  if (load.status !== "ok") {
+    return (
+      <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4" data-voice-state="idle">
+        {header}
+        <Link href={s4Url} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+          {t("common.back", lang)}
+        </Link>
+        {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+        {load.status === "invalid" || load.status === "error" ? (
+          <FullScreenNotice
+            notice={{ kind: "error", message: "error.load", onRetry: load.status === "invalid" ? () => window.location.reload() : fetchAll }}
+            lang={lang}
+            onBack={() => router.push(s4Url)}
+          />
+        ) : null}
+      </main>
+    );
+  }
+
+  const { situation, persona, config } = load;
+  const noHindiBanner = (p: Phase) => (noHindiOn === p ? <Banner>{t("voice.noHindi", lang)}</Banner> : null);
+
+  if (phase === "briefing") {
+    return (
+      <Briefing
+        header={header}
+        lang={lang}
+        situation={situation}
+        persona={persona}
+        banner={noHindiBanner("briefing")}
+        onBack={() => router.push(s4Url)}
+        onStart={() => setPhase("call")}
+      />
+    );
+  }
+  if (phase === "call") {
+    return (
+      <CallScreen
+        header={header}
+        lang={lang}
+        situation={situation}
+        persona={persona}
+        noHindi={noHindiOn === "call"}
+        onEnded={(call) => {
+          setEnded(call);
+          setPhase("result");
+        }}
+      />
+    );
+  }
+  const nextPersona = () => {
+    const ps = sortPersonas(situation.personas);
+    return ps[(ps.findIndex((p) => p.id === persona.id) + 1) % ps.length];
+  };
+  return (
+    <ResultScreen
+      header={header}
+      lang={lang}
+      staffId={staffId!}
+      situation={situation}
+      persona={persona}
+      mode={config.mode}
+      call={ended!}
+      banner={noHindiBanner("result")}
+      onBack={() => router.push(s4Url)}
+      onRetry={restart}
+      onNext={() => {
+        const next = nextPersona();
+        if (next.id === persona.id) restart();
+        else router.push(practiceUrl(next.id));
+      }}
+    />
+  );
+}
+
+type ScreenProps = { header: React.ReactNode; lang: Lang; situation: Situation; persona: Persona };
+
+// S5 Briefing.
+function Briefing({ header, lang, situation, persona, banner, onBack, onStart }: ScreenProps & { banner: React.ReactNode; onBack: () => void; onStart: () => void }) {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [headphones, setHeadphones] = useState(false);
+  const [ready, setReady] = useState(false); // voice checks passed and the briefing has started
+  const started = useRef(false);
+  const go = () => {
+    if (started.current) return;
+    started.current = true;
+    voice.stopAll();
+    onStart();
+  };
+  const voice = useCommandVoice(uiRecLang(lang), ["start"], go, (kind) =>
+    setNotice(kind === "mic" ? { kind: "mic", onRetry: retry } : { kind: "error", message: kind === "network" ? "error.network" : "error.generic", onRetry: retry }),
+  );
+  const briefingLine = lineOf(situation.briefing, lang);
+
+  async function begin() {
+    const n = await voiceCheck(retry);
+    setNotice(n);
+    if (n) {
+      voice.setVs("error");
+      return;
+    }
+    setReady(true);
+    voice.say(briefingLine, "app", uiVoiceLang(lang));
+  }
+  // N3 and N4 retry: re-check and resume the screen (listening again).
+  async function retry() {
+    const n = await voiceCheck(retry);
+    setNotice(n);
+    if (!n) {
+      setReady(true);
+      voice.listen();
+    }
+  }
+
+  useEffect(() => {
+    setHeadphones(readHeadphones());
+    void begin();
+  }, []);
+
+  const status = !ready ? null : voice.vs === "speaking" ? "briefing.speaking" : voice.vs === "listening" ? "briefing.listening" : voice.vs === "idle" ? "briefing.micOff" : null;
+  const back = () => {
+    voice.stopAll(); // PM-4
+    onBack();
+  };
+
+  return (
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4" data-voice-state={voice.vs}>
+      {header}
+      <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+        {t("common.back", lang)}
+      </button>
+      {banner}
+      <h1 className="text-2xl font-semibold">{t("briefing.title", lang)}</h1>
+      <p className="text-base font-semibold" data-testid="briefing-guest">
+        {t("briefing.guest", lang, { name: persona.name, difficulty: t(`difficulty.${persona.difficulty}`, lang) })}
+      </p>
+      <p className="text-base" data-testid="briefing-text">{situation.briefing[lang]}</p>
+      <label className="flex min-h-12 items-start gap-3 text-base">
+        <input
+          type="checkbox"
+          className="mt-1 h-6 w-6"
+          checked={headphones}
+          data-testid="headphones"
+          onChange={(e) => {
+            setHeadphones(e.target.checked);
+            writeHeadphones(e.target.checked);
+          }}
+        />
+        <span className="flex flex-col">
+          <span>{t("briefing.headphones", lang)}</span>
+          <span className="text-slate-600">{t("briefing.headphonesHint", lang)}</span>
+        </span>
+      </label>
+      <div className="flex items-center gap-4">
+        <MicIndicator on={voice.micOn} lang={lang} />
+        {status ? <span className="text-base" data-testid="status">{t(status, lang)}</span> : null}
+      </div>
+      <BigButton label={t("briefing.start", lang)} onClick={go} />
+      {ready && voice.vs === "idle" ? (
+        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800">
+          {t("common.micOn", lang)}
+        </button>
+      ) : null}
+      {notice ? <FullScreenNotice notice={notice} lang={lang} onBack={back} /> : null}
+    </main>
+  );
+}
+
+const STATUS: Partial<Record<CallState["name"], "call.speaking" | "call.listening" | "call.thinking" | "call.unclear">> = {
+  speaking: "call.speaking",
+  listening: "call.listening",
+  thinking: "call.thinking",
+  unclear: "call.unclear",
+};
+
+// S6 Call. A retry after a fatal error starts a new call (machine `error` has no exit, 4.3).
+function CallScreen(props: ScreenProps & { noHindi: boolean; onEnded: (call: EndedCall) => void }) {
+  const [run, setRun] = useState(0);
+  return <CallRun key={run} {...props} onRestart={() => setRun((n) => n + 1)} />;
+}
+
+function CallRun({ header, lang, situation, persona, noHindi, onEnded, onRestart }: ScreenProps & { noHindi: boolean; onEnded: (call: EndedCall) => void; onRestart: () => void }) {
+  const headphones = useMemo(() => readHeadphones(), []);
+  const callId = useMemo(() => `call_${Math.random().toString(36).slice(2, 10)}`, []);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const endedRef = useRef<EndedCall | null>(null);
+  const { state, now, send } = useCall({
+    callId,
+    persona,
+    situation,
+    headphones,
+    recLang: lang === "en" || persona.englishOnly ? "en-IN" : "hi-IN", // D-4
+    onEnded: (call) => {
+      endedRef.current = call;
+      setTimeout(() => onEnded(call), ENDED_MS); // 4.4: ended banner before the result screen
+    },
+  });
+
+  const retry = useCallback(async () => {
+    const n = await voiceCheck(() => void retry());
+    setNotice(n);
+    if (!n) onRestart();
+  }, [onRestart]);
+
+  useEffect(() => {
+    void (async () => {
+      const n = await voiceCheck(() => void retry());
+      setNotice(n);
+      if (!n) send({ type: "CALL_START" });
+    })();
+  }, []);
+
+  const isEnded = state.name === "ended";
+  const end = () => !isEnded && send({ type: "TAP_END" }); // End and Peeche (PM-1)
+
+  const items: CaptionItem[] = [];
+  const undo = canUndo(state);
+  let lastStaff = -1;
+  state.turns.forEach((turn, i) => turn.speaker === "staff" && (lastStaff = i));
+  state.turns.forEach((turn, i) => {
+    if (turn.speaker === "guest") {
+      const speakingThis = state.name === "speaking" && state.speakingLine?.turnId === turn.id;
+      items.push({
+        key: turn.id,
+        speaker: "guest",
+        label: persona.name,
+        text: turn.text,
+        speaking: speakingThis,
+        onTap: () => send({ type: "TAP_GUEST_BUBBLE" }),
+      });
+    } else if (turn.text.trim() !== "") {
+      // PM-11: an empty-transcript turn has no bubble.
+      items.push({
+        key: turn.id,
+        speaker: "staff",
+        label: t("call.you", lang),
+        text: turn.text,
+        undoLabel: undo && i === lastStaff && !isEnded ? t("call.undo", lang) : undefined,
+        onUndo: () => send({ type: "TAP_UNDO" }),
+      });
+    }
+  });
+  if (state.currentTurn.firstResultAt !== null && state.currentTurn.text !== "") {
+    items.push({ key: "interim", speaker: "staff", label: t("call.you", lang), text: state.currentTurn.text, interim: true });
+  }
+
+  const errNotice: Notice | null =
+    state.name === "error"
+      ? state.error === "mic"
+        ? { kind: "mic", onRetry: () => void retry() }
+        : { kind: "error", message: state.error === "network" ? "error.network" : "error.generic", onRetry: () => void retry() }
+      : null;
+  const shown = notice ?? errNotice;
+  const statusKey = STATUS[state.name];
+  const voiceState = notice && state.name === "idle" ? "error" : state.name;
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-4 p-4" data-voice-state={voiceState}>
+      {header}
+      <button type="button" onClick={end} disabled={isEnded} className="flex min-h-12 items-center self-start text-base text-slate-900 underline disabled:opacity-50">
+        {t("common.back", lang)}
+      </button>
+      <CallHeader name={persona.name} difficulty={persona.difficulty} callMs={callMsAt(state, now || performance.now())} lang={lang} />
+      <div className="flex flex-col gap-2" data-testid="banners">
+        {state.bannerUnclear ? <Banner>{t("call.bannerUnclear", lang)}</Banner> : null}
+        {state.pushToTalk ? <Banner>{t("call.pttNotice", lang)}</Banner> : null}
+        {noHindi ? <Banner>{t("voice.noHindi", lang)}</Banner> : null}
+      </div>
+      <div className="flex-1">
+        <CaptionList items={items} />
+      </div>
+      <div className="sticky bottom-0 flex flex-col gap-3 bg-white py-3">
+        <div className="flex items-center gap-4">
+          <MicIndicator on={state.recRunning} lang={lang} />
+          <span className="text-base" data-testid="status">
+            {isEnded && state.endReason ? `${t("ended.title", lang)}. ${t(`ended.${state.endReason}`, lang)}` : statusKey ? t(statusKey, lang) : ""}
+          </span>
+        </div>
+        <span className="text-sm text-slate-600">{t("call.endHint", lang)}</span>
+        {state.pushToTalk ? (
+          <PushToTalkButton
+            label={t("call.pttButton", lang)}
+            disabled={state.name !== "listening"}
+            onDown={() => send({ type: "PTT_DOWN" })}
+            onUp={() => send({ type: "PTT_UP" })}
+          />
+        ) : null}
+        <BigButton label={t("call.end", lang)} onClick={end} disabled={isEnded} />
+      </div>
+      {state.name === "paused" ? <PausedOverlay lang={lang} onResume={() => send({ type: "TAP_RESUME" })} onEnd={end} /> : null}
+      {shown ? <FullScreenNotice notice={shown} lang={lang} onBack={end} /> : null}
+    </main>
+  );
+}
+
+// S7 Result.
+function ResultScreen({
+  header,
+  lang,
+  staffId,
+  situation,
+  persona,
+  mode,
+  call,
+  banner,
+  onBack,
+  onRetry,
+  onNext,
+}: ScreenProps & {
+  staffId: string;
+  mode: "demo" | "keyed";
+  call: EndedCall;
+  banner: React.ReactNode;
+  onBack: () => void;
+  onRetry: () => void;
+  onNext: () => void;
+}) {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [saved, setSaved] = useState<{ result: Result; text: string; tts: string; failed: boolean } | null>(null);
+  const leaving = useRef(false);
+  const onCommand = (c: Command) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    voice.stopAll();
+    if (c === "retry") onRetry();
+    else onNext();
+  };
+  const voice = useCommandVoice(uiRecLang(lang), ["retry", "next"], onCommand, (kind) =>
+    setNotice(kind === "mic" ? { kind: "mic", onRetry: retry } : { kind: "error", message: kind === "network" ? "error.network" : "error.generic", onRetry: retry }),
+  );
+  const coach = (line: Line) => voice.say(line, "coach", uiVoiceLang(lang)); // PM-12
+
+  async function retry() {
+    const n = await voiceCheck(retry);
+    setNotice(n);
+    if (!n) voice.listen();
+  }
+
+  useEffect(() => {
+    voice.setVs("thinking");
+    const turns = call.state.turns;
+    const noCountedTurns = countedTurns(turns).length === 0;
+    const input = {
+      staffId,
+      situationId: situation.id,
+      personaId: persona.id,
+      lang,
+      mode,
+      startedAt: call.startedAt,
+      endedAt: call.endedAt,
+      durationSec: Math.round(call.state.callMs / 1000),
+      endReason: call.state.endReason!,
+      pushToTalkUsed: call.state.pushToTalk,
+      turns,
+    };
+    let live = true;
+    void (async () => {
+      let next: { result: Result; text: string; tts: string; failed: boolean };
+      try {
+        const { attempt } = await saveAttempt(input);
+        const local = buildFeedback(attempt.result, situation, lang, { noCountedTurns });
+        next = { result: attempt.result, text: attempt.feedback.text, tts: local.text === attempt.feedback.text ? local.ttsText : attempt.feedback.text, failed: false };
+      } catch (err) {
+        // D-33: client keyword scoring with the same shared module (PM-32 for template C).
+        const result = scoreAttempt(turns, situation);
+        const fb = buildFeedback(result, situation, lang, { noCountedTurns });
+        logEvent("attempt_save_failed", { reason: err instanceof Error ? err.message : "unknown" });
+        next = { result, text: fb.text, tts: fb.ttsText, failed: true };
+      }
+      if (!live) return;
+      setSaved(next);
+      const n = await voiceCheck(retry);
+      if (!live) return;
+      setNotice(n);
+      if (n) {
+        voice.setVs("error");
+        return;
+      }
+      coach({ roman: next.text, deva: lang === "en" ? null : next.tts });
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const back = () => {
+    voice.stopAll(); // PM-4
+    onBack();
+  };
+  const tap = (c: Command) => onCommand(c);
+
+  return (
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4" data-voice-state={voice.vs}>
+      {header}
+      <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+        {t("common.back", lang)}
+      </button>
+      {saved?.failed ? <Banner>{t("error.save", lang)}</Banner> : null}
+      {banner}
+      {saved === null ? (
+        <p className="text-base" data-testid="scoring">{t("result.scoring", lang)}</p>
+      ) : (
+        <>
+          <CoachPanel text={saved.text} lang={lang} onReplay={() => coach({ roman: saved.text, deva: lang === "en" ? null : saved.tts })} />
+          <Scorecard result={saved.result} situation={situation} turns={call.state.turns} lang={lang} onReplay={coach} />
+        </>
+      )}
+      <div className="flex items-center gap-4">
+        <MicIndicator on={voice.micOn} lang={lang} />
+      </div>
+      <span className="text-base text-slate-600">{t("result.voiceHint", lang)}</span>
+      <BigButton label={t("result.retry", lang)} onClick={() => tap("retry")} />
+      <BigButton label={t("result.next", lang)} onClick={() => tap("next")} />
+      <Link href="/" onClick={() => voice.stopAll()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+        {t("result.home", lang)}
+      </Link>
+      {voice.vs === "idle" ? (
+        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800">
+          {t("common.micOn", lang)}
+        </button>
+      ) : null}
+      {notice ? <FullScreenNotice notice={notice} lang={lang} onBack={back} /> : null}
+    </main>
+  );
+}
+
+function PracticePage() {
+  const params = useSearchParams();
+  const [run, setRun] = useState(0);
+  // A new run (retry, or next to another persona) starts again at S5 (D-13, AC-36).
+  return <PracticeInner key={`${params.get("persona")}-${run}`} restart={() => setRun((n) => n + 1)} />;
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <PracticePage />
+    </Suspense>
+  );
+}

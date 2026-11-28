@@ -1,0 +1,109 @@
+import { ScoreRow } from "@/components/ScoreRow";
+import { t } from "@/lib/copy";
+import { countedTurns } from "@/lib/scoring/score";
+import type { Lang, Line, Result, Situation, Text3, Turn } from "@/lib/types";
+
+// Scorecard (spec 3.3 S7, D-38, D-45, design S7).
+
+// Spoken form of a Text3 in `lang`: Devanagari for Hinglish and Hindi on a hi voice, Roman on en (4.2, 4.12).
+export function lineOf(text: Text3, lang: Lang): Line {
+  if (lang === "hinglish") return { roman: text.hinglish, deva: text.hinglishDeva };
+  if (lang === "hi") return { roman: text.hi, deva: text.hi };
+  return { roman: text.en, deva: null };
+}
+
+// A staff line as heard, spoken as it is (D-11).
+const heard = (text: string): Line => ({ roman: text, deva: null });
+
+// D-45: for each interrupted staff turn, the staff's next counted line after it (null if none).
+export function interruptionNotes(turns: Turn[]): { turnId: string; line: string | null }[] {
+  const counted = countedTurns(turns);
+  return turns
+    .map((turn, i) => ({ turn, i }))
+    .filter(({ turn }) => turn.speaker === "staff" && turn.status === "interrupted")
+    .map(({ turn, i }) => {
+      const next = counted.find((c) => turns.indexOf(c) > i);
+      return { turnId: turn.id, line: next ? next.text : null };
+    });
+}
+
+export function Scorecard({
+  result,
+  situation,
+  turns,
+  lang,
+  onReplay,
+}: {
+  result: Result;
+  situation: Situation;
+  turns: Turn[];
+  lang: Lang;
+  onReplay: (line: Line) => void;
+}) {
+  const notes = interruptionNotes(turns);
+  return (
+    <section className="flex flex-col gap-4" data-testid="scorecard">
+      <div className="flex flex-col">
+        <span className="text-5xl font-bold" data-testid="score">{`${result.score}/100`}</span>
+        <span className="text-xl font-semibold" data-testid="pass-label">{t(result.passed ? "result.pass" : "result.fail", lang)}</span>
+        <span className="text-sm text-slate-600">{t("result.passRule", lang)}</span>
+      </div>
+
+      <div className="flex flex-col">
+        <h2 className="text-xl font-semibold">{t("result.actionsTitle", lang)}</h2>
+        {situation.actions.map((a) => {
+          const r = result.actions.find((x) => x.actionId === a.id);
+          const done = r?.done === true && r.line !== null;
+          return (
+            <ScoreRow
+              key={a.id}
+              tone={done ? "done" : "missed"}
+              title={a.label[lang]}
+              sub={t(done ? "result.yourLine" : "result.suggested", lang)}
+              line={done ? r.line! : a.suggestedLine[lang]}
+              replayLabel={t("result.replay", lang)}
+              onReplay={() => onReplay(done ? heard(r.line!) : lineOf(a.suggestedLine, lang))}
+            />
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col">
+        <h2 className="text-xl font-semibold">{t("result.bannedTitle", lang)}</h2>
+        {result.banned.length === 0 ? <p className="text-base">{t("result.noBanned", lang)}</p> : null}
+        {result.banned.map((hit, i) => {
+          const b = situation.banned.find((x) => x.id === hit.bannedId);
+          return (
+            <ScoreRow
+              key={`${hit.bannedId}-${hit.turnId}-${i}`}
+              tone="banned"
+              title={b ? (lang === "hi" ? b.phrase.deva : b.phrase.roman) : hit.bannedId}
+              sub={t("result.yourLine", lang)}
+              line={hit.line}
+              replayLabel={t("result.replay", lang)}
+              onReplay={() => onReplay(heard(hit.line))}
+              extra={<span className="font-semibold">-15</span>}
+            />
+          );
+        })}
+      </div>
+
+      {notes.map((n) => (
+        <div key={n.turnId} className="flex flex-col gap-1 rounded-lg bg-slate-100 p-4 text-base text-slate-700" data-testid="interruption-note">
+          <span>{t(n.line !== null ? "result.interrupted" : "result.interruptedNoReply", lang)}</span>
+          {n.line !== null ? <span className="text-slate-900">{n.line}</span> : null}
+          <span className="text-sm">{t("result.notScored", lang)}</span>
+          {n.line !== null ? (
+            <button
+              type="button"
+              onClick={() => onReplay(heard(n.line!))}
+              className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800"
+            >
+              {t("result.replay", lang)}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </section>
+  );
+}

@@ -113,3 +113,28 @@ Each was reproduced first, then fixed, then the same reproduction re-run (rule 5
 - PM-29 owner personas. Reproduced: 5 new tests in `tests/callMachine.test.ts` (keyless REPLY_READY, 8 s nudge, unclear turn, in Hinglish, Hindi, English and englishOnly, plus a Hard owner persona) failed with "persona has no script". Fix in `src/lib/call/callMachine.ts`: `ownerLine(persona)` gives the D-35 line; keyless reply kind `fallback`, nudge kind `nudge`, unclear kind `unclear`, all replySource `fallback`; the engine state is unchanged but still pushed to `engineHistory`; no interrupt prefix. Re-run: pass.
 - PM-38 unknown recogniser error codes. Reproduced: `tests/recognizer.test.ts` (new) showed `language-not-supported` classed `ignore` and the recogniser restarting; `tsc` rejected `FATAL_ERROR` kind `generic` in a new machine test. Fix: `classifyRecognizerError` returns `generic` for any code other than the 4.1 ones (no restart, `wanted` false); the machine's error kind gains `generic` (N4 with `error.generic`, shown by the practice page). Re-run: pass, `tsc` clean.
 - PM-36 push-to-talk pressed again within 1200 ms. Reproduced: in `tests/recognizer.test.ts`, start, final "sorry sir", stop, start again, final "room 2 baje ready hoga" gave the turn text "room 2 baje ready hoga" (the first press's text was lost). The machine keeps `currentTurn` on that PTT_DOWN, but `start()` cleared the finals. Fix: `start(lang, { keepTurn: true })` in `src/lib/voice/recognizer.ts` keeps the turn's finals; `useCall` (T10) passes `keepTurn` when it starts the recogniser for a push-to-talk press while the current turn already has a result. Re-run: pass.
+
+## G6 (T10, T11, T12)
+
+### Questions (not blocking, built around)
+
+- G6-Q1 Retry after a fatal error on S6. The call machine's `error` state has no exit (4.3), but design N3 and N4 say retry "resumes the screen" or "repeats the failed action". Built meanwhile: on S6, `mic.retry` and `common.retry` re-run the voice checks and, if they pass, start a new call for the same persona (fresh machine, the guest opening again). Nothing is saved for the failed call. On S5 and S7 retry re-checks and listens again. PM to confirm.
+- G6-Q2 `call.pttNotice` "once" (3.3 S6): built as shown once, from the switch to push-to-talk until the call ends (it is not shown again in the same call). PM to confirm or ask for it to hide after a time.
+- G6-Q3 For T24: state `unclear` lasts only until the unclear line starts (G5-Q10), so with the sim feed `data-voice-state="unclear"` is visible for a few milliseconds. The browser check waited on the banner and the guest bubble instead. Not a change request.
+
+### Assumed (readings of the spec, no new behaviour)
+
+- The voice checks of design 1.3 (support, secure context, mic permission) run when each phase starts (S5, S6, S7).
+- `abhyaas.headphones` stores "true" or "false"; anything else reads as off (D-17).
+- `durationSec` = call time without pauses (machine `callMs`) in whole seconds, rounded.
+- The in-progress staff turn (finals plus interim, as the recogniser builds it, G5-Q1) is shown as one italic grey bubble; at turn end it becomes a normal bubble (AC-16).
+- On S7 the client speaks `ttsText` from the shared `buildFeedback` when its `text` equals the saved feedback text (always, in keyword scoring); otherwise it speaks the saved text.
+- Keyless only: `useCall` answers `requestReply` at once with the scripted engine (or the D-35 line). POST /api/guest/reply is added in T15.
+- PM-5 on S6: "Peeche" on an overlay ends the call like End, so an attempt is saved even if the overlay came before the opening.
+- No route unit test was added for /api/attempts (T12 lists no test file). AC-37 was checked in the browser and through GET /api/attempts.
+
+### Verification
+
+- `npm test`: 103 tests pass. `tsc --noEmit` clean. `npm run build` passes.
+- Browser checks (not committed, scratchpad): production build (`next start`, demo mode, no keys, fresh db.json) in headless Chromium from the pre-installed Playwright, at 375 px, with a fake SpeechRecognition (scripted interim and final results), stubbed voices (two hi-IN, en-IN, en-GB, en-US) and capture of the POST /api/log events. Runs: SIM-1 to SIM-5 from 4.15 as written (taps through S1 to S4 for SIM-1 and SIM-2), plus edge runs (tap to cut, undo, End, headphones, mic denied, recogniser network and unknown errors, save failure, no Hindi voice, invalid query, Peeche on S6 and S7), an owner-like persona (script removed in the response) and a 4:00 timeout run. Result: 81 of 81 checks passed (80 in one run, plus the 4:00 timeout run).
+- Real voice in desktop Chrome and on Android needs the user (A-22).

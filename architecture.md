@@ -1,6 +1,6 @@
 # Abhyaas: architecture
 
-Sources: spec.md (approved 28 November 2026), spec-clarifications.md (PM answers and one user decision that amends spec 4.3), design.md. None of these files is changed by this document. Spec sections 2 and 3 are binding (spec 1.5); this document records them in one place for the build, and only fills technical gaps the spec leaves open. Every gap it fills is listed in 0.4 as an architect decision (AD-n) for the user to confirm or change. Writing style: no em-dashes, no emojis. No code is written here.
+Sources: spec.md (approved 28 November 2026), spec-clarifications.md (PM answers and one user decision that amends spec 4.3), design.md. None of these files is changed by this document. Spec sections 2 and 3 are binding (spec 1.5); this document records them in one place for the build, and only fills technical gaps the spec leaves open. Every gap it fills is listed in 0.4 as an architect decision (AD-n). The user approved all of them (spec-clarifications.md section 4). Writing style: no em-dashes, no emojis. No code is written here.
 
 ---
 
@@ -8,29 +8,17 @@ Sources: spec.md (approved 28 November 2026), spec-clarifications.md (PM answers
 
 ### 0.1 Questions for the user
 
-None of these blocks the P0 build in Docker. Q-A1 must be answered before T1 pins versions. Q-A2 must be answered before T20 connects the Blob store.
+None open. Q-A1 and Q-A2 were decided by the user (spec-clarifications.md section 4):
+- Q-A1: Docker and Vercel use Node 24.
+- Q-A2: preview and production each have their own Blob store and token.
 
-- **Q-A1 Node.js version.** Spec 2.1, 2.2 and 2.11 fix Node 20 (`node:20-alpine`). D-32 also requires the latest stable Next.js major available on 28 November 2026. Node 20 reached end of life on 30 April 2026, which is before the spec date. Two things are not verified by this agent (no web access) and could make the approved spec impossible to follow:
-  1. The latest stable Next.js major may require a Node version newer than 20.
-  2. Vercel may no longer offer Node 20 for new deployments (relevant to the live link, D-41).
-
-  Options:
-  - (a) Keep Node 20 everywhere as approved. T1 checks that the chosen Next.js major supports Node 20, and T20 checks that Vercel still offers Node 20. If either check fails, that task stops and reports to the main session. This option changes nothing in the spec.
-  - (b) Move Docker and Vercel to a current Node LTS chosen by you. This changes the text of spec 2.1, 2.2, 2.11 and the README.
-  - (c) Keep Node 20 in Docker, and let Vercel use the oldest Node version it offers. The two runtimes would then differ.
-- **Q-A2 Blob store for preview and production on Vercel.** D-41 and the /deploy workflow deploy a preview first and production later. D-43 fixes one pathname, `abhyaas/db.json`, in "a Vercel Blob store connected to the Vercel project". The spec does not say whether preview and production deployments share that store. Options:
-  - (a) One store shared by preview and production. This is simpler. Attempts made while testing previews show up on the live link, and a preview running newer code writes into production data.
-  - (b) One store for production and a separate one for preview. Preview data stays out of the live link, and production is seeded fresh on its first read.
-
-  This cannot easily be undone once data exists (see IR-6).
-
-Open questions carried over from design.md 0.0 (raised by the PM, not resolved, not designed here):
-- U-1 and U-3 have no storage or API impact beyond what is written below. U-3: an owner situation saved without personas stays in the database for good. The API in section 5 has no route that can delete it or add personas later except the single PATCH (AD-3).
-- U-2 (an owner persona opened straight from a `/practice` URL while the LLM is inactive) is unresolved. The spec gives the server no rule for this case, so this architecture adds no server-side block: GET /api/situations/:id and POST /api/attempts accept owner situations whatever the LLM state. If the user's answer to U-2 needs a server check, it is added then.
+Questions carried over from design.md 0.0, now decided by the user (spec-clarifications.md section 4):
+- U-1 and U-3 have no storage or API impact beyond what is written below. U-1: a GET /api/config failure on S4 and O1 shows a Banner with `error.load` and `common.retry` (see 5.3). U-3 is accepted as is: an owner situation saved without personas stays in the database for good. The API in section 5 has no route that can delete it or add personas later except the single PATCH (AD-3).
+- U-2 (an owner persona opened straight from a `/practice` URL while the LLM is inactive) is decided by the user (spec-clarifications.md section 4): there is no server-side block, and the call is allowed to proceed. GET /api/situations/:id and POST /api/attempts accept owner situations whatever the LLM state.
 
 ### 0.2 IRREVERSIBLE decisions
 
-Each of these is hard to reverse once data exists, links are shared or the repo is public. Every item except IR-10 is fixed by the spec. IR-10 is an architect decision (AD-1).
+Each of these is hard to reverse once data exists, links are shared or the repo is public. Every item except IR-10 is fixed by the spec. IR-10 is an architect decision (AD-1). The user approved IR-1 to IR-12 (spec-clarifications.md section 4).
 
 | Id | Decision | Fixed by | Why it is hard to reverse |
 |---|---|---|---|
@@ -39,7 +27,7 @@ Each of these is hard to reverse once data exists, links are shared or the repo 
 | IR-3 | **IRREVERSIBLE** Seed content is copied into the store on first start or first read. After that the app reads situations, personas and scripts only from the store, never from `lib/seed`. A later change to the seed does not reach an existing store unless it is reset | spec 2.5 (scripts in `Persona.script`), 2.9 (GET /api/situations/:id "including scripts"), D-26 | Volumes and the Blob keep the old seed. Reset means data loss (section 7) |
 | IR-4 | **IRREVERSIBLE** File storage path `data/db.json` under the working directory (`/app/data/db.json` in the container), and the Docker named volume `abhyaas-data` | D-25, 2.11 | Renaming the volume or the path orphans every saved attempt on judges' and users' machines |
 | IR-5 | **IRREVERSIBLE** Blob pathname `abhyaas/db.json`, one document overwritten on every write | D-43 | Live-link data lives only there. There are no transactions and no history |
-| IR-6 | **IRREVERSIBLE** Blob store wiring for preview and production (Q-A2) and the access mode chosen in T20 | D-43, Q-A2 | Mixed preview and production data cannot be separated afterwards. Anything written while access is public may already have been read or cached; that exposure cannot be undone |
+| IR-6 | **IRREVERSIBLE** Separate Blob stores for preview and production, each with its own `BLOB_READ_WRITE_TOKEN` (Q-A2), and the access mode chosen in T20 | D-43, Q-A2 (user decision) | Mixed preview and production data cannot be separated afterwards. Anything written while access is public may already have been read or cached; that exposure cannot be undone |
 | IR-7 | **IRREVERSIBLE** Situations are immutable after save. Personas are added once, by PATCH, after save (AD-3). Attempts are append-only. Nothing is deleted through the app | spec 1.4, D-20 | Mistakes in saved owner situations cannot be fixed through the app (see U-3) |
 | IR-8 | **IRREVERSIBLE** API paths, query names and response field names in spec 2.9, and page routes and query names in spec 3.2 and D-39 | spec 2.9, 3.2, D-39 | The client, the sim tests (4.15) and shared links depend on them |
 | IR-9 | **IRREVERSIBLE** Environment variable names in spec 2.8 | spec 2.8, 2.11, 2.12 | .env files, docker-compose.yml and the Vercel project settings use them |
@@ -54,14 +42,14 @@ Each assumption is backed by the named source. No assumption here is a guess.
 - AA-1 No app code exists. The repo holds only Markdown files, `.claude/` and `.git/` (checked with Glob). The existing stack is therefore the one the approved spec fixes (D-32, 2.2). No new stack is proposed (see 1).
 - AA-2 Spec sections 2 and 3 are binding (spec 1.5). Where this document repeats them, the spec wins if the two ever differ.
 - AA-3 spec-clarifications.md 0.3 (user decision, Q-6 option (a)) amends only the spec 4.3 TAP_UNDO guard. It changes no stored field, endpoint or variable. Undone turns are still absent from the saved attempt (D-16).
-- AA-4 The PM decisions PM-1 to PM-15 are not yet confirmed by the user (spec-clarifications.md AS-C6). Only PM-7 and PM-9 touch the API: they use GET /api/staff, GET /api/situations and GET /api/situations/:id, which already exist. No PM decision needs a new route or field.
-- AA-5 GET /api/health on storage failure keeps its normal body with `"db": "error"` and HTTP 500, not the general error envelope. This is the literal reading of the spec 2.9 health row. `status` describes the server process and `db` describes the storage.
+- AA-4 The PM decisions PM-1 to PM-15 are approved by the user (spec-clarifications.md section 4). Only PM-7 and PM-9 touch the API: they use GET /api/staff, GET /api/situations and GET /api/situations/:id, which already exist. No PM decision needs a new route or field.
+- AA-5 GET /api/health on storage failure keeps its normal body with `"db": "error"` and HTTP 500, not the general error envelope. This is the literal reading of the spec 2.9 health row. `status` describes the server process and `db` describes the storage. Approved by the user (spec-clarifications.md section 4).
 - AA-6 The `features` flags in /api/config follow from spec 1.3, 2.7 and D-20: `ownerFlow`, `llmGuest` and `llmScoring` equal `llm.active`; `premiumStt` equals `stt.active`; `premiumTts` equals `tts.active`.
 - AA-7 The remote repo is named `Abhyas` (from .git/config). This matters only for the README note in 0.5.
 
-### 0.4 Architect decisions (proposals, not yet confirmed by the user)
+### 0.4 Architect decisions (approved by the user)
 
-Each one fills a technical gap the spec leaves open (spec 1.5 allows this) and reuses a pattern the spec already defines. Please confirm or change them.
+Each one fills a technical gap the spec leaves open (spec 1.5 allows this) and reuses a pattern the spec already defines. The user approved AD-1 to AD-12 without change (spec-clarifications.md section 4).
 
 - **AD-1 Owner situation id.** POST /api/situations creates the id `sit-` + random. This mirrors the persona rule `p-` + random (spec 5.4) and the seed `sit-early-checkin`. Random values come from Node's built-in crypto module. This decision is also **IRREVERSIBLE** (IR-10).
 - **AD-2 Bad references in request bodies.** If a request body names an unknown `staffId` or `situationId`, or a `personaId` that is not in that situation, the response is 400 `bad_request`. Unknown ids in the URL path (`/api/situations/:id`) are 404 `not_found` (spec 2.9, clarifications Q-4). This applies to POST /api/attempts and POST /api/guest/reply.
@@ -89,11 +77,11 @@ Each one fills a technical gap the spec leaves open (spec 1.5 allows this) and r
 
 ## 1. Tech stack
 
-The stack is fixed by the approved spec (D-32, 2.2). No alternative is proposed, so this is not raised as a stack question, except for the Node version in Q-A1.
+The stack is fixed by the approved spec (D-32, 2.2). No alternative is proposed, so this is not raised as a stack question. The one change is the user's Q-A1 decision: Node 24 instead of Node 20, which amends spec 2.1, 2.2 and 2.11 (spec-clarifications.md section 4). The T1 and T20 checks still apply: if the latest Next.js or Vercel does not support Node 24, the task stops and reports.
 
 | Part | Choice | Source |
 |---|---|---|
-| Runtime | Node 20, `node:20-alpine` image (see Q-A1) | 2.1, 2.2, 2.11 |
+| Runtime | Node 24, `node:24-alpine` image (Q-A1) | 2.1, 2.2, 2.11 as amended by spec-clarifications.md section 4 |
 | Framework | Next.js, latest stable major on 28 November 2026, App Router, `output: "standalone"` | D-32 |
 | UI | React (version required by that Next.js), Tailwind CSS latest stable | D-32 |
 | Language | TypeScript, strict mode | D-32 |
@@ -504,12 +492,12 @@ None. The store is one JSON document read whole (D-25, D-43). Every lookup is a 
 | S1 Start | GET /api/config | as header | as header |
 | S2 Staff picker | GET /api/staff | `staff` in db order | `error.load` with `common.retry` |
 | S3 Language | GET /api/staff | `staff[].id` to check `?staff=` (PM-9) | N4 `error.load` |
-| S4 Situation and persona | GET /api/staff, GET /api/situations, GET /api/config | situations with at least one persona (client filter); `source`; `llm.active` to disable owner persona cards (D-20) | N4 `error.load` (PM-7, PM-9) |
+| S4 Situation and persona | GET /api/staff, GET /api/situations, GET /api/config | situations with at least one persona (client filter); `source`; `llm.active` to disable owner persona cards (D-20) | GET /api/config failure: a Banner at the top of the content with `error.load` and `common.retry`, not N4. Lists stay visible; owner persona cards show `KeyNotSetBadge` and are disabled; `common.retry` calls GET /api/config again (U-1, user decision). Other load failures: N4 `error.load` (PM-7, PM-9) |
 | /practice load (S5) | GET /api/staff, GET /api/situations/:id, GET /api/config | full situation with scripts; `persona` must be in `personas` (PM-9); `mode` and `features` for the call | 404 or other failure: N4 `error.load` |
 | S6 Call, demo mode | POST /api/log | `turn_end`, `guest_audio_start` and the other client events | logging failures are ignored by the UI |
 | S6 Call, keyed mode | POST /api/guest/reply, POST /api/stt, POST /api/tts | as 5.2 | per-turn fallback to keyless (D-21) |
 | S7 Result | POST /api/attempts; POST /api/tts for the coach voice in keyed mode | `attempt.result`, `attempt.feedback` | client keyword scoring, banner `error.save`, `attempt_save_failed` (D-33) |
-| O1 Owner home | GET /api/situations, GET /api/config | all situations including those with 0 personas; `features.ownerFlow` for the `owner.new` badge | N4 `error.load` |
+| O1 Owner home | GET /api/situations, GET /api/config | all situations including those with 0 personas; `features.ownerFlow` for the `owner.new` badge | GET /api/config failure: a Banner at the top of the content with `error.load` and `common.retry`, not N4. The list stays visible; `owner.new` is disabled with `KeyNotSetBadge`; `common.retry` calls GET /api/config again (U-1, user decision). Other load failures: N4 `error.load` |
 | O2 New situation | POST /api/owner/extract, POST /api/situations, POST /api/owner/personas, PATCH /api/situations/:id | as 5.2 | `owner.error` with `common.retry` (D-21) |
 | O3 Dashboard | GET /api/dashboard | `rows` | N4 `error.load` |
 | SIM-1 to SIM-5 (4.15) | GET /api/attempts | `endReason`, `result.score`, `result.passed`, `pushToTalkUsed`, `turns[].status` | test fails |
@@ -545,7 +533,7 @@ None. The store is one JSON document read whole (D-25, D-43). Every lookup is a 
 3. Live link (`vercel-blob` adapter):
    - No seeding at server start.
    - The first read that finds no blob at `abhyaas/db.json` writes the seed (D-26).
-   - Which deployments share that blob depends on Q-A2.
+   - Preview and production each have their own Blob store and token (Q-A2), so each one is seeded separately on its own first read.
 4. Seed changes during the build: a store that already exists keeps the old seed (IR-3). Developers reset with `docker compose down -v`. `npm run test:sim` deletes `./data/db.json` itself (4.15). Resetting the live-link blob is a production data action and needs the user's explicit OK (IR-12).
 5. No data is copied between the `file` and `vercel-blob` stores. They are independent.
 6. Task order: T3 builds the storage interface, the `file` adapter, `db.ts` and seeding (P0). T20 adds the `vercel-blob` adapter behind the same interface (P1). Nothing above the interface changes in T20 (D-43).
@@ -573,7 +561,7 @@ Names only. Allowed values and defaults are in spec 2.8, and `.env.example` cont
 | SARVAM_TTS_SPEAKERS | no | runtime | lib/server/config.ts | as above | optional |
 | ELEVENLABS_VOICE_IDS | no | runtime | lib/server/config.ts | as above | optional |
 | STORAGE | no | runtime | lib/server/storage/index.ts via config.ts | fixed by docker-compose.yml to the file adapter | required, set to the vercel-blob adapter |
-| BLOB_READ_WRITE_TOKEN | yes | runtime | lib/server/storage/vercelBlob.ts | not set | required; set by Vercel when a Blob store is connected (name confirmed in T20) |
+| BLOB_READ_WRITE_TOKEN | yes | runtime | lib/server/storage/vercelBlob.ts | not set | required; set by Vercel when a Blob store is connected (name confirmed in T20); preview and production each have their own store and token (Q-A2) |
 | NEXT_PUBLIC_SIM_SPEECH | no | build time (inlined) | lib/voice/simFeed.ts selection | never set | never set (2.12) |
 
 Docker passes no build-time variables. `NEXT_PUBLIC_SIM_SPEECH` is set only by `npm run test:sim` (D-42), so `window.__abhyaasSim` is undefined in the Docker build and on Vercel (AC-52).
@@ -607,7 +595,7 @@ No audio is recorded or stored by the app in any mode. In keyed mode with premiu
 
 ### 10.1 Docker (reference for judges, P0)
 
-- Exactly as spec 2.11: one service `app`, one container, a multi-stage `node:20-alpine` build (see Q-A1), standalone output, `node server.js` as the non-root `node` user, port 3000, named volume `abhyaas-data` mounted at `/app/data`, `restart: unless-stopped`, healthcheck with `wget` on /api/health.
+- Exactly as spec 2.11: one service `app`, one container, a multi-stage `node:24-alpine` build (Q-A1, amends spec 2.11), standalone output, `node server.js` as the non-root `node` user, port 3000, named volume `abhyaas-data` mounted at `/app/data`, `restart: unless-stopped`, healthcheck with `wget` on /api/health.
 - The working directory is `/app`, so the `file` adapter path resolves to `/app/data/db.json` (D-25). The image creates `/app/data` owned by `node` before the volume is mounted, so a new volume is writable.
 - `STORAGE` is fixed to the file adapter in docker-compose.yml. Every other variable comes from an optional .env with defaults, so `docker compose up --build` works with no .env (AC-1, AC-3).
 - The host needs Docker with Compose, internet at build time (base image, `npm ci`) and at runtime for Chrome's speech service, port 3000 free, and desktop Chrome on `http://localhost:3000` (AS-1, D-37).
@@ -622,9 +610,9 @@ No audio is recorded or stored by the app in any mode. In keyed mode with premiu
 Requirements, all checked in T20 against Vercel docs. This agent has not verified them.
 
 1. A Vercel project building this repo with `npm run build`. No code differs from Docker except the adapter chosen by STORAGE (2.12).
-2. Environment variables: STORAGE set to the vercel-blob adapter, and the Blob token from a connected Blob store (variable name confirmed in T20). Which environments get the token depends on Q-A2. Provider keys are optional (N-2). `NEXT_PUBLIC_SIM_SPEECH` is never set.
+2. Environment variables: STORAGE set to the vercel-blob adapter, and the Blob token from a connected Blob store (variable name confirmed in T20). Preview and production each have their own Blob store and their own token (Q-A2). Provider keys are optional (N-2). `NEXT_PUBLIC_SIM_SPEECH` is never set.
 3. Blob store access: the most restrictive mode the SDK offers. If only public access exists, the README states that live-link data is demo data (D-43). Reads must reflect the latest write (AD-12).
-4. Node version: per Q-A1.
+4. Node version: Node 24 (Q-A1). If Vercel does not support Node 24, T20 stops and reports.
 5. Function duration: the plan must allow `maxDuration = 35` for the two Flow 1 routes (D-43, 2.12).
 6. Request body size: the Vercel request size limit must allow one turn of webm or ogg audio for POST /api/stt (P1). This is checked in T20; no limit is set in the app.
 7. The Vercel function filesystem is not used. If STORAGE is missing on Vercel, the `file` adapter cannot persist data and /api/health reports `db: "error"`, so STORAGE is required there.

@@ -6,14 +6,6 @@ Source: spec.md (approved 28 November 2026), sections 1 to 6. Sections 2 and 3 o
 
 ## 0. Read this first
 
-### 0.0 Open questions for the user (noticed by the PM, not resolved)
-
-The PM raised these while answering Q-1 to Q-12 and did not resolve them. Nothing below is designed for them, and no answer is assumed.
-
-- U-1 If GET /api/config fails, what do O1 and S4 show? O1: is `KeyNotSetBadge` shown on `owner.new`? S4: are owner-situation persona cards shown with `KeyNotSetBadge` and disabled, or enabled? (PM-6 covers only the mode badge.)
-- U-2 An owner-created persona can be opened straight from a `/practice?staff=&lang=&situation=&persona=` URL while the LLM is inactive. That gets around the disabled card on S4 (D-20). What should /practice show in this case?
-- U-3 If the owner leaves O2 by "Peeche" after "Haan", the owner situation has no personas (Q-1, PM-3). Personas cannot be added later and the situation cannot be deleted (spec 1.4), so it stays on O1 with 0 guests for good. Is that acceptable, or should something change?
-
 ### 0.1 IRREVERSIBLE decisions
 
 This design introduces no irreversible decisions. The items below are fixed by the spec (not by this design) and would be costly to change after build, because tests, stored data or user devices depend on them:
@@ -30,10 +22,10 @@ This design introduces no irreversible decisions. The items below are fixed by t
 
 The answers come from spec-clarifications.md and are designed below. Every place that uses one names its source:
 - "spec": answered from spec.md. No decision is needed.
-- "PM decision PM-n": not stated in the spec. These are PM proposals and are **not yet confirmed by the user**. Please confirm or change them.
+- "PM decision PM-n": not stated in the spec. PM-1 to PM-15 were approved without change by the user on 28 November 2026 (spec-clarifications.md section 4).
 - "user decision": decided by the user on 28 November 2026.
 
-- Q-1 "Peeche" on S6, S7, O2 and N1 to N4. Shown on all of them (spec 3.1, 3.2). S6: does what End does (PM decision PM-1). S7: goes to S4 (PM decision PM-2). O2: goes to O1 in every phase (PM decision PM-3). After "Haan" the situation stays saved with no personas (spec D-20, 2.9, 1.4; see U-3). Voice screens cancel speech and stop the recogniser first (PM decision PM-4). Overlays: see PM decision PM-5.
+- Q-1 "Peeche" on S6, S7, O2 and N1 to N4. Shown on all of them (spec 3.1, 3.2). S6: does what End does (PM decision PM-1). S7: goes to S4 (PM decision PM-2). O2: goes to O1 in every phase (PM decision PM-3). After "Haan" the situation stays saved with no personas (spec D-20, 2.9, 1.4; accepted as is by the user, spec-clarifications.md section 4 U-3). Voice screens cancel speech and stop the recogniser first (PM decision PM-4). Overlays: see PM decision PM-5.
 - Q-2 Mode badge: none until GET /api/config returns, and none if it fails (PM decision PM-6).
 - Q-3 Loading: `common.loading` in place of the content (PM decision PM-7). Load error: N4 with `error.load` (spec 6, 3.3 N4). Empty: not reachable (spec 1.4, D-26, 2.5 seed). If a list is empty anyway, the heading shows with no items and no message (PM decision PM-8).
 - Q-4 Missing or invalid query parameter on S3, S4 or /practice: N4 with `error.load` (PM decision PM-9).
@@ -277,6 +269,7 @@ Purpose: choose what to practise and with which guest.
   - error: N4 with `error.load`, `common.retry` (repeats the load) and `result.home` (to S1) (Q-3, spec 6, 3.3 N4).
   - empty: not reachable, because situations cannot be deleted and the seed situation has 3 personas (Q-3, spec 1.4, 2.5, D-26). If it happens anyway, the headings show with no items and no message (PM decision PM-8).
   - success: as drawn.
+  - GET /api/config failed (user decision U-1, spec-clarifications.md section 4): a `Banner` at the top of the screen content shows `error.load` and a `common.retry` button. It is not the N4 overlay, and it has no `result.home` and no extra "Peeche" (the screen's own "Peeche" stays). The situation and persona lists stay visible. Owner persona cards show `KeyNotSetBadge` and are disabled. Tapping `common.retry` calls GET /api/config again. Other load failures still use N4 as above.
 
 ### S5 Briefing (phase of /practice)
 
@@ -305,7 +298,7 @@ Purpose: tell staff the situation, then start the call by voice.
   - Peeche: S4 (A-5). Any speech is cancelled and the recogniser is stopped first (PM decision PM-4, Q-1).
 - States (`data-voice-state`):
   - loading the situation: `common.loading` in place of the S5 content. Nothing is spoken, the recogniser does not start and `data-voice-state` is `idle` until GET /api/situations/:id succeeds (PM decision PM-7, Q-3). A load error shows N4 with `error.load`, `common.retry` (repeats the load) and `result.home` (to S1) (Q-3, spec 6, 3.3 N4).
-  - invalid query (PM decision PM-9, Q-4): the S4 checks, plus GET /api/situations/:id must succeed (404 `not_found` counts as invalid), plus `persona` must be an id in that situation's `personas`. If not, N4 with `error.load`: `common.retry` reloads the page and `result.home` goes to S1. Nothing is spoken and the recogniser does not start.
+  - invalid query (PM decision PM-9, Q-4): the S4 checks, plus GET /api/situations/:id must succeed (404 `not_found` counts as invalid), plus `persona` must be an id in that situation's `personas`. If not, N4 with `error.load`: `common.retry` reloads the page and `result.home` goes to S1. Nothing is spoken and the recogniser does not start. User decision U-2 (spec-clarifications.md section 4): there is no server-side block. An owner-created persona opened from a /practice URL while the LLM is inactive is not invalid and proceeds.
   - `speaking`: the app voice reads the briefing; status `briefing.speaking`; mic indicator `mic.off`; start enabled.
   - `listening`: status `briefing.listening`; `mic.on`; up to 30 s (D-40).
   - `idle`: after 30 s; status `briefing.micOff`; `mic.off`; `common.micOn` shown.
@@ -481,7 +474,8 @@ Purpose: see situations; start creating one.
   - loading: `common.loading` in place of the situation list (PM decision PM-7, Q-3).
   - error: N4 with `error.load`, `common.retry` (repeats the load) and `result.home` (to S1) (Q-3, spec 6, 3.3 N4).
   - empty: not reachable, because situations cannot be deleted and the seed situation always exists (Q-3, spec 1.4, 2.5, D-26). If it happens anyway, `owner.situations` shows with no rows and no message (PM decision PM-8).
-  - An owner situation saved with no personas (O2 left after "Haan") is listed with `owner.personaCount` showing 0 (Q-1, spec D-20, 2.9; see U-3).
+  - An owner situation saved with no personas (O2 left after "Haan") is listed with `owner.personaCount` showing 0 (Q-1, spec D-20, 2.9; accepted as is by the user, spec-clarifications.md section 4 U-3).
+  - GET /api/config failed (user decision U-1, spec-clarifications.md section 4): a `Banner` at the top of the screen content shows `error.load` and a `common.retry` button. It is not the N4 overlay, and it has no `result.home` and no extra "Peeche" (the screen's own "Peeche" stays). The situation list stays visible. `owner.new` is disabled and shows `KeyNotSetBadge`. Tapping `common.retry` calls GET /api/config again. Other load failures still use N4 as above.
 
 ### O2 New situation (P1)
 
@@ -521,7 +515,7 @@ Purpose: the owner creates a situation by voice.
 - No-Hindi-voice notice (Q-9): if the first fallback speech of the session happens here, `voice.noHindi` fires here, once per session (spec 4.2, AC-41). PM decision PM-13: it shows as a `Banner` at the top of the content under "Peeche" until the phase is left.
 - Peeche (PM decision PM-3, Q-1): goes to O1 in every phase. Any speech is cancelled and the recogniser is stopped first (PM decision PM-4).
   - Before "Haan": nothing is saved, because POST /api/situations runs only on the yes command or `owner.yes` (spec 4.13 steps 5 and 6). Any request still running is ignored.
-  - After "Haan": the situation stays saved with `personas: []` (spec D-20). Staff do not see it (spec D-20, 2.9). O1 lists it with 0 guests (see U-3).
+  - After "Haan": the situation stays saved with `personas: []` (spec D-20). Staff do not see it (spec D-20, 2.9). O1 lists it with 0 guests (accepted as is by the user, spec-clarifications.md section 4 U-3).
 
 ### O3 Dashboard (P2)
 

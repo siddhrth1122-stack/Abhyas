@@ -43,3 +43,17 @@ next 16.4.6 (engines `>=20.9.0`, so Node 24 is supported), react and react-dom 1
 ### Files outside the T3 list (PM-28)
 
 - `vitest.config.ts`: a `server-only` stub plugin, for the tests that import `src/lib/server` files. No `server-only` package was added.
+
+## G3 (T4, T5, T6)
+
+### Questions (not blocking, built around)
+
+- G3-Q1 Interrupted staff turn and the engine. Spec 4.6 step 7 needs to know that the staff turn was `interrupted`, but the 2.4 signature `nextGuestReply(state, staffText, persona, situation)` has no input for it. Built meanwhile: an optional fifth argument `opts: { interrupted?: boolean }` (default false). The four-argument call works as specified. The prefix is applied to roman and deva; if either part is null the deva stays as the reply's deva. PM to confirm.
+- G3-Q2 Template C and `buildFeedback`. Spec 4.12 selects template C when there are no counted staff turns, but the 2.4 signature `buildFeedback(result, situation, lang)` cannot tell "no counted turns" from "counted turns with nothing detected" (both give score 0 and no hits). Built meanwhile: an optional fourth argument `opts: { noCountedTurns?: boolean }`; template C takes precedence when it is true. `score.ts` exports `countedTurns(turns)` so the caller (T12, POST /api/attempts) can pass `countedTurns(turns).length === 0`. PM to confirm.
+
+### Assumed (readings of the spec)
+
+- G3-A1 `detectActions` and `detectBanned` return distinct ids in situation order. The 4.14 rows list ids in text order, so the tests compare them as sets.
+- G3-A2 `matchCommand` checks commands in the 4.10 table order (so retry wins over next). The 3-word limit for `yes` counts normalised tokens.
+- G3-A3 `buildFeedback` returns `ttsText` = the Devanagari form for Hinglish, and `ttsText` = `text` for Hindi (already Devanagari) and English. On an en voice the client speaks `text` (4.12 rules, 4.2).
+- G3-A4 `nextGuestReply` throws if `persona.script` is null (only seed personas have scripts, 2.5). How owner personas reply without an LLM is outside G3.

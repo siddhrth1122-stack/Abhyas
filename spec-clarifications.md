@@ -1,0 +1,208 @@
+# Abhyaas: spec clarifications
+
+Answers to the open design questions Q-1 to Q-12 in design.md section 0.2. Sources: spec.md (approved 28 November 2026, not changed) and design.md (not changed). No new copy keys are introduced by any answer. Writing style: no em-dashes, no emojis.
+
+---
+
+## 0. For quick review
+
+### 0.1 PM decisions (please confirm or change)
+
+Each item is not stated in the spec. It is the simplest option that reuses a pattern the spec already defines. Details and basis are in section 3.
+
+- PM-1 (Q-1, S6) "Peeche" during a call does exactly what End does: TAP_END, endReason `end_button`, attempt saved, `ended` for 1.5 s, then S7. Not chosen: discarding the call, because the call machine (4.3) has no unsaved exit.
+- PM-2 (Q-1, S7) "Peeche" on S7 goes to S4 with the same `staff` and `lang`.
+- PM-3 (Q-1, O2) "Peeche" on O2 goes to O1 in every phase.
+- PM-4 (Q-1, S5 to S7 and O2) Leaving a voice screen by "Peeche" first cancels any speech and stops the recogniser.
+- PM-5 (Q-1, N1 to N4) "Peeche" on N1 shown after a tap on S1 or O1 closes the overlay. On any other screen, "Peeche" on an overlay does what that screen's "Peeche" does.
+- PM-6 (Q-2) No mode badge until GET /api/config returns, and no badge if it fails.
+- PM-7 (Q-3) Loading on S4, /practice, O1 and O3 shows `common.loading` in place of the content being loaded. On /practice nothing is spoken, the recogniser does not start and `data-voice-state` is `idle` until the load succeeds.
+- PM-8 (Q-3) If a list on S2, S4 or O1 is ever empty (not reachable under spec rules), the screen shows its heading and no items, with no message.
+- PM-9 (Q-4) A missing or invalid query parameter on S3, S4 or /practice shows N4 with `error.load`.
+- PM-10 (Q-5) `call.bannerUnclear` stays visible until the next clear staff turn ends or the call ends.
+- PM-11 (Q-6, display part) Unclear staff turns that have text stay in the caption list as normal staff bubbles. A turn with an empty transcript has no bubble.
+- PM-12 (Q-7) Tapping any replay on S7 cancels current speech, stops the recogniser and speaks the line. When it ends, a new 30 s listening window starts.
+- PM-13 (Q-9) `voice.noHindi` is shown as a Banner on whichever voice screen (S5, S6, S7 or O2) the first fallback speech happens.
+- PM-14 (Q-11) The caption list always scrolls to the newest bubble.
+- PM-15 (Q-12) `owner.speakAgain` cancels the read-back and opens the mic at once. While the mic is already on it does nothing and is shown disabled.
+
+### 0.2 Answered from the spec (no decision needed)
+
+- Q-1 (parts): S6, S7, O2 and N1 to N4 all have "Peeche" (spec 3.1, 3.2). Leaving O2 after "Haan" leaves a situation with no personas, which the spec already allows (D-20).
+- Q-3 (error part): load failures show N4 with `error.load` (spec 6, 3.3 N4).
+- Q-8: "Agla" goes to the next existing persona in the order easy, medium, hard, wrapping around (D-13, 2.5).
+- Q-10: the header shows `app.name` in the UI language (spec 3.1, D-5).
+
+### 0.3 Decided by the user (Q-6 part 2)
+
+- Q-6 (undo part): DECIDED by the user on 28 November 2026, option (a). "Yeh nahi bola" does not apply to an unclear staff turn. While the latest staff turn is `unclear`, no bubble shows `call.undo`. This amends spec 4.3: the TAP_UNDO guard gains the condition "and the latest staff turn is not unclear". spec.md itself is not edited; this file is the amendment and takes precedence over spec 4.3 for this one condition. Section 1 below keeps the original question for the record.
+
+---
+
+## 1. Escalated question
+
+### Q-6 (part 2): Does "Yeh nahi bola" apply to an unclear staff turn?
+
+Not answered, because the spec contradicts itself for this case:
+- D-16 says the link is on the latest staff bubble and that undo "restores the guest engine to its state before that turn".
+- 4.3 TAP_UNDO always does "pop `engineHistory`". Only REPLY_READY pushes to `engineHistory`. An unclear turn never reaches the engine (4.5) and its guest reply comes from the `unclear` entry, which pushes nothing.
+- So undoing an unclear turn would pop the state saved by the previous clear turn. The engine would go back one step too far, which breaks D-16 and AC-30.
+- 4.3 also does not say whether undo changes `unclearStreak`.
+
+Options for the user (each needs a small change to spec 4.3):
+- (a) No undo on unclear turns. While the latest staff turn is `unclear`, no bubble shows `call.undo`. This adds "and the latest staff turn is not unclear" to the TAP_UNDO guard. This option changes the least.
+- (b) Undo is allowed on unclear turns. It removes the unclear turn and the guest's unclear line and does not pop `engineHistory`. The user also decides whether `unclearStreak` goes down by 1. This changes the TAP_UNDO effects.
+
+---
+
+## 2. Assumptions
+
+- AS-C1: spec.md is the approved source. Sections 2 and 3 are binding (spec 1.5). Neither spec.md nor design.md is edited. Answers go only in this file.
+- AS-C2: "Small" means the answer adds no screen, feature, copy key, data field, state name, endpoint or log event, and does not change a rule the spec already fixes. Anything else is returned to the main session (section 1).
+- AS-C3: The question wording below is shortened from design.md 0.2. The options listed there were used only as a starting point.
+- AS-C4: "Existing pattern" means behaviour the spec already defines for a similar element. Each PM decision names the pattern it reuses.
+- AS-C5: No app code exists yet (design.md A-1; the repo has only Markdown files and .claude/), so no answer depends on existing code.
+- AS-C6: The user has not seen the PM decisions. They are proposals until the user confirms them (section 0.1).
+
+---
+
+## 3. Answers
+
+### Q-1 "Peeche" on the practice phases, O2 and overlays
+
+Question: Where does "Peeche" lead on S6, S7, O2 (after "Haan") and the N1 to N4 overlays, and what happens to a running call?
+
+Answer:
+- Shown or not: "Peeche" is shown on S6, S7, O2 in every phase, and on N1 to N4. It is not removed anywhere except S1.
+- S6 (PM-1): "Peeche" does exactly what the End button does. TAP_END, `cancelSpeech`, `stopRecognizer`, endReason `end_button`, the attempt is saved, `ended.title` and `ended.end_button` show for 1.5 s, then S7. This applies in `idle`, `speaking`, `listening`, `thinking`, `unclear` and `paused`. In `ended` it is disabled, like End.
+- S7 (PM-2): "Peeche" goes to S4 (`/staff/situations?staff=&lang=` with the same values). S5 for the same persona is already reached through `result.retry`.
+- O2 (PM-3): "Peeche" goes to O1 in every phase.
+  - Before "Haan": nothing is saved, because POST /api/situations runs only on the yes command or `owner.yes` (4.13 steps 5 and 6). Any request still running is ignored.
+  - After "Haan": the situation stays saved with `personas: []`. The spec already allows this state (D-20: saved "with no personas yet"). Staff do not see it (D-20; 2.9 "staff screens filter out situations with no personas"). O1 lists it with `owner.personaCount` showing 0, because O1 is not a staff screen. For the user's awareness: personas cannot be added later and the situation cannot be deleted (spec 1.4). It stays on O1 with 0 guests. This follows from the approved spec. It is not a new decision.
+- All voice screens (PM-4): before navigating, "Peeche" cancels any speech and stops the recogniser.
+- Overlays (PM-5):
+  - N1 shown after a tap on Staff (S1) or `owner.new` (O1): "Peeche" closes the overlay and the user stays on S1 or O1.
+  - An overlay on any other screen: "Peeche" does what that screen's "Peeche" does. For example, N3 on S5 goes to S4, and N3 on S6 ends the call as in PM-1.
+
+Basis: Spec 3.1 ("Every screen except S1 has a 'Peeche' (Back) link") and 3.2 (N1 to N4 are in the screen list), so option (c) "no Peeche on S6" would break 3.1. O2 after "Haan": D-20, 2.9, 1.4. Everything else is a PM decision. PM-1 reuses the TAP_END transition in 4.3 ("any except ended"). PM-2 and PM-3 reuse the design's "previous screen in the flow" rule (design A-5: S5 to S4, O-screens to O1). PM-4 reuses the TAP_END effects (cancel speech, stop recogniser).
+
+### Q-2 Mode badge before /api/config returns, and on failure
+
+Question: What does the mode badge show before GET /api/config returns, and if it fails?
+
+Answer (PM-6): Nothing. The header shows the title only until the config loads. If the request fails, no badge is shown. After a successful load the badge follows D-23.
+
+Basis: PM decision. D-23 defines the badge only from the resolved mode. Showing `badge.demo` early would show the wrong mode in a keyed setup. AC-9 still passes because it checks the loaded state.
+
+### Q-3 Loading, error and empty states (S4, /practice, O1, O3)
+
+Question: Which loading and error pattern applies to S4, the /practice load, O1 and O3, and do S2, S4 and O1 need an empty state?
+
+Answer:
+- Loading (PM-7): `common.loading` in place of the content being loaded.
+  - S4: in place of the situation and persona lists.
+  - /practice: in place of the S5 content. Nothing is spoken, the recogniser does not start and `data-voice-state` is `idle` until GET /api/situations/:id succeeds.
+  - O1: in place of the situation list.
+  - O3: in place of the table.
+- Error: N4 with `error.load`. `common.retry` repeats the failed load and `result.home` goes to S1. This applies to S4, /practice, O1 and O3.
+- Empty: none is needed, and no copy is added.
+  - S2 can never be empty: staff cannot be added or deleted (1.4) and the seed holds Ravi and Pooja.
+  - S4 and O1 can never be empty: situations cannot be deleted (1.4), and the seed situation always has 3 personas.
+  - If db.json is missing it is re-seeded (D-26).
+  - PM-8: if a list is empty anyway (for example a hand-edited db.json), the screen shows its heading and no items, with no message.
+  - O3 keeps its spec empty state `dash.empty`.
+
+Basis:
+- Error: spec 6, row "Storage failure", says "N4 with `error.load` on load". Spec 3.3 N4 lists `error.load`, `common.retry` and `result.home`.
+- Empty states being unreachable: spec 1.4, D-26, 2.5 seed.
+- Loading text and the empty fallback: PM decisions. `common.loading` is the only loading copy key (used on S2 in 3.3).
+
+### Q-4 Invalid or missing query parameters
+
+Question: What does the user see when `staff`, `lang`, `situation` or `persona` is missing or unknown on S3, S4 or /practice?
+
+Answer (PM-9): The screen shows N4 with `error.load`. `common.retry` reloads the page and `result.home` goes to S1. Nothing is spoken and the recogniser does not start. The checks per screen:
+- S3: `staff` is present and is an id returned by GET /api/staff. S3 shows `common.loading` while it loads, as S2 does.
+- S4: the S3 check, plus `lang` is `hi`, `hinglish` or `en`.
+- /practice: the S4 checks, plus GET /api/situations/:id succeeds (404 `not_found` counts as invalid), plus `persona` is an id in that situation's `personas`.
+
+Basis: PM decision. It reuses N4 with `error.load` (spec 3.3 N4), the same pattern as Q-3, and the 404 `not_found` error of GET /api/situations/:id (spec 2.9). It adds no screen or copy.
+
+### Q-5 `call.bannerUnclear` lifetime
+
+Question: When is the unclear banner hidden?
+
+Answer (PM-10): The banner shows when the state becomes `unclear`. It stays visible through the guest's unclear line and the following unclear turns. It hides when the next clear staff turn ends (status `ok` or `interrupted`) or when the call ends.
+
+Basis: PM decision. It hides at the same moment the spec resets `unclearStreak` ("A clear staff turn sets `unclearStreak = 0`", 4.3 notes). AC-27 and SIM-4 only need it shown during unclear turns.
+
+### Q-6 Unclear staff turns in the caption list
+
+Question: Are unclear staff turns shown as staff bubbles, styled differently? Does "Yeh nahi bola" apply to them?
+
+Answer:
+- Display (PM-11): an unclear turn with text (rule 2 short, rule 3 low confidence) stays in the caption list as a normal staff bubble. It shows the final heard text and has no special style. An empty-transcript turn (rule 1) never produced a result, so it never had a bubble and none is added. The guest's unclear line appears as a normal guest bubble.
+- "Yeh nahi bola" on an unclear turn: not answered. Returned to the main session (section 1).
+
+Basis (display): PM decision. AC-16 already puts interim text in a staff bubble that the final text replaces at turn end. Keeping that bubble, and adding no new style, is the smallest change. Unclear turns are kept in the attempt (4.5).
+
+### Q-7 Replay buttons on S7 versus the mic
+
+Question: Does a replay tap cancel the coach, stop the recogniser, and restart the 30 second listening window?
+
+Answer (PM-12): Tapping `result.replayFeedback` or any `result.replay` in `speaking`, `listening` or `idle`:
+1. cancels any speech that is playing. The interrupted feedback is not resumed.
+2. stops the recogniser if it is running.
+3. speaks the text in the coach voice (state `speaking`, `mic.off`).
+4. when that speech ends, waits 300 ms, then starts the recogniser and a new 30 s window for "phir se" or "agla" (state `listening`). After 30 s it goes to `idle` as in D-40.
+
+Basis:
+- Steps 2 and 4 (stop before speech, start 300 ms after): spec D-17 ("The recogniser is stopped before any app speech starts and restarted 300 ms after the speech ends").
+- Cancel and the new 30 s window: PM decision. Cancel reuses "tap skips speech" (3.3 S5) and TAP_GUEST_BUBBLE "cancel speech" (4.3). The new window reuses D-40, which listens for 30 s after the feedback ends.
+
+### Q-8 "Agla" for an owner situation with fewer than 3 personas
+
+Question: What does "Agla" do when the situation has fewer than 3 personas?
+
+Answer: It opens S5 for the next persona in the situation's own list, sorted easy, medium, hard, wrapping from the last back to the first. Difficulties the situation does not have are skipped. With one persona, "Agla" opens S5 for that same persona, so it works like "Phir se". The seed situation is unaffected (AC-36).
+
+Basis: Spec D-13 (next persona of the same situation in the order Easy, Medium, Hard, then back to Easy), 2.5 ("Persona sort order everywhere: easy, medium, hard"), D-20 and 4.13 step 7 (an owner may keep one persona).
+
+### Q-9 Where `voice.noHindi` is shown when the first fallback is on S5, S7 or O2
+
+Question: Where is the no-Hindi-voice notice shown when the first fallback speech happens outside S6?
+
+Answer:
+- It fires once per session, at the first fallback speech, on whichever voice screen that happens: S5 briefing, S6 guest, S7 coach or O2 owner prompt. It is not repeated later in the session.
+- PM-13: it is shown with the existing `Banner` component on that screen. On S6 it uses the banner area. On S5, S7 and O2 it goes at the top of the content under "Peeche", where S7 already places `error.save`. It stays until that screen or phase is left.
+
+Basis:
+- When it fires: spec 4.2 ("the `voice.noHindi` notice and `no_hindi_voice` log fire once per session") and AC-41. If it were shown only on S6, a first fallback on S5 would use up the "once" and the notice would never appear, which fails AC-41.
+- Placement on S5, S7 and O2: PM decision, reusing `Banner` (spec 2.3, 3.1 colours). No new copy.
+
+### Q-10 Header title text
+
+Question: Is the header title the fixed text "Abhyaas", or `app.name` in the UI language?
+
+Answer: `app.name` in the UI language: "Abhyaas" in Hinglish and English, "अभ्यास" in Hindi.
+
+Basis: Spec 3.1 says "UI copy comes only from lib/copy.ts", and spec 3.5 gives `app.name` per language. D-5 lists the only texts that stay English in all languages (the three badges and the language names), and the header is not one of them. Spec 3.1 quotes other localised keys by their Hinglish text in the same way ("Peeche", "Mic chalu"). AC-1 still passes because the default language is Hinglish.
+
+### Q-11 Caption list scrolling on S6
+
+Question: Should the caption list auto-scroll to the newest bubble, even if the user has scrolled up?
+
+Answer (PM-14): Yes, always. The list scrolls to the newest bubble when a bubble is added and when the newest bubble's text changes (interim updates), even if the user has scrolled up. The user can still scroll up between updates.
+
+Basis: PM decision, the simplest option because it needs no tracking of the scroll position. It keeps two spec controls in view: the bubble being spoken, which is tappable to cut in (3.3 S6), and the latest staff bubble's `call.undo` link (D-16).
+
+### Q-12 O2 `owner.speakAgain` ("Badlaav boliye")
+
+Question: What does tapping `owner.speakAgain` do in the confirm phase?
+
+Answer (PM-15):
+- While the read-back, the changes-only read-back or `owner.unclear` is being spoken, the tap cancels the speech and starts the recogniser at once (state `listening`).
+- The next turn is handled by 4.13 step 5 as usual: a yes command of 3 words or fewer saves, and anything else is a correction.
+- While the state is already `listening`, the button does nothing and is shown disabled, using the existing disabled style.
+
+Basis: PM decision. It reuses "tap skips speech" (3.3 S5) and TAP_GUEST_BUBBLE "cancel speech ... start recogniser at once" (4.3). Option (b) "open the mic after the listening window has ended" does not apply: the spec gives O2 no listening window. D-19 only ends each turn after 2 s, and the D-40 windows are for S5 and S7 only.

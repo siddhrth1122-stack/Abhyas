@@ -1,0 +1,61 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { t } from "../lib/copy"; // relative so tests can import this file
+
+// The fields of GET /api/config (spec 2.9) that the screens use.
+export type ClientConfig = {
+  mode: "demo" | "keyed";
+  stt: { provider: string; active: boolean };
+  tts: { provider: string; active: boolean };
+  llm: { provider: string; active: boolean };
+  features: { ownerFlow: boolean; llmGuest: boolean; llmScoring: boolean; premiumStt: boolean; premiumTts: boolean };
+};
+
+export type ConfigState = { status: "loading" | "error"; config: null } | { status: "ok"; config: ClientConfig };
+
+// Loads GET /api/config once; `retry` loads it again.
+export function useConfig(): ConfigState & { retry: () => void } {
+  const [state, setState] = useState<ConfigState>({ status: "loading", config: null });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/config")
+      .then((res) => (res.ok ? (res.json() as Promise<ClientConfig>) : Promise.reject(new Error("config"))))
+      .then((config) => live && setState({ status: "ok", config }))
+      .catch(() => live && setState({ status: "error", config: null }));
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+
+  const retry = useCallback(() => {
+    setState({ status: "loading", config: null });
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { ...state, retry };
+}
+
+// Badge lines (spec 3.1, D-23). English in every language (D-5).
+export function modeBadgeLines(config: ClientConfig): string[] {
+  if (config.mode === "demo") return [t("badge.demo", "en")];
+  return [
+    t("badge.keyed", "en"),
+    `LLM: ${config.llm.provider}, STT: ${config.stt.provider}, TTS: ${config.tts.provider}`,
+  ];
+}
+
+// No badge until /api/config returns, and none if it fails (PM-6).
+export function ModeBadge({ config }: { config: ClientConfig | null }) {
+  if (!config) return null;
+  const lines = modeBadgeLines(config);
+  return (
+    <div data-testid="mode-badge" className="text-right text-sm text-slate-600">
+      {lines.map((line) => (
+        <div key={line}>{line}</div>
+      ))}
+    </div>
+  );
+}

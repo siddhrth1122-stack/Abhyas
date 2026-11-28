@@ -246,6 +246,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
         lang={lang}
         situation={situation}
         persona={persona}
+        llmGuest={config.features.llmGuest}
         noHindi={noHindiOn === "call"}
         onEnded={(call) => {
           setEnded(call);
@@ -380,12 +381,12 @@ const STATUS: Partial<Record<CallState["name"], "call.speaking" | "call.listenin
 };
 
 // S6 Call. A retry after a fatal error starts a new call (machine `error` has no exit, 4.3).
-function CallScreen(props: ScreenProps & { noHindi: boolean; onEnded: (call: EndedCall) => void }) {
+function CallScreen(props: ScreenProps & { llmGuest: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void }) {
   const [run, setRun] = useState(0);
   return <CallRun key={run} {...props} onRestart={() => setRun((n) => n + 1)} />;
 }
 
-function CallRun({ header, lang, situation, persona, noHindi, onEnded, onRestart }: ScreenProps & { noHindi: boolean; onEnded: (call: EndedCall) => void; onRestart: () => void }) {
+function CallRun({ header, lang, situation, persona, llmGuest, noHindi, onEnded, onRestart }: ScreenProps & { llmGuest: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onRestart: () => void }) {
   const headphones = useMemo(() => readHeadphones(), []);
   const callId = useMemo(() => `call_${Math.random().toString(36).slice(2, 10)}`, []);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -396,6 +397,8 @@ function CallRun({ header, lang, situation, persona, noHindi, onEnded, onRestart
     situation,
     headphones,
     recLang: lang === "en" || persona.englishOnly ? "en-IN" : "hi-IN", // D-4
+    lang,
+    llmGuest,
     onEnded: (call) => {
       endedRef.current = call;
       setTimeout(() => onEnded(call), ENDED_MS); // 4.4: ended banner before the result screen

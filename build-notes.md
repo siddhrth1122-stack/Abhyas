@@ -138,3 +138,27 @@ Each was reproduced first, then fixed, then the same reproduction re-run (rule 5
 - `npm test`: 103 tests pass. `tsc --noEmit` clean. `npm run build` passes.
 - Browser checks (not committed, scratchpad): production build (`next start`, demo mode, no keys, fresh db.json) in headless Chromium from the pre-installed Playwright, at 375 px, with a fake SpeechRecognition (scripted interim and final results), stubbed voices (two hi-IN, en-IN, en-GB, en-US) and capture of the POST /api/log events. Runs: SIM-1 to SIM-5 from 4.15 as written (taps through S1 to S4 for SIM-1 and SIM-2), plus edge runs (tap to cut, undo, End, headphones, mic denied, recogniser network and unknown errors, save failure, no Hindi voice, invalid query, Peeche on S6 and S7), an owner-like persona (script removed in the response) and a 4:00 timeout run. Result: 81 of 81 checks passed (80 in one run, plus the 4:00 timeout run).
 - Real voice in desktop Chrome and on Android needs the user (A-22).
+
+## G8 (T14, T15)
+
+### Questions (not blocking, built around)
+
+- G8-Q1 Files outside the T14 and T15 lists. (a) `src/app/practice/page.tsx` (T10): passes `lang` and `config.features.llmGuest` to `useCall`, which had neither, so it could not know when to call POST /api/guest/reply or what `lang` to send (3 prop lines). (b) the new G8 files (including the guest reply route) use relative imports, because vitest has no `@/` alias, so routes and server modules that use `@/` cannot be imported by tests (vitest.config.ts not changed). PM to confirm (a).
+- G8-Q2 Keyed reply turn kind. A guest turn from the LLM is saved with `kind: "llm"` (2.5 has the value) and `replySource: "llm"`; the LLM kind (`pushback`, `escalate`, ...) is not stored in the turn. PM to confirm.
+- G8-Q3 Counters after LLM replies (5.1 "the client increments"). The call machine (T9) leaves the engine state unchanged for a reply passed on REPLY_READY, and `callMachine.ts` is not a T15 file. Built meanwhile in `useCall`: the request `state` is the engine state counts plus the LLM reply kinds counted per staff turn still in the call, so "Yeh nahi bola" keeps them in step and the D-34 guard and the prompt get the right numbers. Known limit: if a seed call falls back to the script after LLM pushbacks, the scripted engine does not know about them and can repeat an earlier pushback line. A two-line change in `callMachine.ts` (REPLY_READY carries the new engine state) would fix it. PM to decide.
+- G8-Q4 `interrupted` in the POST /api/guest/reply body. Spec 2.9 does not list it, but 5.1 needs it and PM-29 item 6 says the request carries it. Built as an optional boolean (default false); no other field name changes (IR-8).
+- G8-Q5 5.2 readings. "Every id and turn id exists" is a hard check (fail: keyword scoring, `invalid_json`); a turn id must be one of the counted staff turns sent in the prompt; a `done` action with `turn_id` null, or evidence that is not an exact substring of the turn text, counts as not done (banned: not a hit). `Result.actions[].line` and `Result.banned[].line` hold the turn text, as keyword scoring does. A trailing ".", "!" or "।" is removed from `well_done` and `biggest_miss` before they go into template A. Template B and C frames have no LLM slots, so they equal the template text. If template A is selected and an LLM slot is empty, the template feedback is used. LLM scoring also runs when there are no counted turns (score 0, template C). PM to confirm.
+- G8-Q6 Any non-timeout adapter error that is not an HTTP status or bad JSON (for example a network error) is logged with reason `http_status` (2.10 has no other reason value).
+
+### Notes
+
+- Provider docs could not be reached (B-4). The OpenAI (Chat Completions, `json_schema` strict) and Anthropic (Messages API, forced tool, `anthropic-version: 2023-06-01`, `max_tokens` 4096) request and response shapes are from general knowledge: not checked against provider docs.
+- POST /api/attempts now reads and checks first, scores outside the db lock (LLM scoring can take up to 8 s), then appends the attempt under the lock.
+- Key reading stays in `config.ts` only (`getLlmProvider()`); adapters get the key as an argument. Logs never hold the key or provider response text.
+
+### Verification
+
+- `npm test`: 134 tests pass (31 new in tests/timeout.test.ts, tests/llmGuest.test.ts, tests/llmScoring.test.ts). `tsc --noEmit` clean. `npm run build` passes.
+- Built server, demo setup: GET /api/config as AC-3; POST /api/guest/reply gives 409 `key_not_set`.
+- Built server with LLM_PROVIDER=openai, LLM_MODEL=test-model and a fake key: /api/config reports the LLM active and mode keyed, no key in the response; POST /api/guest/reply gives 502 and POST /api/attempts saves with keyword scoring; each logs `provider_fallback` (`llm_guest`, `llm_scoring`, provider `openai`, reason `http_status`). The provider host could not be reached from this environment, so this is not a real invalid-key response.
+- UNVERIFIABLE: AC-43 against a real provider (no keys); the keyed call in a real browser.

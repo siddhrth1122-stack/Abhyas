@@ -1,0 +1,134 @@
+import "server-only";
+import { z } from "zod";
+import { buildFeedback } from "../feedback/build";
+import { failSentence, fill, MAX_FEEDBACK_WORDS, passSentence, templateA, templateB, templateC } from "../feedback/templates";
+import { BANNED_PENALTY, countedTurns, PASS_SCORE, scoreAttempt } from "../scoring/score";
+import type { Attempt, Lang, LlmProvider, Result, Situation, Turn } from "../types";
+import { buildScoringPrompt } from "./prompts/scoring";
+import { fallbackReason, logProviderFallback, ProviderError, withTimeout } from "./timeout";
+
+// LLM scoring (spec 5.2, D-33, 4.12 last paragraph) with keyword fallback (4.11).
+// Failures are logged as `provider_fallback` kind `llm_scoring`.
+
+export const SCORING_TIMEOUT_MS = 8000;
+
+// AC-33 list: feedback never mentions these.
+export const FORBIDDEN_TERMS = ["accent", "pronunciation", "grammar", "fluency", "उच्चारण", "व्याकरण", "लहजा", "lahja"];
+
+const CallScore = z.object({
+  actions: z.array(z.object({ id: z.string(), done: z.boolean(), turn_id: z.string().nullable(), evidence: z.string().nullable() })),
+  banned: z.array(z.object({ id: z.string(), turn_id: z.string(), evidence: z.string() })),
+  feedback: z.object({
+    well_done: z.string(),
+    biggest_miss: z.string(),
+    better_line: z.string(),
+    well_done_devanagari: z.string().nullable(),
+    biggest_miss_devanagari: z.string().nullable(),
+    better_line_devanagari: z.string().nullable(),
+  }),
+});
+type CallScore = z.infer<typeof CallScore>;
+
+export type ServerScore = { result: Result; feedbackText: string; scoringSource: Attempt["scoringSource"] };
+
+function invalid(message: string): never {
+  throw new ProviderError("invalid_json", message);
+}
+
+function hasEvidence(turn: Turn, evidence: string | null): boolean {
+  const e = (evidence ?? "").trim();
+  return e !== "" && turn.text.includes(e);
+}
+
+// Server checks of 5.2, then the 4.11 formula. Throws ProviderError("invalid_json") if validation fails.
+export function toResult(out: CallScore, situation: Situation, counted: Turn[]): Result {
+  const byId = new Map(counted.map((t) => [t.id, t]));
+  const ids = out.actions.map((a) => a.id);
+  const expected = situation.actions.map((a) => a.id);
+  if (ids.length !== expected.length || new Set(ids).size !== ids.length || !expected.every((id) => ids.includes(id))) {
+    invalid("Every action id must appear exactly once.");
+  }
+
+  const actions = situation.actions.map((a) => {
+    const item = out.actions.find((x) => x.id === a.id)!;
+    if (!item.done || item.turn_id === null) return { actionId: a.id, done: false, turnId: null, line: null };
+    const turn = byId.get(item.turn_id);
+    if (!turn) invalid("Unknown turn id.");
+    if (!hasEvidence(turn, item.evidence)) return { actionId: a.id, done: false, turnId: null, line: null };
+    return { actionId: a.id, done: true, turnId: turn.id, line: turn.text };
+  });
+
+  const banned: Result["banned"] = [];
+  for (const b of out.banned) {
+    if (!situation.banned.some((x) => x.id === b.id)) invalid("Unknown banned id.");
+    const turn = byId.get(b.turn_id);
+    if (!turn) invalid("Unknown turn id.");
+    if (!hasEvidence(turn, b.evidence)) continue;
+    if (banned.some((x) => x.bannedId === b.id && x.turnId === turn.id)) continue; // merge duplicates
+    banned.push({ bannedId: b.id, turnId: turn.id, line: turn.text });
+  }
+
+  if (counted.length === 0) return { actions, banned, score: 0, passed: false };
+  const raw = actions.filter((a) => a.done).length * (100 / situation.actions.length);
+  const score = Math.max(0, Math.round(raw) - BANNED_PENALTY * banned.length);
+  return { actions, banned, score, passed: score >= PASS_SCORE };
+}
+
+function wordCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+export function hasForbiddenTerm(text: string): boolean {
+  const lower = text.toLowerCase();
+  return FORBIDDEN_TERMS.some((term) => lower.includes(term));
+}
+
+// 4.12 frames with the `{praise}`, `{miss}`, `{line}` slots from the LLM. Returns null when the LLM text
+// cannot be used (an empty slot, over 75 words or a forbidden term): the template feedback is used then.
+export function composeLlmFeedback(result: Result, situation: Situation, lang: Lang, fb: CallScore["feedback"], noCountedTurns: boolean): string | null {
+  if (noCountedTurns) return templateC[lang];
+  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done);
+  let text: string;
+  if (missExists) {
+    const praise = fb.well_done.trim().replace(/[.!।]+$/, "");
+    const miss = fb.biggest_miss.trim().replace(/[.!।]+$/, "");
+    const line = fb.better_line.trim();
+    if (praise === "" || miss === "" || line === "") return null;
+    const pass = result.passed ? passSentence[lang] : failSentence[lang];
+    text = fill(templateA[lang], { praise, miss, line, score: result.score, pass });
+  } else {
+    const labels = situation.actions.map((a) => a.label[lang]).join(", ");
+    text = fill(templateB[lang], { labels, score: result.score });
+  }
+  if (wordCount(text) > MAX_FEEDBACK_WORDS || hasForbiddenTerm(text)) return null;
+  return text;
+}
+
+function keywordScore(turns: Turn[], situation: Situation, lang: Lang): ServerScore {
+  const result = scoreAttempt(turns, situation);
+  // G3-Q2, PM-32: template C when there are no counted staff turns.
+  const fb = buildFeedback(result, situation, lang, { noCountedTurns: countedTurns(turns).length === 0 });
+  return { result, feedbackText: fb.text, scoringSource: "keyword" };
+}
+
+// Keyword scoring when `llm` is null (LLM inactive); otherwise LLM scoring with keyword fallback.
+export async function scoreOnServer(turns: Turn[], situation: Situation, lang: Lang, llm: LlmProvider | null): Promise<ServerScore> {
+  if (llm === null) return keywordScore(turns, situation, lang);
+  const started = Date.now();
+  const counted = countedTurns(turns);
+  try {
+    const prompt = buildScoringPrompt({ situation, lang, counted });
+    const raw = await withTimeout((signal) => llm.completeJson(prompt, signal), SCORING_TIMEOUT_MS);
+    const parsed = CallScore.safeParse(raw);
+    if (!parsed.success) invalid("Score does not match the schema.");
+    const result = toResult(parsed.data, situation, counted);
+    const noCounted = counted.length === 0;
+    const text =
+      composeLlmFeedback(result, situation, lang, parsed.data.feedback, noCounted) ??
+      buildFeedback(result, situation, lang, { noCountedTurns: noCounted }).text;
+    return { result, feedbackText: text, scoringSource: "llm" };
+  } catch (err) {
+    logProviderFallback("llm_scoring", llm.name, fallbackReason(err), Date.now() - started);
+    return keywordScore(turns, situation, lang);
+  }
+}

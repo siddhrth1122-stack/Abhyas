@@ -1,5 +1,8 @@
 import "server-only";
+import type { LlmProvider } from "../types";
 import { log } from "./log";
+import { createAnthropicLlm } from "./providers/llm/anthropic";
+import { createOpenAiLlm } from "./providers/llm/openai";
 
 // Provider and storage resolution from env (spec 2.7, 2.8, 2.9; architecture AD-9, AA-6).
 // This is the only module that reads key variables. Keys never leave this module.
@@ -109,4 +112,13 @@ export function getConfig(): AppConfig {
       premiumTts: ttsActive,
     },
   };
+}
+
+// The active LLM adapter (spec 2.6, 2.7), or null when the LLM is inactive. The key is read here only.
+export function getLlmProvider(): LlmProvider | null {
+  const { llm } = getConfig();
+  if (!llm.active || llm.model === null) return null;
+  if (llm.provider === "openai") return createOpenAiLlm({ apiKey: env(KEY_VAR.openai), model: llm.model });
+  if (llm.provider === "anthropic") return createAnthropicLlm({ apiKey: env(KEY_VAR.anthropic), model: llm.model });
+  return null;
 }

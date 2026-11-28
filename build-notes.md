@@ -138,3 +138,24 @@ Each was reproduced first, then fixed, then the same reproduction re-run (rule 5
 - `npm test`: 103 tests pass. `tsc --noEmit` clean. `npm run build` passes.
 - Browser checks (not committed, scratchpad): production build (`next start`, demo mode, no keys, fresh db.json) in headless Chromium from the pre-installed Playwright, at 375 px, with a fake SpeechRecognition (scripted interim and final results), stubbed voices (two hi-IN, en-IN, en-GB, en-US) and capture of the POST /api/log events. Runs: SIM-1 to SIM-5 from 4.15 as written (taps through S1 to S4 for SIM-1 and SIM-2), plus edge runs (tap to cut, undo, End, headphones, mic denied, recogniser network and unknown errors, save failure, no Hindi voice, invalid query, Peeche on S6 and S7), an owner-like persona (script removed in the response) and a 4:00 timeout run. Result: 81 of 81 checks passed (80 in one run, plus the 4:00 timeout run).
 - Real voice in desktop Chrome and on Android needs the user (A-22).
+
+## G12 (T21, T22)
+
+### Questions (not blocking, built around)
+
+- G12-Q1 Share button placement and data. T22 lists only `src/components/Scorecard.tsx` (PM-35), but the summary needs the staff name, which the Scorecard does not have, and design S7 places `result.share` at the bottom after `result.next`, outside the Scorecard section, in `src/app/practice/page.tsx`. Built: the templates, `{miss}` selection, `shareUrl` and a `ShareButton` live in Scorecard.tsx; practice/page.tsx (a T10 to T12 file) changes in 5 small places only: it keeps the staff name it already loads from GET /api/staff, passes it to the S7 screen, and renders `ShareButton` after `result.next` once the result is shown (hidden while `result.scoring` shows). Please confirm adding practice/page.tsx to T22's file list, or name another place.
+- G12-Q2 `{miss}` with LLM scoring. 3.5 says "the miss phrase chosen in 4.12". Built: the 4.12 keyword selection (first banned hit, else first missed action in situation order, else "koi nahi" / "कोई नहीं" / "none"), in the summary language (Hinglish Roman for Hinglish). With LLM scoring (T15), the LLM's `{miss}` is not stored on the attempt (only `feedback.text`), so the shared miss may differ from the coach's words. Please confirm.
+- G12-Q3 `{miss}` when there are no counted staff turns (template C). Built: the selection rule as written, so the first missed action's miss is shared, although the coach text (template C) names no miss. Please confirm.
+- G12-Q4 `{difficulty}` is the `difficulty.<level>` copy label in the summary language (for example "Medium", "मध्यम"); `{situation}` is the title in that language. Assumed from D-5 and 3.5 "built in the chosen language".
+
+### Files outside the T21 and T22 lists (needed, reported)
+
+- `src/app/owner/page.tsx`: the `owner.dashboard` link only (PM-22).
+- `src/app/practice/page.tsx`: see G12-Q1.
+- `vitest.config.ts`: a `resolve.alias` for "@" so `tests/share.test.ts` can import Scorecard.tsx (test configuration only, as PM-28).
+
+### Verification
+
+- `npm test`: 111 tests pass (new: tests/dashboard.test.ts 3, tests/share.test.ts 5). `tsc --noEmit` clean. `npm run build` passes.
+- Browser check (scratchpad, not committed): production build, headless Chromium at 375 px. Three attempts saved through POST /api/attempts; O1 `owner.dashboard` link goes to O3; the O3 table equals values computed from data/db.json; no page-level horizontal scroll (the table scrolls inside the column); O3 Peeche goes to O1; a failed GET /api/dashboard shows N4. S7 after a call ended with End: `result.share` opens `https://wa.me/?text=` and the decoded text is `Abhyaas report: Ravi, "Early check-in, room ready nahi", guest Mrs. Gupta (Medium). Score 0/100, abhi pass nahi. Sabse badi kami: sorry nahi bola.` 6 of 6 checks passed.
+- Not checked: opening the link in a real WhatsApp app (needs the user).

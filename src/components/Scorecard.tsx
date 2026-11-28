@@ -1,7 +1,8 @@
+import { BigButton } from "@/components/BigButton";
 import { ScoreRow } from "@/components/ScoreRow";
 import { t } from "@/lib/copy";
 import { countedTurns } from "@/lib/scoring/score";
-import type { Lang, Line, Result, Situation, Text3, Turn } from "@/lib/types";
+import type { Lang, Line, Persona, Result, Situation, Text3, Turn } from "@/lib/types";
 
 // Scorecard (spec 3.3 S7, D-38, D-45, design S7).
 
@@ -25,6 +26,55 @@ export function interruptionNotes(turns: Turn[]): { turnId: string; line: string
       const next = counted.find((c) => turns.indexOf(c) > i);
       return { turnId: turn.id, line: next ? next.text : null };
     });
+}
+
+// WhatsApp summary (P2, spec 3.5, AC-49). Templates verbatim from 3.5; they are not copy keys (PM-35).
+const SUMMARY: Record<Lang, string> = {
+  hinglish: 'Abhyaas report: {staff}, "{situation}", guest {persona} ({difficulty}). Score {score}/100, {passText}. Sabse badi kami: {miss}.',
+  hi: 'अभ्यास रिपोर्ट: {staff}, "{situation}", मेहमान {persona} ({difficulty})। स्कोर {score}/100, {passText}। सबसे बड़ी कमी: {miss}।',
+  en: 'Abhyaas report: {staff}, "{situation}", guest {persona} ({difficulty}). Score {score}/100, {passText}. Biggest miss: {miss}.',
+};
+const PASS_TEXT: Record<Lang, { yes: string; no: string }> = {
+  hinglish: { yes: "pass", no: "abhi pass nahi" },
+  hi: { yes: "पास", no: "अभी पास नहीं" },
+  en: { yes: "passed", no: "not passed yet" },
+};
+const NO_MISS: Record<Lang, string> = { hinglish: "koi nahi", hi: "कोई नहीं", en: "none" };
+
+// `{miss}`: the miss phrase chosen in 4.12 (first banned hit, else first missed action in situation order), else none.
+export function shareMiss(result: Result, situation: Situation, lang: Lang): string {
+  if (result.banned.length > 0) {
+    const b = situation.banned.find((x) => x.id === result.banned[0].bannedId);
+    if (b) return b.miss[lang];
+  } else {
+    const missed = situation.actions.find((a) => !result.actions.some((r) => r.actionId === a.id && r.done));
+    if (missed) return missed.miss[lang];
+  }
+  return NO_MISS[lang];
+}
+
+export type ShareArgs = { staffName: string; situation: Situation; persona: Persona; result: Result; lang: Lang };
+
+export function whatsappSummary({ staffName, situation, persona, result, lang }: ShareArgs): string {
+  const slots: Record<string, string> = {
+    staff: staffName,
+    situation: situation.title[lang],
+    persona: persona.name,
+    difficulty: t(`difficulty.${persona.difficulty}`, lang),
+    score: String(result.score),
+    passText: result.passed ? PASS_TEXT[lang].yes : PASS_TEXT[lang].no,
+    miss: shareMiss(result, situation, lang),
+  };
+  return SUMMARY[lang].replace(/\{(\w+)\}/g, (_, k: string) => slots[k]);
+}
+
+export function shareUrl(args: ShareArgs): string {
+  return `https://wa.me/?text=${encodeURIComponent(whatsappSummary(args))}`;
+}
+
+// `result.share` button (design S7 bottom, P2): opens the wa.me link.
+export function ShareButton(props: ShareArgs) {
+  return <BigButton label={t("result.share", props.lang)} onClick={() => window.open(shareUrl(props), "_blank", "noopener")} />;
 }
 
 export function Scorecard({

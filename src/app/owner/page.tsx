@@ -16,7 +16,7 @@ import { missingVoiceSupport } from "@/lib/voice/support";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ok"; situations: Situation[] };
 
-// O1 Owner home (spec 3.3, design O1, U-1, PM-16, PM-17, PM-22). The P2 dashboard link is added in T21.
+// O1 Owner home (spec 3.3, design O1, U-1, PM-16, PM-17, PM-22). P2 dashboard link from T21.
 export default function OwnerPage() {
   const lang = useLang();
   const cfg = useConfig();
@@ -89,6 +89,9 @@ export default function OwnerPage() {
         badge={showBadge ? <KeyNotSetBadge /> : null}
       />
       {showKeyNotSet && cfg.status === "ok" && !ownerFlow ? <p className="text-base">{t("owner.keyNotSetBody", lang)}</p> : null}
+      <Link href="/owner/dashboard" className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+        {t("owner.dashboard", lang)}
+      </Link>
       {load.status === "error" ? (
         <FullScreenNotice
           notice={{ kind: "error", message: "error.load", onRetry: fetchSituations }}

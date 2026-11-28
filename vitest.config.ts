@@ -9,6 +9,8 @@ export default defineConfig({
       load: (id) => (id === "\0server-only" ? "export {};" : null),
     },
   ],
+  // G12: tests/share.test.ts imports src/components/Scorecard.tsx, which uses the "@/" path alias.
+  resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",

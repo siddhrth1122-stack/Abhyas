@@ -13,7 +13,7 @@ import { MicIndicator } from "@/components/MicIndicator";
 import { type ClientConfig, ModeBadge } from "@/components/ModeBadge";
 import { PausedOverlay } from "@/components/PausedOverlay";
 import { PushToTalkButton } from "@/components/PushToTalkButton";
-import { Scorecard, lineOf } from "@/components/Scorecard";
+import { Scorecard, ShareButton, lineOf } from "@/components/Scorecard";
 import { type CallState, callMsAt, canUndo } from "@/lib/call/callMachine";
 import { type EndedCall, useCall } from "@/lib/call/useCall";
 import { saveAttempt } from "@/lib/client/api";
@@ -43,7 +43,7 @@ type Load =
   | { status: "loading" }
   | { status: "invalid" } // PM-9
   | { status: "error" } // PM-7
-  | { status: "ok"; situation: Situation; persona: Persona; config: ClientConfig };
+  | { status: "ok"; situation: Situation; persona: Persona; config: ClientConfig; staffName: string };
 
 // D-4: briefing and scorecard listen in hi-IN for Hindi and Hinglish, en-IN for English.
 const uiRecLang = (lang: Lang): RecognizerLang => (lang === "en" ? "en-IN" : "hi-IN");
@@ -179,11 +179,12 @@ function PracticeInner({ restart }: { restart: () => void }) {
     ])
       .then(([staffBody, situBody, config]) => {
         const persona = situBody.situation.personas.find((p) => p.id === personaId);
-        if (!staffBody.staff.some((s) => s.id === staffId) || !persona) {
+        const staff = staffBody.staff.find((s) => s.id === staffId);
+        if (!staff || !persona) {
           setLoad({ status: "invalid" });
           return;
         }
-        setLoad({ status: "ok", situation: situBody.situation, persona, config });
+        setLoad({ status: "ok", situation: situBody.situation, persona, config, staffName: staff.name });
       })
       .catch((e) => setLoad({ status: e === 404 ? "invalid" : "error" }));
   }, [staffId, langParam, situationId, personaId]);
@@ -223,7 +224,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
     );
   }
 
-  const { situation, persona, config } = load;
+  const { situation, persona, config, staffName } = load;
   const noHindiBanner = (p: Phase) => (noHindiOn === p ? <Banner>{t("voice.noHindi", lang)}</Banner> : null);
 
   if (phase === "briefing") {
@@ -263,6 +264,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
       header={header}
       lang={lang}
       staffId={staffId!}
+      staffName={staffName}
       situation={situation}
       persona={persona}
       mode={config.mode}
@@ -504,6 +506,7 @@ function ResultScreen({
   header,
   lang,
   staffId,
+  staffName,
   situation,
   persona,
   mode,
@@ -514,6 +517,7 @@ function ResultScreen({
   onNext,
 }: ScreenProps & {
   staffId: string;
+  staffName: string;
   mode: "demo" | "keyed";
   call: EndedCall;
   banner: React.ReactNode;
@@ -617,6 +621,7 @@ function ResultScreen({
       <span className="text-base text-slate-600">{t("result.voiceHint", lang)}</span>
       <BigButton label={t("result.retry", lang)} onClick={() => tap("retry")} />
       <BigButton label={t("result.next", lang)} onClick={() => tap("next")} />
+      {saved !== null ? <ShareButton staffName={staffName} situation={situation} persona={persona} result={saved.result} lang={lang} /> : null}
       <Link href="/" onClick={() => voice.stopAll()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
         {t("result.home", lang)}
       </Link>

@@ -1,5 +1,5 @@
 import { logEvent } from "../client/log";
-import type { Line } from "../types";
+import type { Line, TtsRole } from "../types";
 
 // Browser speech synthesis wrapper and voice choice (spec 4.2). Call only in the browser.
 // `speak(text, role, lang)` splits the text at sentence ends, speaks the parts as a queue and resolves after
@@ -110,12 +110,114 @@ function fireNoHindi(fallbackVoiceLang: string) {
   for (const cb of noHindiListeners) cb();
 }
 
+// Premium TTS (T16, spec 2.4 synth row, D-21): with a provider set, a line is first fetched from POST /api/tts
+// and played as audio; any failure, non-200 status (including 409 for a role with no voice, AD-7) or the 9 s
+// client abort speaks the same line in browser voice. The server logs `provider_fallback`.
+export type TtsSource = "browser" | "sarvam" | "elevenlabs";
+export const TTS_CLIENT_TIMEOUT_MS = 9000;
+
+let premiumTts: "sarvam" | "elevenlabs" | null = null;
+
+// Set from /api/config: `tts.provider` when `features.premiumTts` is true, else null.
+export function setPremiumTts(provider: "sarvam" | "elevenlabs" | null): void {
+  premiumTts = provider;
+}
+
+export type TtsRequest = { text: string; lang: "hi-IN" | "en-IN"; role: TtsRole };
+
+// Request body for a line. The TTS role is `ttsRole` for a guest (2.6 role bullet) or the app or coach role.
+// A Hindi line sends its Devanagari text when it has one (4.2 text choice); English sends Roman text.
+export function ttsRequestFor(line: Line, role: SynthRole, lang: SpeechLang, ttsRole?: TtsRole): TtsRequest | null {
+  const r = ttsRole ?? (typeof role === "string" ? role : null);
+  if (r === null) return null;
+  const ttsLang = lang === "hi-IN" ? "hi-IN" : "en-IN";
+  const text = ttsLang === "hi-IN" && line.deva ? line.deva : line.roman;
+  return { text, lang: ttsLang, role: r };
+}
+
+// POST /api/tts with the 9 s client abort. Resolves null on any failure.
+export async function fetchTts(body: TtsRequest, signal: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<Blob | null> {
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  signal.addEventListener("abort", onAbort);
+  const timer = setTimeout(() => ctrl.abort(), TTS_CLIENT_TIMEOUT_MS);
+  try {
+    const res = await fetchImpl("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
+let currentAudio: { audio: HTMLAudioElement; url: string; abort: AbortController } | null = null;
+
+function stopAudio() {
+  const a = currentAudio;
+  currentAudio = null;
+  if (!a) return;
+  a.abort.abort();
+  try {
+    a.audio.pause();
+  } catch {
+    // Ignored.
+  }
+  if (a.url) URL.revokeObjectURL(a.url);
+}
+
+// Plays premium audio. Resolves "played" after it ends, "failed" if it cannot start (then browser speech is
+// used), or "cancelled".
+async function playPremium(req: TtsRequest, gen: number, onStart: () => void): Promise<"played" | "failed" | "cancelled"> {
+  const holder = { audio: new Audio(), url: "", abort: new AbortController() };
+  currentAudio = holder;
+  const blob = await fetchTts(req, holder.abort.signal);
+  if (gen !== generation) return "cancelled";
+  if (!blob) {
+    currentAudio = null;
+    return "failed";
+  }
+  const url = URL.createObjectURL(blob);
+  const audio = holder.audio;
+  holder.url = url;
+  return new Promise((resolve) => {
+    let started = false;
+    pending = () => resolve("cancelled");
+    const finish = (r: "played" | "failed") => {
+      if (gen !== generation) return;
+      pending = null;
+      stopAudio();
+      resolve(r);
+    };
+    audio.onplaying = () => {
+      if (started || gen !== generation) return;
+      started = true;
+      onStart();
+    };
+    audio.onended = () => finish("played");
+    audio.onerror = () => finish(started ? "played" : "failed");
+    audio.src = url;
+    audio.play().catch(() => {
+      if (!started) finish("failed");
+    });
+  });
+}
+
 let lastGuestVoiceURI: string | null = null;
 let generation = 0;
 let pending: (() => void) | null = null;
 
 export function cancel(): void {
   generation++;
+  stopAudio();
   try {
     synth().cancel();
   } catch {
@@ -130,10 +232,16 @@ export async function speak(
   text: Line,
   role: SynthRole,
   lang: SpeechLang,
-  opts: { onStart?: () => void } = {},
+  opts: { onStart?: (source: TtsSource) => void; ttsRole?: TtsRole } = {},
 ): Promise<void> {
   cancel();
   const gen = generation;
+  const req = premiumTts ? ttsRequestFor(text, role, lang, opts.ttsRole) : null;
+  if (req && premiumTts) {
+    const source = premiumTts;
+    const r = await playPremium(req, gen, () => opts.onStart?.(source));
+    if (r !== "failed" || gen !== generation) return;
+  }
   const voices = await waitForVoices();
   if (gen !== generation) return;
 
@@ -161,7 +269,7 @@ export async function speak(
       u.lang = voiceLang;
       u.pitch = params.pitch;
       u.rate = params.rate;
-      if (i === 0) u.onstart = () => gen === generation && opts.onStart?.();
+      if (i === 0) u.onstart = () => gen === generation && opts.onStart?.("browser");
       u.onend = () => next();
       u.onerror = () => next();
       i++;

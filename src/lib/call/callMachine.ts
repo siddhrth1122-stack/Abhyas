@@ -73,9 +73,12 @@ export type GuestReplyInput = {
   endReason: "guest_closed" | "guest_unhappy" | null;
 };
 
+// Premium transcript for the staff turn (D-27, T17): replaces the browser transcript before the reply.
+export type PremiumTranscript = { text: string; confidence: number | null; source: Exclude<Turn["sttSource"], "browser" | null> };
+
 export type CallEvent =
   | { type: "CALL_START"; now: number }
-  | { type: "SPEECH_STARTED"; now: number; speakId: number } // app speech of a `speak` effect started
+  | { type: "SPEECH_STARTED"; now: number; speakId: number; ttsSource?: Turn["ttsSource"] } // app speech of a `speak` effect started; premium TTS gives its provider (T16)
   | { type: "SPEECH_DONE"; now: number; speakId: number } // app speech of a `speak` effect ended
   | { type: "TAP_GUEST_BUBBLE"; now: number }
   | { type: "STT_RESULT"; now: number; text: string; isFinal: boolean; confidence: number | null }
@@ -87,7 +90,7 @@ export type CallEvent =
   | { type: "PTT_DOWN"; now: number }
   | { type: "PTT_UP"; now: number }
   // Without `reply` the scripted engine (4.6) gives the reply. With `reply` (keyed mode) that line is used.
-  | { type: "REPLY_READY"; now: number; turnId: string; reply?: GuestReplyInput; replySource?: Turn["replySource"] }
+  | { type: "REPLY_READY"; now: number; turnId: string; reply?: GuestReplyInput; replySource?: Turn["replySource"]; stt?: PremiumTranscript }
   | { type: "TAP_RESUME"; now: number }
   | { type: "TAP_END"; now: number }
   | { type: "TAP_UNDO"; now: number }
@@ -459,6 +462,8 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
     case "unclear":
       if (ev.type === "SPEECH_STARTED" && s.speakingLine?.speakId === ev.speakId) {
         if (s.name === "unclear") s.name = "speaking";
+        const gi = s.turns.findIndex((t) => t.id === s.speakingLine!.turnId);
+        if (ev.ttsSource && gi >= 0) s.turns[gi] = { ...s.turns[gi], ttsSource: ev.ttsSource };
         if (s.speakingLine.why === "reply" || s.speakingLine.why === "closing") {
           d.log("guest_audio_start", { turnIndex: s.turns.findIndex((t) => t.id === s.speakingLine!.turnId), ms: d.callMs() });
         }
@@ -551,7 +556,11 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
 
     case "thinking":
       if (ev.type === "REPLY_READY" && s.pendingReply && s.pendingReply.turnId === ev.turnId) {
-        const staff = s.turns.find((t) => t.id === ev.turnId);
+        const si = s.turns.findIndex((t) => t.id === ev.turnId);
+        if (ev.stt && si >= 0) {
+          s.turns[si] = { ...s.turns[si], text: ev.stt.text, confidence: ev.stt.confidence, sttSource: ev.stt.source };
+        }
+        const staff = s.turns[si];
         const interrupted = s.pendingReply.interrupted;
         let reply: GuestReplyInput;
         let newState: GuestState = s.engineState;

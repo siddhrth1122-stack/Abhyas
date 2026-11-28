@@ -26,7 +26,7 @@ import { countedTurns, scoreAttempt } from "@/lib/scoring/score";
 import type { Difficulty, Lang, Line, Persona, Result, Situation, Staff } from "@/lib/types";
 import { checkMicPermission, createRecognizer, type Recognizer, type RecognizerLang } from "@/lib/voice/recognizer";
 import { missingVoiceSupport, isSecure } from "@/lib/voice/support";
-import { cancel as cancelSpeech, onNoHindiVoice, speak, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
+import { cancel as cancelSpeech, onNoHindiVoice, setPremiumTts, speak, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
 
 // /practice: S5 briefing, S6 call and S7 result as phases of one client page (spec 3.2, 3.3, design S5 to S7).
 // Practice state is in the URL query: staff, lang, situation, persona (D-39).
@@ -184,6 +184,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
           setLoad({ status: "invalid" });
           return;
         }
+        setPremiumTts(config.features.premiumTts ? (config.tts.provider as "sarvam" | "elevenlabs") : null); // T16
         setLoad({ status: "ok", situation: situBody.situation, persona, config, staffName: staff.name });
       })
       .catch((e) => setLoad({ status: e === 404 ? "invalid" : "error" }));
@@ -248,6 +249,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
         situation={situation}
         persona={persona}
         llmGuest={config.features.llmGuest}
+        premiumStt={config.features.premiumStt}
         noHindi={noHindiOn === "call"}
         onEnded={(call) => {
           setEnded(call);
@@ -383,12 +385,12 @@ const STATUS: Partial<Record<CallState["name"], "call.speaking" | "call.listenin
 };
 
 // S6 Call. A retry after a fatal error starts a new call (machine `error` has no exit, 4.3).
-function CallScreen(props: ScreenProps & { llmGuest: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void }) {
+function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void }) {
   const [run, setRun] = useState(0);
   return <CallRun key={run} {...props} onRestart={() => setRun((n) => n + 1)} />;
 }
 
-function CallRun({ header, lang, situation, persona, llmGuest, noHindi, onEnded, onRestart }: ScreenProps & { llmGuest: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onRestart: () => void }) {
+function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHindi, onEnded, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onRestart: () => void }) {
   const headphones = useMemo(() => readHeadphones(), []);
   const callId = useMemo(() => `call_${Math.random().toString(36).slice(2, 10)}`, []);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -401,6 +403,7 @@ function CallRun({ header, lang, situation, persona, llmGuest, noHindi, onEnded,
     recLang: lang === "en" || persona.englishOnly ? "en-IN" : "hi-IN", // D-4
     lang,
     llmGuest,
+    premiumStt,
     onEnded: (call) => {
       endedRef.current = call;
       setTimeout(() => onEnded(call), ENDED_MS); // 4.4: ended banner before the result screen

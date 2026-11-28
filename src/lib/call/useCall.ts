@@ -3,10 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "../client/api";
 import { logEvent } from "../client/log";
-import type { Lang, Persona, Situation, Turn } from "../types";
+import type { Lang, Persona, Situation, Turn, TtsRole } from "../types";
 import { createRecognizer, type Recognizer, type RecognizerLang } from "../voice/recognizer";
 import { cancel as cancelSpeech, speak } from "../voice/synth";
-import { type CallEffect, type CallEvent, type CallState, type TimerEvent, callReducer, createCallState } from "./callMachine";
+import {
+  type CallEffect,
+  type CallEvent,
+  type CallState,
+  type PremiumTranscript,
+  type TimerEvent,
+  callReducer,
+  createCallState,
+} from "./callMachine";
 
 // React hook that runs the call machine (4.3): executes its effects, owns the timers (setTimeout with the
 // 4.4 times), and wires the browser recogniser and speech synthesis (spec 2.4). Keyless replies come from the
@@ -81,6 +89,134 @@ export async function keyedReply(
   }
 }
 
+// Premium STT (T17, D-27). The browser recogniser still gives the live captions and turn timing; the turn is
+// also recorded with MediaRecorder and posted to POST /api/stt at turn end. A transcript within the 9 s client
+// abort (4.4; the server times out at 8 s and logs `provider_fallback`) replaces the browser transcript for
+// that turn. Any failure, or MediaRecorder not starting, keeps the browser transcript.
+export const STT_CLIENT_TIMEOUT_MS = 9000;
+const STT_SOURCES: readonly PremiumTranscript["source"][] = ["wispr", "sarvam", "elevenlabs", "openai"];
+
+export async function premiumTranscript(
+  audio: Blob,
+  lang: RecognizerLang,
+  fetchImpl: typeof fetch = fetch,
+): Promise<PremiumTranscript | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), STT_CLIENT_TIMEOUT_MS);
+  try {
+    const form = new FormData();
+    form.append("audio", audio, audio.type.includes("ogg") ? "turn.ogg" : "turn.webm");
+    form.append("lang", lang);
+    const res = await fetchImpl("/api/stt", { method: "POST", body: form, signal: ctrl.signal });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { text?: unknown; confidence?: unknown; source?: unknown };
+    // An empty premium transcript does not replace the browser one.
+    if (typeof body.text !== "string" || body.text.trim() === "") return null;
+    if (!STT_SOURCES.includes(body.source as PremiumTranscript["source"])) return null;
+    const confidence = typeof body.confidence === "number" ? body.confidence : null;
+    return { text: body.text.trim(), confidence, source: body.source as PremiumTranscript["source"] };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The call state with the premium transcript in place of the browser text of staff turn `turnId`, so the
+// keyed reply request sends it.
+export function withPremiumText(state: CallState, turnId: string, stt: PremiumTranscript | null): CallState {
+  if (!stt) return state;
+  return { ...state, turns: state.turns.map((t) => (t.id === turnId ? { ...t, text: stt.text } : t)) };
+}
+
+// TTS role for a persona (spec 2.6 role bullet).
+export function ttsRoleFor(p: Persona): TtsRole {
+  if (p.englishOnly) return "guest_en";
+  return p.gender === "male" ? "guest_male" : "guest_female";
+}
+
+const RECORDER_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
+
+// One MediaRecorder per staff turn: started with the recogniser, paused when it stops (push-to-talk can
+// continue the turn), and finished at turn end. Every step fails quietly (then the browser transcript is used).
+class TurnRecorder {
+  private stream: MediaStream | null = null;
+  private rec: { r: MediaRecorder; chunks: Blob[] } | null = null;
+  private closed = false;
+
+  async open() {
+    try {
+      if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (this.closed) stream.getTracks().forEach((t) => t.stop());
+      else this.stream = stream;
+    } catch {
+      this.stream = null;
+    }
+  }
+
+  start(keepTurn: boolean) {
+    if (!this.stream) return;
+    try {
+      if (keepTurn && this.rec?.r.state === "paused") {
+        this.rec.r.resume();
+        return;
+      }
+      this.discard();
+      const mimeType = RECORDER_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+      if (!mimeType) return;
+      const r = new MediaRecorder(this.stream, { mimeType });
+      const rec = { r, chunks: [] as Blob[] };
+      r.ondataavailable = (e) => {
+        if (e.data.size > 0) rec.chunks.push(e.data);
+      };
+      r.start();
+      this.rec = rec;
+    } catch {
+      this.rec = null;
+    }
+  }
+
+  pause() {
+    try {
+      if (this.rec?.r.state === "recording") this.rec.r.pause();
+    } catch {
+      // Ignored.
+    }
+  }
+
+  finish(): Promise<Blob | null> {
+    const rec = this.rec;
+    this.rec = null;
+    if (!rec || rec.r.state === "inactive") return Promise.resolve(null);
+    return new Promise((resolve) => {
+      rec.r.onstop = () => resolve(rec.chunks.length > 0 ? new Blob(rec.chunks, { type: rec.r.mimeType }) : null);
+      try {
+        rec.r.stop();
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  private discard() {
+    const rec = this.rec;
+    this.rec = null;
+    try {
+      if (rec && rec.r.state !== "inactive") rec.r.stop();
+    } catch {
+      // Ignored.
+    }
+  }
+
+  close() {
+    this.closed = true;
+    this.discard();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+  }
+}
+
 export type EndedCall = { state: CallState; startedAt: string; endedAt: string };
 
 // Distributive Omit so each event keeps its own fields.
@@ -94,6 +230,7 @@ export function useCall(opts: {
   recLang: RecognizerLang; // D-4
   lang: Lang; // staff language, sent with keyed requests
   llmGuest: boolean; // /api/config features.llmGuest: replies from POST /api/guest/reply
+  premiumStt: boolean; // /api/config features.premiumStt: turn audio to POST /api/stt (T17)
   onEnded: (call: EndedCall) => void;
 }) {
   const stateRef = useRef<CallState>(
@@ -108,6 +245,7 @@ export function useCall(opts: {
   const startedAt = useRef<string | null>(null);
   const live = useRef(true);
   const llmKinds = useRef(new Map<string, LlmReplyKind>());
+  const recorder = useRef<TurnRecorder | null>(null);
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
@@ -135,15 +273,18 @@ export function useCall(opts: {
         case "startRecognizer":
           // PM-36: a push-to-talk press while the turn already has a result continues the same turn.
           recRef.current?.start(optsRef.current.recLang, { keepTurn: s.pushToTalk && s.currentTurn.firstResultAt !== null });
+          recorder.current?.start(s.pushToTalk && s.currentTurn.firstResultAt !== null);
           break;
         case "stopRecognizer":
           recRef.current?.stop();
+          recorder.current?.pause();
           break;
         case "speak": {
           const id = effect.speakId;
           const v = s.persona.voice;
           void speak(effect.line, { pitch: v.pitch, rate: v.rate }, v.prefer, {
-            onStart: () => dispatch({ type: "SPEECH_STARTED", now: performance.now(), speakId: id }),
+            ttsRole: ttsRoleFor(s.persona),
+            onStart: (ttsSource) => dispatch({ type: "SPEECH_STARTED", now: performance.now(), speakId: id, ttsSource }),
           }).then(() => dispatch({ type: "SPEECH_DONE", now: performance.now(), speakId: id }));
           break;
         }
@@ -172,7 +313,20 @@ export function useCall(opts: {
           break;
         }
         case "requestReply":
-          if (optsRef.current.llmGuest) {
+          if (recorder.current) {
+            // Premium STT first, then the reply from the premium transcript (or the browser one on fallback).
+            const rec = recorder.current;
+            const { turnId, interrupted } = effect;
+            const o = optsRef.current;
+            void (async () => {
+              const audio = await rec.finish();
+              const stt = audio ? await premiumTranscript(audio, o.recLang) : null;
+              const ev = o.llmGuest
+                ? await keyedReply(withPremiumText(s, turnId, stt), turnId, interrupted, o.lang, llmKinds.current)
+                : ({ type: "REPLY_READY", turnId } as const);
+              dispatch({ ...ev, now: performance.now(), ...(stt ? { stt } : {}) });
+            })();
+          } else if (optsRef.current.llmGuest) {
             // Keyed: the machine waits in `thinking`; a late reply for an undone turn is ignored by the machine.
             void keyedReply(s, effect.turnId, effect.interrupted, optsRef.current.lang, llmKinds.current).then((ev) =>
               dispatch({ ...ev, now: performance.now() }),
@@ -211,6 +365,11 @@ export function useCall(opts: {
         else if (e.kind !== "ignore") dispatch({ type: "FATAL_ERROR", now: e.t, kind: e.kind });
       },
     });
+    if (optsRef.current.premiumStt) {
+      const rec = new TurnRecorder();
+      recorder.current = rec;
+      void rec.open();
+    }
     const tick = setInterval(() => setNow(nowMs()), 250);
     const timerMap = timers.current;
     return () => {
@@ -220,6 +379,8 @@ export function useCall(opts: {
       timerMap.clear();
       recRef.current?.stop();
       recRef.current = null;
+      recorder.current?.close();
+      recorder.current = null;
       cancelSpeech();
     };
   }, [dispatch]);

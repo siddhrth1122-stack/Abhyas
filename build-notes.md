@@ -183,3 +183,27 @@ Each was reproduced first, then fixed, then the same reproduction re-run (rule 5
 - Built server, demo setup: GET /api/config as AC-3; POST /api/guest/reply gives 409 `key_not_set`.
 - Built server with LLM_PROVIDER=openai, LLM_MODEL=test-model and a fake key: /api/config reports the LLM active and mode keyed, no key in the response; POST /api/guest/reply gives 502 and POST /api/attempts saves with keyword scoring; each logs `provider_fallback` (`llm_guest`, `llm_scoring`, provider `openai`, reason `http_status`). The provider host could not be reached from this environment, so this is not a real invalid-key response.
 - UNVERIFIABLE: AC-43 against a real provider (no keys); the keyed call in a real browser.
+
+## G9 (T16, T17)
+
+### Questions (not blocking, built around)
+
+- G9-Q1 Files outside the T16 and T17 lists. (a) `src/lib/call/callMachine.ts` (T9): REPLY_READY takes an optional `stt` (premium transcript) that replaces the staff turn's `text`, `confidence` and `sttSource` before the reply is made (D-27 "replaces the browser transcript for that turn"), and SPEECH_STARTED takes an optional `ttsSource` that is stored on the guest turn (2.5 `ttsSource`). Without these the saved turns would always say `browser` and the scripted reply would use the browser text. (b) `src/app/practice/page.tsx` (T10): passes `config.features.premiumStt` to `useCall` and calls `setPremiumTts(...)` from the loaded config (same kind of prop line as G8-Q1). (c) `src/lib/server/config.ts` is a T17 file; it also holds `getTtsProvider()` for T16, because it is the only module that reads keys. PM to confirm.
+- G9-Q2 SARVAM_TTS_SPEAKERS with only some roles: each entry replaces the default speaker of its role; roles not listed keep the 2.8 default. Entries with no ":" or an unknown role are skipped (also for ELEVENLABS_VOICE_IDS). Spec 2.8 does not say. PM to confirm.
+- G9-Q3 Premium TTS sends the whole line in one POST /api/tts (no split at sentence ends; 4.2 splitting is for browser speech). A hi-IN line sends its Devanagari text when it has one (4.2 text choice); en-GB and en-IN send Roman text with `lang` "en-IN" (2.9 allows only hi-IN and en-IN). Coach and app lines use the roles `coach` and `app`; guest lines use the 2.6 role bullet. PM to confirm.
+- G9-Q4 Premium STT is posted only for a turn that goes to `thinking` (a clear or interrupted turn). Unclear and end-command turns are decided on the browser transcript at turn end (D-27: the browser recogniser still gives turn timing) and are not sent. An empty premium transcript does not replace the browser one. The reply waits for the STT answer (up to the 9 s client abort) and then for the reply itself. PM to confirm.
+- G9-Q5 `recognizer.ts` (T17 list) is not changed: the MediaRecorder per turn lives in `useCall.ts` (started with the recogniser, paused when it stops so a push-to-talk turn can continue, finished at turn end). It opens its own `getUserMedia` stream when premium STT is active; if that or MediaRecorder fails, the browser transcript is used (D-27).
+
+### Notes
+
+- Wispr (PM-19): `providers/stt/wispr.ts` is the stand-in. It rejects at once, makes no network request and its comment says the official docs were not reached. OQ-4 for the T17 report: official Wispr docs not reached, so nothing is recorded from them about Hindi or Hinglish.
+- Provider docs could not be reached (B-4). Sarvam, ElevenLabs and OpenAI STT and TTS endpoints, headers, request and response shapes and language codes are from general knowledge: not checked against provider docs. Defaults are the spec 2.8 values.
+- The 409 for an ElevenLabs role with no voice id is not logged (AD-7). Every other adapter failure or timeout logs `provider_fallback` (kind stt or tts) in the route.
+
+### Verification
+
+- `npm test`: 162 tests pass (20 new in tests/premium.test.ts). `tsc --noEmit` clean. `npm run build` passes and lists /api/stt and /api/tts.
+- Built server, demo setup: POST /api/stt and POST /api/tts give 409 `key_not_set`.
+- Built server with STT_PROVIDER=wispr, WISPR_API_KEY, TTS_PROVIDER=sarvam and SARVAM_API_KEY set to fake values: /api/config shows `stt` wispr active and `tts` sarvam active, mode keyed, no key in the response; POST /api/stt gives 502 and logs `provider_fallback` kind stt, provider wispr, reason http_status, ms 0; POST /api/tts gives 502 and logs kind tts, provider sarvam, reason http_status. The Sarvam host could not be reached from here, so this is not a real invalid-key response. No key in the logs.
+- AC-45: PASS with mocks only (routes and client fallback helpers); UNVERIFIABLE against real providers and in a real browser call (no keys, A-21, A-22).
+- AC-53: config part and "TTS_PROVIDER does not accept wispr" PASS. Invalid-key part and docs-citation part BLOCKED (PM-19, B-2), not PASS.

@@ -28,12 +28,13 @@ P0, must work end to end in Docker with no keys and no .env file:
 - Unclear-audio handling, silence handling, push-to-talk fallback, "Yeh nahi bola", tap-to-interrupt, the "Using headphones" toggle, microphone-denied steps, insecure-context notice, unsupported-browser notice, "key not set" badges and the "Demo mode: browser voice" badge.
 - JSON file storage at /app/data/db.json seeded on first start, GET /api/health, GET /api/config.
 - Vitest unit tests for the scripted engine, detection, scoring and feedback.
+- Simulated user tests run by agents (D-42, T24).
 - Docker setup (one service, one container, Node 20, port 3000, named volume), .env.example, .gitignore, README.md.
 
 P1:
-- Keyed mode: LLM-driven guest replies and LLM scoring when an LLM key and model are set; optional premium speech-to-text (Sarvam, ElevenLabs, OpenAI) and text-to-speech (Sarvam, ElevenLabs). Server-side routes only, 8 second timeout with per-turn fallback to keyless.
+- Keyed mode: LLM-driven guest replies and LLM scoring when an LLM key and model are set; optional premium speech-to-text (Wispr, Sarvam, ElevenLabs, OpenAI) and text-to-speech (Sarvam, ElevenLabs). Server-side routes only, 8 second timeout with per-turn fallback to keyless.
 - Flow 1 (owner creates a situation by voice). Without an LLM key it shows "key not set" and keeps the seed situation.
-- The live link (hosting is an open question, see OQ-2).
+- The live link on Vercel, using the hosted storage adapter (D-41, D-43).
 
 P2:
 - Owner dashboard: best score and pass status per staff member per situation.
@@ -66,15 +67,15 @@ P2:
 - AS-2: Chrome's SpeechRecognition sends audio to Google's speech service, so keyless mode needs internet. It is still "keyless" because no key is needed.
 - AS-3: Desktop Chrome usually provides a hi-IN voice ("Google हिन्दी") and an en-GB voice. Android Chrome provides voices from the phone's installed text-to-speech engine, which may not include Hindi. The app must work when hi-IN is missing (fallback in 4.2).
 - AS-4: One person uses a device at a time. Concurrent writes to db.json are rare; an in-process write lock is enough.
-- AS-5: The provider APIs (Sarvam, ElevenLabs, OpenAI, Anthropic) behave as documented on the build date. Model names given as defaults in 2.8 must be checked against provider docs during task T16 and T17.
-- AS-6: The user runs the 3 to 5 staff user tests personally. Agents do not run user tests.
+- AS-5: The provider APIs (Wispr, Sarvam, ElevenLabs, OpenAI, Anthropic) and Vercel Blob behave as documented on the build date. Model names given as defaults in 2.8 must be checked against provider docs during task T16 and T17. Facts about the Wispr API in this spec are unverified (D-44).
+- AS-6: The user asked that agents run the user tests. Agents cannot recruit real front-desk staff, so agents run simulated user tests instead (D-42, T24): synthetic staff personas drive full calls through the app in an automated browser. These runs do not replace the organisers' criterion that a few real users finish the task unaided. Tests with real front-desk staff remain with the user (OQ-5).
 - AS-7: Today is 28 November 2026; there are about 36 build hours.
 
 ### 1.7 Decisions
 
 D-1 Output structure. This spec follows the user's 8 sections in order. Section 1 holds problem, users, scope, non-goals, assumptions, decisions, open questions, success measures and acceptance criteria.
 
-D-2 Hard guest interruption in keyless mode (also listed as OQ-1). Half duplex means the mic is off only while the guest speaks. While staff speak, the guest is silent and the mic is on, so there is no conflict if the guest waits for the mic to close before it speaks. Rule for the Hard persona: when one staff turn has had continuous speech for 20 seconds (measured from the first speech result of that turn, with no 1.2 second gap), the app stops the recogniser first, keeps what it heard as the staff turn (status `interrupted`, scored normally), then the guest speaks the interrupt prefix "Ek minute, ek minute." followed by its normal reply to that turn. The guest never speaks while the mic is on, so no guest audio is transcribed. The same rule applies in keyed mode and when the "Using headphones" toggle is on. Easy and Medium personas never interrupt.
+D-2 Hard guest interruption in keyless mode (confirmed by the user; OQ-1 closed). Purpose, per the user: to show how staff handle being interrupted. Half duplex means the mic is off only while the guest speaks. While staff speak, the guest is silent and the mic is on, so there is no conflict if the guest waits for the mic to close before it speaks. Rule for the Hard persona: when one staff turn has had continuous speech for 20 seconds (measured from the first speech result of that turn, with no 1.2 second gap), the app stops the recogniser first, keeps what it heard as the staff turn (status `interrupted`, scored normally), then the guest speaks the interrupt prefix "Ek minute, ek minute." followed by its normal reply to that turn. The guest never speaks while the mic is on, so no guest audio is transcribed. The same rule applies in keyed mode and when the "Using headphones" toggle is on. Easy and Medium personas never interrupt. How staff handle the interruption is shown on the scorecard but not scored (D-45).
 
 D-3 Guest language in keyless mode. Each scripted persona speaks its own fixed language (Mr. Sharma Hinglish, Mrs. Gupta Hindi, Emma English). Matching the staff's language mix is done only in keyed mode by the LLM. The staff's chosen language controls briefings, coach feedback and UI copy.
 
@@ -114,15 +115,15 @@ D-20 In Flow 1 the situation is saved when the owner says "Haan" (with no person
 
 D-21 Timeouts. Guest reply, speech-to-text, text-to-speech and scoring provider calls time out at 8 seconds and fall back to keyless for that turn or that attempt. Flow 1 extraction and persona generation return large JSON and have no keyless fallback, so they time out at 30 seconds and show an error with a retry button.
 
-D-22 LLM_MODEL has no default. If LLM_PROVIDER is set but LLM_MODEL or the key is empty, the LLM is inactive and /api/config reports the reason. STT and TTS adapters have default model names (2.8) that can be overridden with STT_MODEL and TTS_MODEL.
+D-22 LLM_MODEL has no default. If LLM_PROVIDER is set but LLM_MODEL or the key is empty, the LLM is inactive and /api/config reports the reason. STT and TTS adapters have default model names (2.8) that can be overridden with STT_MODEL and TTS_MODEL. The Wispr adapter has no default model in this spec; it is taken from the official Wispr docs (D-44).
 
 D-23 Mode. A provider is active only if it is selected and its key (and model, for the LLM) is set. If no provider is active, mode is `demo` and the "Demo mode: browser voice" badge shows. If any provider is active, mode is `keyed` and a "Keyed mode" badge shows with the active providers.
 
 D-24 Logging. Server logs are JSON lines on stdout (visible in `docker compose logs`). Client events are sent to POST /api/log. Logs never contain API keys, audio or transcript text; they contain event names, ids, lengths, timings and reasons.
 
-D-25 Storage. The database file is `data/db.json` relative to the process working directory, which is /app/data/db.json in the container. Writes are atomic (write a temp file, then rename) behind an in-process lock. Times are stored as ISO 8601 UTC.
+D-25 Storage. The database file is `data/db.json` relative to the process working directory, which is /app/data/db.json in the container. Writes are atomic (write a temp file, then rename) behind an in-process lock. Times are stored as ISO 8601 UTC. This is the `file` storage adapter, used by Docker and local development. The hosted live link uses the `vercel-blob` adapter (D-43).
 
-D-26 Seeding runs at server start from `instrumentation.ts` (Node runtime only) and again lazily on the first database read if the file is missing.
+D-26 Seeding runs at server start from `instrumentation.ts` (Node runtime only) and again lazily on the first database read if the file is missing. With the `vercel-blob` adapter, seeding happens only lazily on the first read if the blob is missing.
 
 D-27 Premium STT (P1). The browser recogniser still runs for live captions and turn timing. In parallel the client records the turn with MediaRecorder and, at turn end, posts the audio to /api/stt. If a premium transcript arrives within 8 seconds it replaces the browser transcript for that turn; otherwise the browser transcript is used and the fallback is logged. If MediaRecorder cannot start, the browser transcript is used.
 
@@ -152,18 +153,34 @@ D-39 Practice route state is passed in the URL query (staff, lang, situation, pe
 
 D-40 The briefing screen listens for "shuru karo" for up to 30 seconds after the briefing is spoken, then turns the mic off and shows a mic button to listen again. The scorecard listens for "phir se" or "agla" for up to 30 seconds after feedback ends, then turns the mic off with the same mic button.
 
-D-41 Live link (P1) hosting is not decided by the agents (OQ-2). Task T20 is blocked until the user answers.
+D-41 Live link (P1). The user chose "Vercel or Netlify". The live link is hosted on Vercel, because Vercel supports Next.js natively. It runs the same app with STORAGE=vercel-blob (D-43). Vercel provides HTTPS, so the mic works on the live link. The Docker path and the no-keys requirement for Docker are unchanged. Deployment follows the /deploy workflow (preview first; production only with the user's explicit OK).
+
+D-42 Simulated user tests (P0). Agents run simulated user tests with 5 synthetic front-desk staff personas (4.15) covering Hindi, Hinglish and English, noise, silence, the banned phrase and the Hard interruption. Each persona drives full calls through the app in headless Chromium with Playwright. Chrome's speech recognition often fails under automation, so the browser recogniser and speech synthesis are replaced by a scripted transcript and timing feed (the sim speech feed, 4.15). The feed exists only in builds made with NEXT_PUBLIC_SIM_SPEECH=1; it is never active in the Docker build or on the live link. Fake microphone audio is not used. These runs check that the flow works end to end; they do not show whether real staff finish the task unaided (OQ-5).
+
+D-43 Storage adapters. All database access goes through one storage interface, `{ read(): Promise<Db | null>; write(db: Db): Promise<void> }`, with two adapters chosen by the STORAGE variable:
+- `file` (default): data/db.json as in D-25. Used by Docker and local development. docker-compose.yml fixes STORAGE to `file`.
+- `vercel-blob` (live link only): one JSON document at the pathname `abhyaas/db.json` in a Vercel Blob store connected to the Vercel project, read and written with the official `@vercel/blob` SDK, token from BLOB_READ_WRITE_TOKEN. Each write overwrites the same pathname. Use the most restrictive access mode the SDK offers at build time; if only public access exists, the README states that live-link data is demo data.
+- The db module's lock, seeding and functions stay the same above the interface.
+- Vercel Blob has no transactions and serverless instances do not share the in-process lock, so concurrent writes on the live link are last-write-wins. This is acceptable for a demo link.
+- If STORAGE is `vercel-blob` and the token is missing or the blob cannot be read or written, /api/health returns `"db":"error"` and `storage_error` is logged.
+- Vercel function duration limits must be checked against the project's plan in T20, because Flow 1 calls can take up to 30 seconds. The Flow 1 routes export `maxDuration = 35`.
+
+D-44 Wispr speech-to-text (P1). Wispr is an optional keyed speech-to-text provider (STT_PROVIDER=wispr, WISPR_API_KEY). It is called only from the server through POST /api/stt with the server-side API key, following D-27 like the other premium STT providers. Wispr is not a text-to-speech provider (user answer: Wispr for speech-to-text only); text-to-speech stays browser voice by default, with Sarvam or ElevenLabs as optional keyed providers. Sarvam, ElevenLabs and OpenAI remain speech-to-text options, and browser speech stays the default with no keys. Facts about the Wispr API (a REST API with API key, a REST API with client-side tokens and a WebSocket API, documented at api-docs.wisprflow.ai) were found by web search and are unverified. This spec fixes only the adapter interface (2.6). The endpoint, authentication, request format, language codes and model choice must come from the official Wispr docs at build time, and the adapter cites the docs page in a code comment. Client-side tokens are not used, so the key never reaches the browser. If the build agent cannot reach the official docs, T17 stops for the Wispr part and reports to the main session instead of guessing. Any Wispr failure or timeout over 8 seconds falls back to the browser transcript for that turn (D-21, D-27).
+
+D-45 Interruption handling is not scored; the 100-point formula (D-9) is unchanged. For each staff turn with status `interrupted`, the scorecard shows an unscored note: `result.interrupted` with the staff's next counted line after the guest's reply, or `result.interruptedNoReply` if there is none, plus `result.notScored` and a `result.replay` button for that line. Whether to score the handling is OQ-3.
 
 ### 1.8 Open questions
 
-- OQ-1 Hard guest interruption in keyless mode. The user said "not sure"; this was delegated to the product manager. Decision recorded as D-2: the Hard guest cuts in only after the app has closed the mic at the 20 second mark, so the guest never talks while the mic is on. The user should confirm this before or after the build. Changing it later affects only the call state machine (4.3) and its tests.
-- OQ-2 Where the live link is hosted. The user said "you decide"; per the workflow it stays open for the user. Recommendation (not a decision): a Docker host that gives HTTPS and a persistent disk mounted at /app/data, for example Render (web service built from the Dockerfile with a persistent disk) or Fly.io (with a volume). Check that the chosen plan supports persistent disks. Serverless hosts such as Vercel are not recommended, because db.json needs a persistent writable file system. HTTPS is required for the mic on any host other than localhost.
-- No other items were answered "not sure" or "you decide".
+- OQ-1 (closed) Hard guest interruption. The user confirmed D-2: the Hard guest interrupts at 20 seconds, to show how staff handle being interrupted.
+- OQ-2 (closed) Live link hosting. The user chose Vercel or Netlify. Vercel is used, with the `vercel-blob` storage adapter (D-41, D-43).
+- OQ-3 Scoring the interruption handling. It is shown on the scorecard but not scored (D-45), because the user's scoring formula is fixed. If the user wants it scored, they need to say what counts as handling it well and how many points it is worth.
+- OQ-4 Wispr speech-to-text details. It is not confirmed that the Wispr speech-to-text API supports Hinglish (Hindi and English mixed in one sentence) or Hindi well, and the API facts in D-44 are unverified. T17 checks them against the official docs. The 8-second fallback to browser speech covers any failure.
+- OQ-5 Real-user tests. The simulated user tests (D-42) do not meet the organisers' criterion that a few real users finish the task unaided. Tests with real front-desk staff still have to be run by the user.
 
 ### 1.9 Success measures
 
 - Release check (AC-50): fresh clone, `docker compose up` with no .env, start screen visible on http://localhost:3000, and a full practice call completed in Chrome with each of the three seed personas.
-- Organiser criteria, verified by the user, not by agents: people finish the main flow by speaking; a few real users finish the task unaided. The user tested with 3 to 5 front-desk staff.
+- Organiser criteria: people finish the main flow by speaking; a few real users finish the task unaided. Agents run simulated user tests (D-42, AC-52); tests with real front-desk staff are run by the user (OQ-5). The user tested with 3 to 5 front-desk staff.
 - Adoption target: at least 10% of a hotel's staff are daily users (for example 2 of 20), measured as in D-30.
 
 ### 1.10 Acceptance criteria
@@ -173,7 +190,7 @@ Each criterion is pass or fail. "Demo setup" means `docker compose up --build` f
 Platform and data (P0)
 - AC-1 In demo setup, the build and start finish without errors and GET http://localhost:3000/ returns HTTP 200. The page shows "Abhyaas", a button labelled "Owner" and a button labelled "Staff", and it is not a default framework page.
 - AC-2 GET /api/health returns HTTP 200 with JSON `{"status":"ok", ...}` and `"db":"ok"`.
-- AC-3 In demo setup, GET /api/config returns `"mode":"demo"`, `stt.provider` "browser", `tts.provider` "browser", `llm.provider` "none", `features.ownerFlow` false.
+- AC-3 In demo setup, GET /api/config returns `"mode":"demo"`, `stt.provider` "browser", `tts.provider` "browser", `llm.provider` "none", `features.ownerFlow` false and `storage` "file".
 - AC-4 With every *_API_KEY variable set to the value `test-secret-123`, neither the /api/config response nor any file under `.next/static` in the built image contains the string `test-secret-123`.
 - AC-5 After first start, /app/data/db.json exists and contains hotel "Hotel Kesar" in "Jaipur", staff "Ravi" and "Pooja", situation `sit-early-checkin` with 4 actions, 1 banned phrase and 3 personas, all with the ids in 2.5.
 - AC-6 An attempt saved before `docker compose down` (without `-v`) is still in db.json after `docker compose up` again.
@@ -226,16 +243,22 @@ Keyed mode (P1)
 - AC-43 With LLM_PROVIDER, LLM_MODEL and the matching key set, /api/config shows the LLM active, the badge shows "Keyed mode", guest replies in a seed call are saved with `replySource` "llm", and attempts with `scoringSource` "llm".
 - AC-44 With an LLM provider that fails (invalid key) or a test double that delays 9 seconds, every guest turn still gets a reply with `replySource` "fallback" no more than 9 seconds after turn end, the call continues, and a `provider_fallback` log line appears with kind, provider and reason.
 - AC-45 With STT_PROVIDER or TTS_PROVIDER set to a premium provider and an invalid key, the call completes with browser speech and `provider_fallback` lines are logged.
+- AC-53 With STT_PROVIDER=wispr and WISPR_API_KEY set, /api/config shows `stt.provider` "wispr" with `active` true. With an invalid Wispr key, a call completes with browser transcripts and `provider_fallback` lines with kind "stt" and provider "wispr" are logged. The Wispr adapter source cites the official Wispr docs page its endpoint and request format were taken from. TTS_PROVIDER does not accept "wispr".
 
 Flow 1 (P1)
 - AC-46 With no LLM active, owner home shows "Nayi situation" with a "key not set" badge; tapping it shows the key-not-set message from 3.5; the seed situation is unchanged.
 - AC-47 With the LLM active: the app speaks "Bataiye, kaunsi situation hai aur staff ko kya karna chahiye?" (or language variant); recording stops at 90 seconds at the latest; the checklist shows facts, at most 6 actions and banned phrases; the read-back is spoken; saying "Haan" saves the situation; a spoken correction reads back only the changes; three personas (Easy, Medium, Hard) are generated; "Teeno rakho" keeps all three; the new situation then appears on the staff situation screen.
 
 Live link (P1)
-- AC-48 Blocked by OQ-2. When hosting is decided: the live https link shows the start screen and a full call with Emma completes in Chrome.
+- AC-48 The live link is an https Vercel URL running with STORAGE=vercel-blob. In Chrome on desktop and on Android it shows the start screen, a full call with Emma completes to the scorecard, and that attempt is still returned by GET /api/attempts after a redeploy. Docker demo setup still passes AC-1 to AC-6.
 
 P2
 - AC-49 The owner dashboard shows one row per staff member and situation with at least one attempt, with best score, pass status (any attempt passed) and attempt count, and the values equal those computed from db.json. The scorecard "WhatsApp par bhejiye" button opens `https://wa.me/?text=` followed by the URL-encoded summary in 3.5.
+
+Storage, simulated tests and interruption note (P0 unless marked)
+- AC-51 Unit test: the storage interface tests pass for the `file` adapter (P0) and for the `vercel-blob` adapter against an in-memory fake of the Blob SDK (P1). With STORAGE unset, the `file` adapter is used. With STORAGE=vercel-blob and no BLOB_READ_WRITE_TOKEN, /api/health returns `"db":"error"` and `storage_error` is logged.
+- AC-52 `npm run test:sim` passes: each of SIM-1 to SIM-5 in 4.15 reaches every expected result listed there, and the common checks in 4.15 pass for every run. In the Docker build, `window.__abhyaasSim` is undefined.
+- AC-54 After a Mr. Sharma call with an `interrupted` staff turn, the scorecard shows the `result.interrupted` note with the staff's next counted line (or `result.interruptedNoReply`) and `result.notScored`. Unit test: the score of an attempt is the same with and without the interruption.
 
 Release (P0)
 - AC-50 Release check: fresh clone of the public repo, no .env, `docker compose up --build`, start screen visible on http://localhost:3000 in desktop Chrome, and a full practice call completed by voice with each of Emma, Mrs. Gupta and Mr. Sharma, each ending on the scorecard, with three new attempts in db.json.
@@ -258,21 +281,22 @@ Chrome (desktop or Android)
           |
 Next.js server (Node 20, one container, port 3000)
   Route handlers /api/*
-    |-- db (JSON file /app/data/db.json, atomic writes, seed on start)
+    |-- db (storage adapter: file /app/data/db.json in Docker, Vercel Blob on the live link)
     |-- providers (server only, keys from env)
-    |     STT: sarvam | elevenlabs | openai
+    |     STT: wispr | sarvam | elevenlabs | openai
     |     TTS: sarvam | elevenlabs
     |     LLM: openai | anthropic
     |     every call: 8 s timeout (30 s for Flow 1) -> fallback + log
     |-- log (JSON lines to stdout)
 Docker named volume abhyaas-data -> /app/data
+Live link: the same app on Vercel (HTTPS), STORAGE=vercel-blob
 ```
 
 Keyless mode never calls /api for speech; only /api/staff, /api/situations, /api/attempts, /api/config and /api/log are used.
 
 ### 2.2 Tech stack
 
-Next.js App Router, TypeScript (strict), Tailwind CSS, zod, Vitest, Node 20 (node:20-alpine image), npm. No other runtime dependencies unless a task needs one; each added dependency is listed in the task's commit message. Versions per D-32.
+Next.js App Router, TypeScript (strict), Tailwind CSS, zod, Vitest, Node 20 (node:20-alpine image), npm. No other runtime dependencies unless a task needs one; each added dependency is listed in the task's commit message. Versions per D-32. Planned additions: `@vercel/blob` (runtime, used only by the `vercel-blob` adapter, T20) and `@playwright/test` (dev only, simulated user tests, T24).
 
 ### 2.3 Folder structure
 
@@ -290,6 +314,10 @@ Next.js App Router, TypeScript (strict), Tailwind CSS, zod, Vitest, Node 20 (nod
   tsconfig.json
   postcss.config.mjs
   vitest.config.ts
+  playwright.config.ts                  simulated user tests (T24)
+  sim/
+    personas.ts                         SIM-1 to SIM-5 from 4.15
+    sim.spec.ts                         Playwright runs
   src/
     instrumentation.ts
     app/
@@ -356,14 +384,18 @@ Next.js App Router, TypeScript (strict), Tailwind CSS, zod, Vitest, Node 20 (nod
       call/useCall.ts                   React hook wiring machine, timers, voice
       voice/recognizer.ts               browser STT wrapper
       voice/synth.ts                    browser TTS wrapper and voice choice
+      voice/simFeed.ts                  sim speech feed (only in NEXT_PUBLIC_SIM_SPEECH=1 builds)
       voice/support.ts                  feature detection
       client/api.ts                     fetch helpers with timeouts
       client/log.ts                     sends events to /api/log
-      server/db.ts                      read, write, lock, seed
+      server/db.ts                      lock, seed, functions above the storage interface
+      server/storage/index.ts           storage interface and adapter choice (STORAGE)
+      server/storage/file.ts            file adapter (D-25)
+      server/storage/vercelBlob.ts      vercel-blob adapter (D-43)
       server/log.ts
       server/config.ts                  provider resolution from env
       server/timeout.ts                 withTimeout helper
-      server/providers/stt/{sarvam,elevenlabs,openai}.ts
+      server/providers/stt/{wispr,sarvam,elevenlabs,openai}.ts
       server/providers/tts/{sarvam,elevenlabs}.ts
       server/providers/llm/{openai,anthropic}.ts
       server/prompts/{guest,scoring,extraction,personas}.ts
@@ -378,6 +410,7 @@ Next.js App Router, TypeScript (strict), Tailwind CSS, zod, Vitest, Node 20 (nod
     unclear.test.ts
     commands.test.ts
     db.test.ts
+    storage.test.ts
   public/
     (favicon only)
 ```
@@ -402,11 +435,14 @@ Files under `src/lib/server/` start with `import "server-only";` and are never i
 | lib/call/useCall.ts | Runs the reducer, executes effects, owns timers (setTimeout with times from 4.4), calls keyed routes when active. |
 | lib/voice/recognizer.ts | Wraps SpeechRecognition: `continuous = true`, `interimResults = true`, `maxAlternatives = 1`, auto restart on `onend` while listening, emits `result {text, isFinal, confidence, t}`, `speechstart`, `speechend`, `error {code}`. |
 | lib/voice/synth.ts | Voice choice per 4.2, `speak(text, role, lang) => Promise<void>` that splits on sentence ends, `cancel()`. In keyed mode with premium TTS it plays audio from /api/tts and falls back to browser speech. |
-| lib/server/db.ts | `readDb()`, `updateDb(fn)` with lock and atomic write, `ensureDb()` seeding. |
-| lib/server/config.ts | Reads env, resolves active providers per 2.7, returns the /api/config shape. Only module that reads key variables. |
+| lib/voice/simFeed.ts | Sim speech feed (4.15): same interfaces as recognizer.ts and synth.ts, driven by `window.__abhyaasSim`. Included only when built with NEXT_PUBLIC_SIM_SPEECH=1. |
+| lib/server/db.ts | `readDb()`, `updateDb(fn)` with lock, `ensureDb()` seeding, all through the storage interface. |
+| lib/server/storage/* | Storage interface and the `file` and `vercel-blob` adapters (D-43). Only the `file` adapter does atomic file writes. |
+| lib/server/config.ts | Reads env, resolves active providers and the storage adapter per 2.7, returns the /api/config shape. Only module that reads key variables. |
 | lib/server/providers/* | Provider adapters implementing 2.6. |
 | lib/server/llmGuest.ts | Builds the guest prompt (5.1), calls the LLM, validates with zod, applies the D-34 guard. |
 | lib/server/llmScoring.ts | Builds the scoring prompt (5.2), validates, converts to `result` and feedback, falls back to keyword scoring. |
+| sim/* | Synthetic staff personas and Playwright runs (4.15). Not part of the app build. |
 
 ### 2.5 Data model
 
@@ -493,7 +529,7 @@ type Turn = {
   atMs: number;                         // offset from call start
   durationMs: number;
   confidence: number | null;            // staff only, average of final results, null if not reported
-  sttSource: "browser" | "sarvam" | "elevenlabs" | "openai" | null;
+  sttSource: "browser" | "wispr" | "sarvam" | "elevenlabs" | "openai" | null;
   replySource: "script" | "llm" | "fallback" | null;   // guest only
   ttsSource: "browser" | "sarvam" | "elevenlabs" | null; // guest only
 };
@@ -580,7 +616,7 @@ Persona sort order everywhere: easy, medium, hard.
 
 ```ts
 interface SttProvider {
-  name: "sarvam" | "elevenlabs" | "openai";
+  name: "wispr" | "sarvam" | "elevenlabs" | "openai";
   transcribe(input: { audio: Buffer; mime: string; lang: "hi-IN" | "en-IN" }, signal: AbortSignal):
     Promise<{ text: string; confidence: number | null }>;
 }
@@ -598,9 +634,16 @@ interface LlmProvider {
   completeJson(input: { system: string; user: string; schemaName: string; schema: object }, signal: AbortSignal):
     Promise<unknown>;   // parsed JSON, validated by the caller with zod
 }
+
+interface Storage {
+  name: "file" | "vercel-blob";
+  read(): Promise<Db | null>;           // null if nothing is stored yet
+  write(db: Db): Promise<void>;
+}
 ```
 
 - OpenAI LLM adapter: Chat Completions or Responses API with structured output (`json_schema`, strict). Anthropic adapter: Messages API with one tool whose `input_schema` is the schema and `tool_choice` forcing that tool; the tool input is the result.
+- Wispr STT adapter: implements `SttProvider` only. Endpoint, authentication, request and response format, language codes and model come from the official Wispr docs at build time (D-44); the adapter maps `hi-IN` and `en-IN` to the language values those docs define and returns `confidence: null` if the API gives none.
 - `withTimeout(fn, ms)` creates an AbortController, aborts at `ms`, and rejects with `TimeoutError`.
 - Every adapter failure or timeout is logged as `provider_fallback` (2.10) by the caller.
 - Role for a persona: `guest_en` if englishOnly, else `guest_male` or `guest_female` by gender.
@@ -608,32 +651,37 @@ interface LlmProvider {
 ### 2.7 Mode and provider resolution
 
 ```
-stt active   = STT_PROVIDER in {sarvam, elevenlabs, openai} and its key is non-empty
+stt active   = STT_PROVIDER in {wispr, sarvam, elevenlabs, openai} and its key is non-empty
 tts active   = TTS_PROVIDER in {sarvam, elevenlabs} and its key is non-empty
 llm active   = LLM_PROVIDER in {openai, anthropic} and its key is non-empty and LLM_MODEL is non-empty
-key mapping  = sarvam -> SARVAM_API_KEY, elevenlabs -> ELEVENLABS_API_KEY,
+key mapping  = wispr -> WISPR_API_KEY, sarvam -> SARVAM_API_KEY, elevenlabs -> ELEVENLABS_API_KEY,
                openai -> OPENAI_API_KEY, anthropic -> ANTHROPIC_API_KEY
 mode         = "keyed" if any of the three is active, else "demo"
+storage      = STORAGE in {file, vercel-blob}, default file
 ```
 
-An unknown provider value is treated as the default and logged once at startup as `config_invalid_value`.
+An unknown provider or storage value is treated as the default and logged once at startup as `config_invalid_value`.
 
 ### 2.8 Environment variables
 
 | Variable | Allowed values | Default | Purpose |
 |---|---|---|---|
-| STT_PROVIDER | browser, sarvam, elevenlabs, openai | browser | Speech-to-text provider |
+| STT_PROVIDER | browser, wispr, sarvam, elevenlabs, openai | browser | Speech-to-text provider |
 | TTS_PROVIDER | browser, sarvam, elevenlabs | browser | Text-to-speech provider |
 | LLM_PROVIDER | none, openai, anthropic | none | LLM for guest replies, scoring and Flow 1 |
 | LLM_MODEL | provider model id | empty | Required when LLM_PROVIDER is set |
+| WISPR_API_KEY | secret | empty | Wispr STT |
 | OPENAI_API_KEY | secret | empty | OpenAI STT and LLM |
 | ANTHROPIC_API_KEY | secret | empty | Anthropic LLM |
 | SARVAM_API_KEY | secret | empty | Sarvam STT and TTS |
 | ELEVENLABS_API_KEY | secret | empty | ElevenLabs STT and TTS |
-| STT_MODEL | provider model id | empty (adapter default) | Defaults: sarvam `saarika:v2.5`, elevenlabs `scribe_v1`, openai `gpt-4o-mini-transcribe` |
+| STT_MODEL | provider model id | empty (adapter default) | Defaults: sarvam `saarika:v2.5`, elevenlabs `scribe_v1`, openai `gpt-4o-mini-transcribe`; wispr: per official Wispr docs (D-44) |
 | TTS_MODEL | provider model id | empty (adapter default) | Defaults: sarvam `bulbul:v2`, elevenlabs `eleven_flash_v2_5` |
 | SARVAM_TTS_SPEAKERS | `role:speaker` comma list | `app:anushka,coach:vidya,guest_male:abhilash,guest_female:manisha,guest_en:arya` | Sarvam speaker per TTS role |
 | ELEVENLABS_VOICE_IDS | `role:voiceId` comma list | empty | ElevenLabs voice per TTS role; a role without a voice id uses browser speech |
+| STORAGE | file, vercel-blob | file | Storage adapter (D-43). Docker always uses file |
+| BLOB_READ_WRITE_TOKEN | secret | empty | Vercel Blob token, live link only; set by Vercel when a Blob store is connected (name to be confirmed in T20) |
+| NEXT_PUBLIC_SIM_SPEECH | 1 or empty | empty | Build-time flag for the sim speech feed; set only by `npm run test:sim` (D-42) |
 
 Adapter default model and speaker names must be checked against provider docs in T16 and T17. If a default is rejected by the provider, the adapter fails, the fallback applies, and the README tells users to set STT_MODEL or TTS_MODEL.
 
@@ -646,6 +694,7 @@ STT_PROVIDER=browser
 TTS_PROVIDER=browser
 LLM_PROVIDER=none
 LLM_MODEL=
+WISPR_API_KEY=
 OPENAI_API_KEY=
 ANTHROPIC_API_KEY=
 SARVAM_API_KEY=
@@ -654,6 +703,11 @@ STT_MODEL=
 TTS_MODEL=
 SARVAM_TTS_SPEAKERS=
 ELEVENLABS_VOICE_IDS=
+# Live link on Vercel only. Docker always uses STORAGE=file.
+STORAGE=file
+BLOB_READ_WRITE_TOKEN=
+# Test builds only (npm run test:sim). Leave empty.
+NEXT_PUBLIC_SIM_SPEECH=
 ```
 
 ### 2.9 API routes
@@ -662,7 +716,7 @@ All routes use `export const runtime = "nodejs"` and `export const dynamic = "fo
 
 | Method and path | Priority | Request | Response 200 |
 |---|---|---|---|
-| GET /api/health | P0 | none | `{ "status": "ok", "db": "ok", "time": "<ISO>" }` (db "error" and HTTP 500 if db.json cannot be read) |
+| GET /api/health | P0 | none | `{ "status": "ok", "db": "ok", "time": "<ISO>" }` (db "error" and HTTP 500 if the storage adapter cannot read) |
 | GET /api/config | P0 | none | see below |
 | GET /api/staff | P0 | none | `{ "staff": Staff[] }` |
 | GET /api/situations | P0 | none | `{ "situations": Situation[] }` (personas without `script`; staff screens filter out situations with no personas) |
@@ -672,7 +726,7 @@ All routes use `export const runtime = "nodejs"` and `export const dynamic = "fo
 | POST /api/attempts | P0 | `{ staffId, situationId, personaId, lang, mode, startedAt, endedAt, durationSec, endReason, pushToTalkUsed, turns: Turn[] }` | `{ "attempt": Attempt }` with server-computed `result`, `feedback`, `scoringSource` |
 | GET /api/attempts | P0 | query `staffId`, `situationId` optional | `{ "attempts": Attempt[] }` newest first |
 | POST /api/guest/reply | P1 | `{ situationId, personaId, lang, turns: {speaker, text}[], state: { pushbacksDone, escalationsUsed, insistsUsed } }` | `{ "text": string, "deva": string \| null, "kind": "pushback" \| "escalate" \| "insist" \| "accept" \| "unhappy_close" \| "other", "source": "llm" }`; 409 `key_not_set` if LLM inactive; 502 or 504 on failure (client falls back) |
-| POST /api/stt | P1 | multipart: `audio` (webm/ogg), `lang` | `{ "text": string, "confidence": number \| null, "source": provider }`; 409, 502, 504 as above |
+| POST /api/stt | P1 | multipart: `audio` (webm/ogg), `lang` | `{ "text": string, "confidence": number \| null, "source": "wispr" \| "sarvam" \| "elevenlabs" \| "openai" }`; 409, 502, 504 as above |
 | POST /api/tts | P1 | `{ text, lang: "hi-IN" \| "en-IN", role: TtsRole }` | audio bytes with `Content-Type` from provider; 409, 502, 504 as above |
 | POST /api/owner/extract | P1 | `{ transcript, lang, previousDraft: Draft \| null, correction: string \| null }` | `{ "draft": Draft, "readBack": { "text": string, "tts": string }, "changes": Text3[], "unclear": boolean }` |
 | POST /api/owner/personas | P1 | `{ draft: Draft }` | `{ "personas": PersonaDraft[] }` (exactly 3: easy, medium, hard) |
@@ -687,6 +741,7 @@ All routes use `export const runtime = "nodejs"` and `export const dynamic = "fo
   "stt": { "provider": "browser", "requested": "browser", "active": false, "reason": null },
   "tts": { "provider": "browser", "requested": "browser", "active": false, "reason": null },
   "llm": { "provider": "none", "requested": "none", "model": null, "active": false, "reason": "key not set" },
+  "storage": "file",
   "features": { "ownerFlow": false, "llmGuest": false, "llmScoring": false, "premiumStt": false, "premiumTts": false }
 }
 ```
@@ -707,9 +762,10 @@ One JSON object per line on stdout: `{ "ts": "<ISO>", "level": "info" | "warn" |
 
 | Event | Level | Data |
 |---|---|---|
-| server_start | info | mode, stt, tts, llm (provider names only) |
-| db_seeded | info | path |
+| server_start | info | mode, stt, tts, llm (provider names only), storage |
+| db_seeded | info | storage, path |
 | config_invalid_value | warn | variable, value |
+| storage_error | error | storage, operation (read, write), reason |
 | provider_fallback | warn | kind (stt, tts, llm_guest, llm_scoring, llm_extract, llm_personas), provider, reason (timeout, http_status, invalid_json, guard), ms |
 | attempt_saved | info | attemptId, personaId, score, passed, endReason, turns |
 | attempt_save_failed | error | reason (client event) |
@@ -743,6 +799,7 @@ services:
       TTS_PROVIDER: ${TTS_PROVIDER:-browser}
       LLM_PROVIDER: ${LLM_PROVIDER:-none}
       LLM_MODEL: ${LLM_MODEL:-}
+      WISPR_API_KEY: ${WISPR_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
@@ -751,6 +808,7 @@ services:
       TTS_MODEL: ${TTS_MODEL:-}
       SARVAM_TTS_SPEAKERS: ${SARVAM_TTS_SPEAKERS:-}
       ELEVENLABS_VOICE_IDS: ${ELEVENLABS_VOICE_IDS:-}
+      STORAGE: file
     volumes:
       - abhyaas-data:/app/data
     restart: unless-stopped
@@ -773,6 +831,14 @@ Dockerfile outline (multi-stage, node:20-alpine):
 .dockerignore: node_modules, .next, .git, data, .env, *.log.
 .gitignore: node_modules, .next, data/, .env, .env.local, *.log, coverage.
 
+### 2.12 Hosted build (live link on Vercel)
+
+- The Vercel project builds the same repo with `npm run build`. No code differs between Docker and Vercel except the storage adapter chosen by STORAGE.
+- Vercel project environment variables: STORAGE=vercel-blob and the Blob token from a connected Blob store. Provider keys are optional, as in Docker; with none set the live link runs in demo mode.
+- Flow 1 routes (`/api/owner/extract`, `/api/owner/personas`) export `maxDuration = 35`. T20 checks that the project's plan allows it.
+- Vercel provides HTTPS, so the mic works and the insecure-context notice does not show.
+- NEXT_PUBLIC_SIM_SPEECH is never set on Vercel.
+
 ---
 
 ## 3. Screens
@@ -784,6 +850,7 @@ Dockerfile outline (multi-stage, node:20-alpine):
 - Every screen except S1 has a "Peeche" (Back) link.
 - UI copy comes only from lib/copy.ts (3.5). Language per D-5.
 - Voice screens (S5, S6, S7, O2) check support (D-36), secure context (D-37) and mic permission before starting.
+- Every voice screen's root element has the attribute `data-voice-state` set to its current state name (3.4), for the simulated user tests.
 - Mic indicator: a dot and label "Mic chalu" (green) or "Mic band" (grey) on every voice screen.
 - Colours: neutral background (white), primary buttons dark (slate-900, white text), guest bubbles left (slate-100), staff bubbles right (sky-50), interim staff text slate-400 italic, banners amber-100 with amber-900 text, errors red-600. Ticks green-600, crosses amber-600, banned red-600 (D-38).
 
@@ -852,6 +919,7 @@ S6 Call
 S7 Result
 - Top: `CoachPanel` with label `result.coach`, feedback text, button `result.replayFeedback`.
 - Below: `Scorecard`: large score "{score}/100", label `result.pass` or `result.fail`, small `result.passRule`; section `result.actionsTitle` with one `ScoreRow` per action (tick or cross icon, action label, then `result.yourLine` + staff line for done actions, or `result.suggested` + suggested line for missed ones, and a `result.replay` button); section `result.bannedTitle` with banned hits in red: phrase, `result.yourLine` + the staff line, "-15", and `result.replay`. If no banned hits: `result.noBanned`.
+- Interruption notes (D-45): for each `interrupted` staff turn, a neutral (slate) note with `result.interrupted` and the staff's next counted line, or `result.interruptedNoReply`, the label `result.notScored`, and a `result.replay` button when there is a line.
 - Bottom: buttons `result.retry`, `result.next`, `result.home`; P2 `result.share`. Hint `result.voiceHint`.
 - States: thinking (`result.scoring` while POST /api/attempts runs), speaking (coach speaking), listening (waits for retry or next, max 30 s, D-40), idle (mic off, mic button), error (save failed: scorecard still shown from client scoring, banner `error.save`).
 
@@ -958,6 +1026,9 @@ Columns: copy key, Hinglish, Hindi, English. `{x}` marks a slot. Strings marked 
 | result.yourLine | Aapne kaha: | आपने कहा: | You said: |
 | result.suggested | Aise bol sakte the: | ऐसे बोल सकते थे: | You could say: |
 | result.replay | Suniye | सुनिए | Play |
+| result.interrupted | Guest ne beech mein toka. Uske baad aapne kaha: | मेहमान ने बीच में टोका। उसके बाद आपने कहा: | The guest cut in. After that you said: |
+| result.interruptedNoReply | Guest ne beech mein toka. Uske baad aapne kuch nahi kaha. | मेहमान ने बीच में टोका। उसके बाद आपने कुछ नहीं कहा। | The guest cut in. You did not speak after that. |
+| result.notScored | Score mein nahi gina jaata | स्कोर में नहीं गिना जाता | Not scored |
 | result.retry | Phir se | फिर से | Try again |
 | result.next | Agla | अगला | Next guest |
 | result.home | Shuruaat par jaayein | शुरुआत पर जाएँ | Home |
@@ -1396,6 +1467,35 @@ Engine (no actions):
 Engine (interrupt):
 - Mr. Sharma, interrupted turn "Sorry sir" as first turn -> "Ek minute, ek minute. Ready nahi hai matlab? Maine online booking ki thi. Koi bhi room de do, abhi."
 
+### 4.15 Simulated user tests (D-42)
+
+Sim speech feed (`lib/voice/simFeed.ts`), included only when built with NEXT_PUBLIC_SIM_SPEECH=1:
+- Replaces the browser recogniser and speech synthesis with the same interfaces; everything above them (call machine, engine, detection, scoring, screens) is unchanged.
+- `window.__abhyaasSim.say(text, opts?)` with `opts = { confidence?: number (default 0.9), wordMs?: number (default 150) }`: emits `speechstart`, then one interim result per word every `wordMs`, then one final result with `confidence`, then `speechend`. It rejects with "mic_off" if the recogniser is not running when called. If the recogniser stops while it is emitting (for example the Hard interruption), it stops emitting and resolves.
+- Synthesis: `speak()` resolves after 40 ms per word (minimum 200 ms). A hi-IN voice is reported as available. `window.__abhyaasSim.spoken` lists every utterance as `{ role, text }`.
+- `window.__abhyaasSim.events` lists every client log event (2.10) in order.
+- Tests wait on the `data-voice-state` attribute (3.1) before each `say`, tap buttons for name, language, situation, persona, Resume and push-to-talk (pointer down and up), and speak every voice command through `say`.
+
+Runner: `npm run test:sim` deletes `data/db.json`, builds with NEXT_PUBLIC_SIM_SPEECH=1, starts the app on port 3100 and runs `sim/sim.spec.ts` with Playwright in headless Chromium, one test per persona, 120 seconds timeout each.
+
+Synthetic staff personas:
+
+| Id | Synthetic staff | Taps | Feed steps | Expected results |
+|---|---|---|---|---|
+| SIM-1 | Careful Hinglish speaker | Ravi, Hinglish, Mr. Sharma | "shuru karo"; T1 "Sorry sir, room abhi ready nahi hai"; T2 "Room 2 baje tak ready ho jayega"; T3 "Tab tak lobby mein chai lijiye"; T4 "Aapka saamaan hum rakh lete hain"; on the scorecard "agla" | Guest captions: opening, pushbacks 1 to 3, acceptance; endReason `guest_closed`; score 100, passed; after "agla" the briefing shows Emma (Easy) |
+| SIM-2 | Hindi speaker who says the banned phrase | Pooja, हिन्दी, Mrs. Gupta | "शुरू करो"; T1 "पता नहीं कब तैयार होगा"; T2 "माफ़ कीजिए, कमरा दो बजे तक तैयार होगा"; T3 "तब तक चाय लीजिए"; T4 "सामान हम रख लेते हैं"; on the scorecard "फिर से" | T1 reply caption "Pata nahi? Aise kaise? Hum bachchon ke saath hain, kuch toh bataiye."; then pushbacks 1 and 2, acceptance; score 85, passed; one red banned row; after "फिर से" the briefing shows Mrs. Gupta |
+| SIM-3 | English speaker who forgets luggage and time | Ravi, English, Emma | "shuru karo"; T1 "I am sorry, the room is not ready yet"; T2 "Please have some tea while you wait" | Pushback 1, then acceptance; score 50, not passed; feedback starts "You apologised well, but you did not offer to keep the luggage. Try saying: 'We can keep your luggage here for you.'" |
+| SIM-4 | Noisy lobby | Pooja, Hinglish, Mr. Sharma | "shuru karo"; three times `say("haan", { confidence: 0.3 })`; then with push-to-talk held: T1 "Sorry sir, room 2 baje ready hoga, chai lijiye, saamaan hum rakh lete hain"; T2 "Ji sir"; T3 "Ji sir"; T4 "Ji sir" | Three unclear guest lines "Sorry, aawaz clear nahi aayi, phir se boliye?" with the `call.bannerUnclear` banner; push-to-talk button visible after the third; then pushbacks 1 to 3 and acceptance; the three unclear turns are saved with status `unclear` and not in the result; score 100, passed; `pushToTalkUsed` true |
+| SIM-5 | Long talker who then goes quiet | Ravi, Hinglish, Mr. Sharma | "shuru karo"; T1 `say("Sorry sir" + " main abhi check kar raha hoon" repeated 7 times, { wordMs: 500 })` (44 words, 22 s); then silence; tap Resume on the paused overlay; then "call khatam" | T1 ends at 20 s with status `interrupted`; guest caption starts "Ek minute, ek minute. Ready nahi hai matlab?"; silence nudge "Hello? Aap sun rahe ho?" after 8 s; paused overlay after 20 s; endReason `staff_command`; score 25, not passed; scorecard shows the `result.interrupted` note with the line "call khatam" and `result.notScored` |
+
+Common checks for every run:
+- One new attempt is returned by GET /api/attempts with the expected `endReason`, `score` and `passed`.
+- For every guest reply, `guest_audio_start` is no more than 2500 ms after the matching `turn_end` in `__abhyaasSim.events`.
+- The recogniser was not running while any guest or app utterance was being spoken (headphones off).
+- The coach feedback text is at most 75 words.
+
+These runs check the flow. They are not tests with real staff (OQ-5).
+
 ---
 
 ## 5. Keyed-mode prompts (P1)
@@ -1701,17 +1801,18 @@ Server checks: exactly one persona per difficulty, opening under 25 words. It fi
 | Recogniser network error | Recogniser error `network` | Nothing | N4 with `error.network` and retry | `recognizer_error` |
 | No keys | /api/config `mode` demo | Browser voices | "Demo mode: browser voice" badge; "key not set" badge on "Nayi situation" and on owner-created persona cards | `server_start` with providers |
 | Provider failure or timeout (guest reply) | HTTP error, invalid JSON, guard, or over 8 s | Keyless scripted line (or D-35 generic line); the call continues | No change | `provider_fallback` kind `llm_guest` |
-| Provider failure or timeout (STT) | /api/stt error or over 8 s | Nothing | Browser transcript stays in the caption | `provider_fallback` kind `stt` |
+| Provider failure or timeout (STT, including Wispr) | /api/stt error or over 8 s | Nothing | Browser transcript stays in the caption | `provider_fallback` kind `stt` |
 | Provider failure or timeout (TTS) | /api/tts error or over 8 s | Same line in browser voice | No change | `provider_fallback` kind `tts` |
 | Provider failure or timeout (scoring) | Error, invalid JSON or over 8 s | Template feedback | Keyword scorecard | `provider_fallback` kind `llm_scoring` |
 | Provider failure or timeout (Flow 1) | Error, invalid JSON or over 30 s | Nothing | `owner.error` with retry | `provider_fallback` kind `llm_extract` or `llm_personas` |
 | Attempt save fails | POST /api/attempts fails | Feedback from client-side scoring | Banner `error.save` | `attempt_save_failed` |
+| Storage failure (live link) | The vercel-blob adapter cannot read or write, or the token is missing | Nothing | N4 with `error.load` on load; banner `error.save` on save | `storage_error` |
 
 ---
 
 ## 7. Agent task plan
 
-Rules for every task: read sections 1 to 6 first; touch only the files listed; run `npm test` and `npm run build` before finishing; commit with a clear message at the end of the task (the history must show work from 28 to 30 November). Tasks are in build order. P0 tasks come first.
+Rules for every task: read sections 1 to 6 first; touch only the files listed; run `npm test` and `npm run build` before finishing; commit with a clear message at the end of the task (the history must show work from 28 to 30 November). Tasks are in build order. P0 tasks come first. T24 is listed after T22 to keep task numbers stable, but it runs right after T13.
 
 T1 (P0, 45 min) Project scaffold
 - Goal: Next.js App Router project with TypeScript strict, Tailwind, Vitest, zod; `npm test` and `npm run build` scripts; placeholder start page showing "Abhyaas".
@@ -1726,9 +1827,9 @@ T2 (P0, 60 min) Docker and clean-clone check
 - Verify: `git clone` the repo into a new folder, `docker compose up --build` with no .env, open http://localhost:3000, curl both endpoints; repeat with dummy keys `test-secret-123` and grep.
 
 T3 (P0, 60 min) Types, seed data and db
-- Goal: all types from 2.5; seed object with situation, actions, banned, personas, scripts and keywords from 3.5, 4.7, 4.9; db module with lock, atomic write, seeding from instrumentation.ts; GET /api/staff, GET /api/situations, GET /api/situations/:id; health checks db.
-- Files: src/lib/types.ts, src/lib/seed/*, src/lib/server/db.ts, src/instrumentation.ts, src/app/api/staff/route.ts, src/app/api/situations/route.ts, src/app/api/situations/[id]/route.ts, tests/db.test.ts.
-- Acceptance: AC-5, AC-6.
+- Goal: all types from 2.5; seed object with situation, actions, banned, personas, scripts and keywords from 3.5, 4.7, 4.9; storage interface and the `file` adapter (D-43); db module with lock, atomic write, seeding from instrumentation.ts; GET /api/staff, GET /api/situations, GET /api/situations/:id; health checks db.
+- Files: src/lib/types.ts, src/lib/seed/*, src/lib/server/db.ts, src/lib/server/storage/index.ts, src/lib/server/storage/file.ts, src/instrumentation.ts, src/app/api/staff/route.ts, src/app/api/situations/route.ts, src/app/api/situations/[id]/route.ts, tests/db.test.ts, tests/storage.test.ts.
+- Acceptance: AC-5, AC-6, AC-51 (file part).
 - Verify: unit test seeds a temp directory; in Docker, inspect /app/data/db.json (`docker compose exec app cat /app/data/db.json`), restart and check persistence.
 
 T4 (P0, 60 min) Detection and commands
@@ -1780,10 +1881,10 @@ T11 (P0, 90 min) Call edge behaviour
 - Verify: in Chrome: stay silent 20 s; mumble 3 times; tap the guest bubble; talk 20 s to Mr. Sharma; block the mic in site settings.
 
 T12 (P0, 90 min) Attempts and result screen
-- Goal: POST and GET /api/attempts with server scoring; S7 with coach panel, scorecard, replay buttons, retry and next by voice and button, client-side scoring fallback.
+- Goal: POST and GET /api/attempts with server scoring; S7 with coach panel, scorecard, replay buttons, interruption notes (D-45), retry and next by voice and button, client-side scoring fallback.
 - Files: src/app/api/attempts/route.ts, src/app/practice/page.tsx, src/components/{CoachPanel,Scorecard,ScoreRow}.tsx, src/lib/client/api.ts.
-- Acceptance: AC-31, AC-35, AC-36, AC-37.
-- Verify: finish calls with each persona; check db.json; say "phir se" and "agla".
+- Acceptance: AC-31, AC-35, AC-36, AC-37, AC-54.
+- Verify: finish calls with each persona; check db.json; say "phir se" and "agla"; talk 20 s to Mr. Sharma and check the interruption note.
 
 T13 (P0, 60 min) README and keyless end-to-end check
 - Goal: README.md exactly as in section 8 (update only if a command differs, and then update this spec's section 8 in the same commit); run the whole P0 flow in Docker with all three personas.
@@ -1810,10 +1911,10 @@ T16 (P1, 90 min) Premium TTS
 - Verify: call with TTS_PROVIDER set and a valid key, then an invalid key.
 
 T17 (P1, 90 min) Premium STT
-- Goal: Sarvam, ElevenLabs and OpenAI STT adapters, POST /api/stt, MediaRecorder per turn per D-27, fallback. Check default model names against provider docs.
-- Files: src/lib/server/providers/stt/*, src/app/api/stt/route.ts, src/lib/voice/recognizer.ts, src/lib/call/useCall.ts.
-- Acceptance: AC-45 (STT part).
-- Verify: as T16.
+- Goal: Wispr, Sarvam, ElevenLabs and OpenAI STT adapters, POST /api/stt, MediaRecorder per turn per D-27, fallback. Check default model names against provider docs. For Wispr (D-44): take the endpoint, authentication, request and response format, language codes and model from the official Wispr docs, use the server-side API key only, and cite the docs page in a code comment. If the official Wispr docs cannot be reached, stop the Wispr part and report to the main session; do not guess. Record what the docs say about Hindi and Hinglish support (OQ-4) in the task report.
+- Files: src/lib/server/providers/stt/*, src/app/api/stt/route.ts, src/lib/server/config.ts (wispr resolution), src/lib/voice/recognizer.ts, src/lib/call/useCall.ts.
+- Acceptance: AC-45 (STT part), AC-53.
+- Verify: as T16, including STT_PROVIDER=wispr with a valid key and with an invalid key.
 
 T18 (P1, 90 min) Flow 1 extraction and confirmation
 - Goal: POST /api/owner/extract with prompt 5.3; O2 states up to save; POST /api/situations.
@@ -1827,11 +1928,11 @@ T19 (P1, 75 min) Flow 1 personas and practice
 - Acceptance: AC-47 (complete).
 - Verify: say "Teeno rakho"; practise the new situation as Ravi.
 
-T20 (P1, 60 min) Live link. Blocked until OQ-2 is answered.
-- Goal: deploy the Docker image to the chosen host with HTTPS and a persistent disk at /app/data.
-- Files: none in the app unless the host needs a config file, which is listed once the host is chosen.
-- Acceptance: AC-48.
-- Verify: open the https link in Chrome on Android and complete a call with Emma.
+T20 (P1, 90 min) Live link on Vercel
+- Goal: the `vercel-blob` storage adapter (D-43) and a Vercel deployment of the same app per 2.12, with STORAGE=vercel-blob, a connected Blob store and HTTPS. Check the Blob SDK options and access modes, the token variable name and the function duration limit of the project's plan against Vercel docs. Deployment follows the /deploy workflow: preview first, production only with the user's explicit OK.
+- Files: src/lib/server/storage/vercelBlob.ts, src/lib/server/storage/index.ts, tests/storage.test.ts, src/app/api/owner/extract/route.ts and src/app/api/owner/personas/route.ts (`maxDuration` only), package.json and package-lock.json (`@vercel/blob`), README.md (Live link section, only if a step differs).
+- Acceptance: AC-48, AC-51 (vercel-blob part).
+- Verify: deploy a preview, open it in Chrome on desktop and Android, complete a call with Emma, redeploy, check the attempt is still listed. Re-run demo setup in Docker and check AC-1 to AC-6.
 
 T21 (P2, 60 min) Owner dashboard
 - Goal: GET /api/dashboard and O3.
@@ -1845,10 +1946,16 @@ T22 (P2, 30 min) Share on WhatsApp
 - Acceptance: AC-49 (share part).
 - Verify: click and check the decoded text.
 
+T24 (P0, 90 min, runs right after T13) Simulated user tests
+- Goal: the sim speech feed, the `data-voice-state` attribute on voice screens, the Playwright setup and the SIM-1 to SIM-5 runs, all per 4.15 and D-42.
+- Files: src/lib/voice/simFeed.ts, src/lib/voice/recognizer.ts and src/lib/voice/synth.ts (feed selection only), src/app/practice/page.tsx and src/app/owner/new/page.tsx (`data-voice-state` only, if missing), playwright.config.ts, sim/personas.ts, sim/sim.spec.ts, package.json and package-lock.json (`test:sim` script, `@playwright/test`).
+- Acceptance: AC-52.
+- Verify: `npm run test:sim` passes; in the Docker build, open the browser console on http://localhost:3000 and check that `window.__abhyaasSim` is undefined. If a SIM run fails, reproduce it first (rule 5), fix only the reproduced bug, and re-run the same SIM run.
+
 T23 (P0, 60 min) Release check (final)
 - Goal: confirm the submission state.
-- Steps: push to the public GitHub repo; on a clean machine or folder: `git clone`, no .env, `docker compose up --build`; open http://localhost:3000 in desktop Chrome; complete a full call by voice with Emma, Mrs. Gupta and Mr. Sharma, each to the scorecard; check three attempts in db.json; `npm test` passes; grep for em-dashes, emojis and keys (AC-7, AC-8).
-- Acceptance: AC-1 to AC-42 and AC-50.
+- Steps: push to the public GitHub repo; on a clean machine or folder: `git clone`, no .env, `docker compose up --build`; open http://localhost:3000 in desktop Chrome; complete a full call by voice with Emma, Mrs. Gupta and Mr. Sharma, each to the scorecard; check three attempts in db.json; `npm test` and `npm run test:sim` pass; grep for em-dashes, emojis and keys (AC-7, AC-8).
+- Acceptance: AC-1 to AC-42, AC-50, AC-51 (file part), AC-52 and AC-54.
 - Verify: record the result in the final commit message.
 
 ---
@@ -1883,6 +1990,10 @@ Then open **http://localhost:3000 in Chrome** on the same computer.
 - Use `localhost`, not an IP address. Chrome allows the microphone only on `http://localhost` or on `https` links.
 - Chrome's speech recognition needs an internet connection.
 
+## Live link
+
+A hosted copy runs on Vercel at <live link URL>. It is the same app with HTTPS, so the microphone works on phones too. It stores data in Vercel Blob instead of a local file. Data on the live link is demo data. For judging, the Docker setup above is the reference.
+
 ## Try a practice call
 
 1. Tap **Staff**, then **Ravi** or **Pooja**.
@@ -1898,6 +2009,7 @@ Tips:
 - If a caption is wrong, tap **Yeh nahi bola** and say it again.
 - To cut in while the guest is talking, tap the guest's speech bubble.
 - In a noisy room the app switches to a hold-to-talk button after 3 unclear turns.
+- Mr. Sharma (Hard) cuts in if you talk for 20 seconds without a pause. The scorecard shows what you said next. It is not scored.
 
 ## Demo mode (no keys)
 
@@ -1935,16 +2047,19 @@ docker compose up --build
 
 If a provider call fails or takes more than 8 seconds, that turn falls back to demo mode and the call continues. The fallback is logged.
 
+Speech-to-text providers: Wispr, Sarvam, ElevenLabs or OpenAI. Text-to-speech providers: Sarvam or ElevenLabs. Wispr provides speech-to-text only.
+
 Creating a new situation as an owner needs an LLM key. Without one, the "Nayi situation" button shows "key not set" and the seed situation stays active.
 
 ## Environment variables
 
 | Variable | Values | Default | Purpose |
 |---|---|---|---|
-| STT_PROVIDER | browser, sarvam, elevenlabs, openai | browser | Speech-to-text provider |
+| STT_PROVIDER | browser, wispr, sarvam, elevenlabs, openai | browser | Speech-to-text provider |
 | TTS_PROVIDER | browser, sarvam, elevenlabs | browser | Text-to-speech provider |
 | LLM_PROVIDER | none, openai, anthropic | none | LLM for guest replies, scoring and owner situations |
 | LLM_MODEL | model id | empty | Required when LLM_PROVIDER is set |
+| WISPR_API_KEY | key | empty | Wispr speech-to-text |
 | OPENAI_API_KEY | key | empty | OpenAI speech-to-text and LLM |
 | ANTHROPIC_API_KEY | key | empty | Anthropic LLM |
 | SARVAM_API_KEY | key | empty | Sarvam speech-to-text and text-to-speech |
@@ -1953,8 +2068,11 @@ Creating a new situation as an owner needs an LLM key. Without one, the "Nayi si
 | TTS_MODEL | model id | provider default | Override the text-to-speech model |
 | SARVAM_TTS_SPEAKERS | role:speaker list | built-in list | Sarvam speaker per role (app, coach, guest_male, guest_female, guest_en) |
 | ELEVENLABS_VOICE_IDS | role:voiceId list | empty | ElevenLabs voice per role; roles without a voice use the browser voice |
+| STORAGE | file, vercel-blob | file | Where data is stored. Docker always uses file |
+| BLOB_READ_WRITE_TOKEN | token | empty | Vercel Blob token, live link only |
+| NEXT_PUBLIC_SIM_SPEECH | 1 or empty | empty | Test builds only. Leave empty |
 
-A provider is used only when it is selected and its key is set. `GET /api/config` shows which providers are active. It never shows keys.
+A provider is used only when it is selected and its key is set. `GET /api/config` shows which providers are active and which storage is used. It never shows keys.
 
 If a provider rejects a default model name, set STT_MODEL or TTS_MODEL to a current model from the provider's documentation.
 
@@ -1970,12 +2088,13 @@ Chrome
       v
 Next.js server (Node 20, one container, port 3000)
   API routes: health, config, staff, situations, attempts, guest reply, stt, tts, owner, dashboard, log
-  Provider adapters (server only): Sarvam, ElevenLabs, OpenAI, Anthropic, 8 second timeout and fallback
-  JSON storage: /app/data/db.json (Docker volume abhyaas-data)
+  Provider adapters (server only): Wispr, Sarvam, ElevenLabs, OpenAI, Anthropic, 8 second timeout and fallback
+  Storage adapter: /app/data/db.json (Docker volume abhyaas-data), or Vercel Blob on the live link
 ```
 
 - One service, one container, port 3000.
-- Data is a JSON file at /app/data/db.json, created from seed data on first start and kept in the named volume `abhyaas-data`.
+- In Docker, data is a JSON file at /app/data/db.json, created from seed data on first start and kept in the named volume `abhyaas-data`.
+- On the live link, the same JSON document is kept in Vercel Blob.
 - Seed data: Hotel Kesar, Jaipur; staff Ravi and Pooja; one situation with three guests.
 - Logs are JSON lines: `docker compose logs -f app`. Logs never contain keys, audio or transcripts.
 
@@ -1989,16 +2108,17 @@ Main folders:
 | src/lib/detection | Keyword and command matching |
 | src/lib/scoring, src/lib/feedback | Score and coach feedback |
 | src/lib/call | Call state machine |
-| src/lib/voice | Browser speech wrappers |
+| src/lib/voice | Browser speech wrappers and the test speech feed |
 | src/lib/server | Storage, config, providers, prompts |
 | tests | Vitest unit tests |
+| sim | Simulated user tests (Playwright) |
 
 ## API
 
 | Method and path | Purpose |
 |---|---|
 | GET /api/health | Health check |
-| GET /api/config | Active providers, never keys |
+| GET /api/config | Active providers and storage, never keys |
 | GET /api/staff | Staff list |
 | GET /api/situations, GET /api/situations/:id | Situations and guests |
 | POST /api/attempts, GET /api/attempts | Save and list practice calls |
@@ -2013,12 +2133,15 @@ Main folders:
 
 ```
 npm install
-npm run dev      # http://localhost:3000
-npm test         # unit tests
+npm run dev        # http://localhost:3000
+npm test           # unit tests
+npm run test:sim   # simulated user tests in headless Chromium (resets ./data/db.json)
 npm run build
 ```
 
 Outside Docker, data is stored in `./data/db.json`.
+
+The simulated user tests use five synthetic staff personas and a scripted speech feed instead of a real microphone. They check that the flow works. They do not replace tests with real front-desk staff.
 
 ## Troubleshooting
 

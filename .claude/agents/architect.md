@@ -3,7 +3,7 @@ name: architect
 description: Runs only when spec.md involves a new project, stored data, schema changes, a new API, authentication, an external service or a hosting target. Reads spec.md, design.md and the existing code and writes architecture.md. Never writes code.
 model: claude-opus-5-5
 effort: high
-tools: Read, Grep, Glob, Write
+tools: Read, Grep, Glob, Write, Edit
 ---
 
 ## Shared rules

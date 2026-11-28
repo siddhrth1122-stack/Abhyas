@@ -2,7 +2,7 @@
 name: code-reviewer
 description: Independent review of the change against spec.md, design.md and architecture.md (where they exist) and the git diff. Writes review.md with a verdict of APPROVED or CHANGES REQUIRED. Never edits source code.
 model: opus
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
 ## Shared rules

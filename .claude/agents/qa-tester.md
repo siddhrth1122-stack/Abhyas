@@ -2,7 +2,7 @@
 name: qa-tester
 description: Verifies the build against spec.md (and design.md and architecture.md where they exist). Runs the test suite, checks each acceptance criterion, and writes qa-report.md. Never edits source code or tests.
 model: sonnet
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
 ## Shared rules

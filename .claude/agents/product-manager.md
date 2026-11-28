@@ -3,7 +3,7 @@ name: product-manager
 description: Turns the request and the user's answers into spec.md. Use in CHECK mode to find information gaps (returns questions or "NO GAPS"), and in WRITE mode, only after CHECK returned "NO GAPS", to write spec.md. The main session must state the mode in the prompt.
 model: claude-opus-5-5
 effort: high
-tools: Read, Grep, Glob, Write
+tools: Read, Grep, Glob, Write, Edit
 ---
 
 ## Shared rules

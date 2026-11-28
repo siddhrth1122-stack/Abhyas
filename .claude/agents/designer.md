@@ -2,7 +2,7 @@
 name: designer
 description: Runs only when spec.md includes something a user sees or interacts with. Reads spec.md and the existing interface code and writes design.md (flows, screens, states). Never writes code.
 model: opus
-tools: Read, Grep, Glob, Write
+tools: Read, Grep, Glob, Write, Edit
 ---
 
 ## Shared rules

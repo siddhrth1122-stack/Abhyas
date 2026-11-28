@@ -206,3 +206,16 @@ Answer (PM-15):
 - While the state is already `listening`, the button does nothing and is shown disabled, using the existing disabled style.
 
 Basis: PM decision. It reuses "tap skips speech" (3.3 S5) and TAP_GUEST_BUBBLE "cancel speech ... start recogniser at once" (4.3). Option (b) "open the mic after the listening window has ended" does not apply: the spec gives O2 no listening window. D-19 only ends each turn after 2 s, and the D-40 windows are for S5 and S7 only.
+
+---
+
+## 4. Final user decisions (28 November 2026)
+
+These come from the user and take precedence over spec.md and over any earlier text in this file or in design.md and architecture.md.
+
+- Q-A1 (Node version): option (b). Docker and Vercel use Node 24, not Node 20. This amends spec 2.1, 2.2, 2.11 and the README text in section 8 (every place that says Node 20 or node:20 now says Node 24 or node:24). The T1 and T20 checks still apply: if the latest Next.js or Vercel does not support Node 24, stop and report.
+- Q-A2 (Vercel blob stores): separate stores for preview and production. Each environment has its own blob store and its own `BLOB_READ_WRITE_TOKEN`.
+- U-1: when GET /api/config fails, owner home (O1) and the persona picker (S4) show `common.retry` ("Try again."). Tapping it calls GET /api/config again.
+- U-2: no server-side block. A persona opened from a /practice URL while the LLM is off is allowed to proceed.
+- U-3: accepted as is. An owner situation left with no personas after "Haan" stays on O1 with 0 guests.
+- Approved without change: PM-1 to PM-15, AD-1 to AD-12, AA-5 and IR-1 to IR-12.

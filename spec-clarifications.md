@@ -219,3 +219,4 @@ These come from the user and take precedence over spec.md and over any earlier t
 - U-2: no server-side block. A persona opened from a /practice URL while the LLM is off is allowed to proceed.
 - U-3: accepted as is. An owner situation left with no personas after "Haan" stays on O1 with 0 guests.
 - Approved without change: PM-1 to PM-15, AD-1 to AD-12, AA-5 and IR-1 to IR-12.
+- U-1 (details, decided by the user): when GET /api/config fails on O1 and S4, the retry shows as the N4 overlay with `error.load` and `common.retry`; the overlay is placed at the top of the screen content. While the config is unknown, the situation and persona lists stay visible, owner persona cards show `KeyNotSetBadge` and are disabled, and `owner.new` is disabled with `KeyNotSetBadge`. Tapping `common.retry` calls GET /api/config again.

@@ -2,6 +2,7 @@
 
 Round 2 entry, India Runs on Voice hackathon (Scaler and Wispr Flow). Theme: Livelihoods and small business.
 Spec date: 28 November 2026. Submission target: 30 November 2026, 8 pm IST (hard deadline 11:59 pm IST).
+Status: Approved by the user on 28 November 2026.
 
 This spec is written for AI coding agents that build the prototype in a new, empty repo. Two agents that follow it should build nearly the same app. Where the spec gives exact text, values, names or timings, use them exactly.
 

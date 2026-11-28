@@ -6,6 +6,7 @@ Notes and questions from the developer during BUILD. No em-dashes, no emojis.
 
 ### Questions (not blocking, built around)
 
+- G1-Q1 and G1-Q2: assumed, pending PM (main session instruction for G2). G1-Q1: T3 adds `server_start` in `instrumentation.ts`. G1-Q2: `llm.model` is the LLM_MODEL value only when the LLM is active, else null.
 - G1-Q1 `server_start` log (spec 2.10) has no owning task. T2 builds `log.ts` and `config.ts`, but the natural place for a start-time log is `src/instrumentation.ts`, a T3 file. Built meanwhile: no `server_start` line yet. Proposed: T3 logs `server_start` (mode, stt, tts, llm provider names, storage) from `instrumentation.ts`, which adds that log call to T3's file use. Also, `config_invalid_value` is logged once per process on the first config read, not at process start, until T3 adds the start hook. PM to confirm.
 - G1-Q2 `llm.model` in /api/config when the LLM is requested but inactive. The spec example shows `null` for `none`. Built meanwhile: `model` is the LLM_MODEL value only when the LLM is active, otherwise `null`. Not blocking.
 
@@ -25,3 +26,20 @@ next 16.4.6 (engines `>=20.9.0`, so Node 24 is supported), react and react-dom 1
 - `npm ci` inside the image fails here with SELF_SIGNED_CERT_IN_CHAIN, because the sandbox's egress proxy re-signs TLS. This is the environment, not the app.
 - Verification used an uncommitted copy of the Dockerfile in a scratch folder that only adds the proxy CA before `npm ci` (`COPY sandbox-ca.crt` and `NODE_EXTRA_CA_CERTS`), plus a compose override for the build network and proxy. Everything else in the image was the committed Dockerfile and docker-compose.yml.
 - Item for the user: the committed Dockerfile exactly as written (without the CA line) could not be built in this sandbox. Run `docker compose up --build` on a normal machine to confirm.
+
+## G2 (T3)
+
+### Assumed, pending PM
+
+- G2-A1 Until T20, `STORAGE=vercel-blob` selects a stand-in adapter in `storage/index.ts` whose read and write reject ("vercel-blob adapter not built yet"). /api/health then returns HTTP 500 with `"db":"error"` and `storage_error` is logged. T20 replaces the stand-in with the real adapter.
+- G2-A2 GET /api/situations removes the `script` key from each persona (spec 2.9 "personas without `script`"), rather than sending `script: null`.
+- G2-A3 `server_start` is logged from `instrumentation.ts` (G1-Q1). `config_invalid_value` now also fires at start, because `server_start` reads the config there.
+
+### Bug found and fixed (rule 5)
+
+- Reproduced: after `npm run build`, `.next/standalone` held the whole repo (spec files, `src`, `tests`), and Turbopack warned "Dynamic filesystem access causes tracing of the whole project". The cause was `path.join(process.cwd(), ...)` in the file adapter. Locally this would also copy `data/` and any `.env` into the standalone output.
+- Fix: the `/* turbopackIgnore: true */` hint on `process.cwd()` in `src/lib/server/storage/file.ts`. Re-run: no warning, and the standalone folder holds only `node_modules`, `package.json` and `server.js`.
+
+### Files outside the T3 list (PM-28)
+
+- `vitest.config.ts`: a `server-only` stub plugin, for the tests that import `src/lib/server` files. No `server-only` package was added.

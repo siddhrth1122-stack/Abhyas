@@ -1,4 +1,8 @@
 import { logEvent } from "../client/log";
+import { installSimFeed } from "./simFeed";
+
+// Sim speech feed selection (4.15): only in builds made with NEXT_PUBLIC_SIM_SPEECH=1.
+if (process.env.NEXT_PUBLIC_SIM_SPEECH === "1" && typeof window !== "undefined") installSimFeed();
 
 // Browser speech recognition wrapper (spec 4.1). Call only in the browser.
 // continuous, interim results, one alternative; restarts at once on `onend` while it should be listening.

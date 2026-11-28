@@ -8,7 +8,7 @@ import { logEvent } from "../client/log";
 
 export type RecognizerLang = "hi-IN" | "en-IN";
 export type RecognizerResult = { text: string; isFinal: boolean; confidence: number | null; t: number };
-export type RecognizerErrorKind = "mic" | "network" | "ignore";
+export type RecognizerErrorKind = "mic" | "network" | "generic" | "ignore";
 
 export type RecognizerHandlers = {
   onResult?: (r: RecognizerResult) => void;
@@ -20,7 +20,9 @@ export type RecognizerHandlers = {
 };
 
 export type Recognizer = {
-  start(lang: RecognizerLang): void; // starts a new turn
+  // Starts a new turn. With `keepTurn` the finals so far are kept: push-to-talk pressed again within 1200 ms
+  // continues the same turn (4.1, 4.3 PTT rows, PM-36).
+  start(lang: RecognizerLang, opts?: { keepTurn?: boolean }): void;
   stop(): void;
   readonly wanted: boolean;
 };
@@ -46,11 +48,13 @@ type SR = {
 type SRCtor = new () => SR;
 
 // 4.1 error handling: not-allowed, service-not-allowed and audio-capture go to N3 (mic); network goes to N4;
-// no-speech and aborted are ignored (the session restarts). Codes not listed in 4.1 are also ignored.
+// no-speech and aborted are ignored (the session restarts). Codes not listed in 4.1 are fatal and go to N4 with
+// error.generic (PM-38).
 export function classifyRecognizerError(code: string): RecognizerErrorKind {
   if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") return "mic";
   if (code === "network") return "network";
-  return "ignore";
+  if (code === "no-speech" || code === "aborted") return "ignore";
+  return "generic";
 }
 
 function getCtor(): SRCtor | null {
@@ -152,10 +156,16 @@ export function createRecognizer(h: RecognizerHandlers, opts: { now?: () => numb
   };
 
   return {
-    start(lang) {
+    start(lang, startOpts = {}) {
       wanted = true;
-      committedFinals = [];
-      committedConf = [];
+      if (startOpts.keepTurn) {
+        // Keep this turn's finals, including those of a session that has not ended yet.
+        committedFinals = [...committedFinals, ...sessionFinals];
+        committedConf = [...committedConf, ...sessionConf];
+      } else {
+        committedFinals = [];
+        committedConf = [];
+      }
       sessionFinals = [];
       sessionConf = [];
       rec.lang = lang;

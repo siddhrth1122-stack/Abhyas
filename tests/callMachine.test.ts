@@ -408,3 +408,69 @@ describe("AC-30 Yeh nahi bola", () => {
     expect(h.state).toBe(before);
   });
 });
+
+describe("PM-29 owner personas (script null) use the D-35 line", () => {
+  const owner = (base: string, over: Partial<Persona> = {}): Persona => ({ ...persona(base), id: "p-owner", script: null, ...over });
+  const cases: { name: string; p: Persona; roman: string; deva: string | null }[] = [
+    { name: "Hinglish", p: owner("p-sharma", { interruptAfterSec: null }), roman: "Achha, aur bataiye.", deva: "अच्छा, और बताइए।" },
+    { name: "Hindi", p: owner("p-gupta"), roman: "Achha, aur bataiye.", deva: "अच्छा, और बताइए।" },
+    { name: "English", p: owner("p-emma"), roman: "Okay, please go on.", deva: null },
+    { name: "englishOnly first", p: owner("p-gupta", { englishOnly: true }), roman: "Okay, please go on.", deva: null },
+  ];
+
+  for (const c of cases) {
+    it(`${c.name}: keyless reply, nudge and unclear line are the owner line; engine unchanged; call continues`, () => {
+      const h = new Harness(c.p);
+      h.open();
+      // keyless REPLY_READY (no reply)
+      h.result("sorry sir, room 2 baje ready hoga");
+      h.advance(1200);
+      let g = h.guestTurns().at(-1)!;
+      expect([g.text, g.textDeva, g.kind, g.replySource]).toEqual([c.roman, c.deva, "fallback", "fallback"]);
+      expect(h.state.engineState).toEqual(h.state.engineHistory[0]);
+      expect(h.state.engineHistory).toHaveLength(1);
+      h.speechDone();
+      h.advance(300);
+      expect(h.state.name).toBe("listening");
+      // 8 s silence nudge
+      h.advance(8000);
+      g = h.guestTurns().at(-1)!;
+      expect([g.text, g.kind, g.replySource]).toEqual([c.roman, "nudge", "fallback"]);
+      h.speechDone();
+      h.advance(300);
+      // unclear turn
+      h.result("kuch kuch", 0.4);
+      h.advance(1200);
+      g = h.guestTurns().at(-1)!;
+      expect([g.text, g.kind, g.replySource]).toEqual([c.roman, "unclear", "fallback"]);
+      h.speechDone();
+      h.advance(300);
+      expect(h.state.name).toBe("listening");
+      expect(h.state.endReason).toBeNull();
+    });
+  }
+
+  it("Hard owner persona: interrupted turn gets the owner line with no prefix", () => {
+    const h = new Harness(owner("p-sharma"));
+    h.open();
+    for (let ms = 0; ms <= 20000; ms += 500) {
+      h.result("main abhi check kar raha hoon ".repeat(1 + ms / 500).trim());
+      h.advance(500);
+      if (h.state.name !== "listening") break;
+    }
+    const staff = h.state.turns.filter((t) => t.speaker === "staff");
+    expect(staff.at(-1)!.status).toBe("interrupted");
+    expect(h.guestTurns().at(-1)!.text).toBe("Achha, aur bataiye.");
+  });
+});
+
+describe("PM-38 fatal recogniser error with an unknown code", () => {
+  it("goes to error with kind generic (N4 error.generic)", () => {
+    const h = new Harness(persona("p-emma"));
+    h.open();
+    h.dispatch({ type: "FATAL_ERROR", now: h.now, kind: "generic" });
+    expect(h.state.name).toBe("error");
+    expect(h.state.error).toBe("generic");
+    expect(h.recOn).toBe(false);
+  });
+});

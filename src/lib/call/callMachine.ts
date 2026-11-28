@@ -63,7 +63,7 @@ export type CallState = {
   closingReason: "guest_closed" | "guest_unhappy" | null;
   bannerUnclear: boolean; // PM-10: shown from an unclear turn until the next clear staff turn ends or the call ends
   endReason: EndReason | null;
-  error: "mic" | "network" | null;
+  error: "mic" | "network" | "generic" | null; // generic: recogniser error code not named in 4.1 (PM-38)
 };
 
 export type GuestReplyInput = {
@@ -92,7 +92,7 @@ export type CallEvent =
   | { type: "TAP_END"; now: number }
   | { type: "TAP_UNDO"; now: number }
   | { type: "MIC_DENIED"; now: number }
-  | { type: "FATAL_ERROR"; now: number; kind: "mic" | "network" };
+  | { type: "FATAL_ERROR"; now: number; kind: "mic" | "network" | "generic" };
 
 export type CallEffect =
   | { type: "startRecognizer" }
@@ -167,9 +167,16 @@ function interruptMs(p: Persona): number | null {
   return p.interruptAfterSec === null ? null : p.interruptAfterSec * 1000;
 }
 
-function scriptLine(p: Persona, key: "silenceNudge" | "unclear"): Line {
-  if (p.script === null) throw new Error("persona has no script");
-  return p.script[key];
+// PM-29: owner personas (script null) use the D-35 line for replies, the silence nudge and the unclear line.
+// Language: persona.language, but English when englishOnly. Hindi and Hinglish share the same text (D-35, D-6).
+export function ownerLine(p: Persona): Line {
+  if (p.englishOnly || p.language === "en") return { roman: "Okay, please go on.", deva: null };
+  return { roman: "Achha, aur bataiye.", deva: "अच्छा, और बताइए।" };
+}
+
+function scriptLine(p: Persona, key: "silenceNudge" | "unclear"): { line: Line; source: Turn["replySource"] } {
+  if (p.script === null) return { line: ownerLine(p), source: "fallback" };
+  return { line: p.script[key], source: "script" };
 }
 
 class Draft {
@@ -341,7 +348,8 @@ class Draft {
         this.log("push_to_talk_on");
       }
       this.resetSilence();
-      this.speak(scriptLine(s.persona, "unclear"), "unclear", "unclear", "script");
+      const u = scriptLine(s.persona, "unclear");
+      this.speak(u.line, "unclear", "unclear", u.source);
       return;
     }
 
@@ -521,7 +529,8 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
         } else if (s.silentListenMs >= TIMINGS.nudgeMs && !s.nudged) {
           s.nudged = true;
           d.log("silence_nudge");
-          d.speak(scriptLine(s.persona, "silenceNudge"), "nudge", "nudge", "script");
+          const n = scriptLine(s.persona, "silenceNudge");
+          d.speak(n.line, "nudge", "nudge", n.source);
         }
       } else if (ev.type === "PTT_DOWN") {
         if (s.pushToTalk && !s.pttHeld) {
@@ -550,6 +559,10 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
         if (ev.reply) {
           reply = ev.reply;
           source = ev.replySource ?? "llm";
+        } else if (s.persona.script === null) {
+          // PM-29: keyless, failed or guarded reply for an owner persona. Engine state does not change (D-35).
+          reply = { line: ownerLine(s.persona), kind: "fallback", ends: false, endReason: null };
+          source = "fallback";
         } else {
           const r = nextGuestReply(s.engineState, staff ? staff.text : "", s.persona, s.situation, { interrupted });
           reply = { line: r.line, kind: r.kind, ends: r.ends, endReason: r.endReason };

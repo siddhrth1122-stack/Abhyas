@@ -105,3 +105,11 @@ next 16.4.6 (engines `>=20.9.0`, so Node 24 is supported), react and react-dom 1
 ### Unrelated problems noticed (not fixed)
 
 - `next dev` creates AGENTS.md and rewrites next-env.d.ts to `.next/dev/types`; `tsc` writes tsconfig.tsbuildinfo, which .gitignore does not list. None of these were committed.
+
+## G5 follow-ups (PM-29, PM-36, PM-38)
+
+Each was reproduced first, then fixed, then the same reproduction re-run (rule 5).
+
+- PM-29 owner personas. Reproduced: 5 new tests in `tests/callMachine.test.ts` (keyless REPLY_READY, 8 s nudge, unclear turn, in Hinglish, Hindi, English and englishOnly, plus a Hard owner persona) failed with "persona has no script". Fix in `src/lib/call/callMachine.ts`: `ownerLine(persona)` gives the D-35 line; keyless reply kind `fallback`, nudge kind `nudge`, unclear kind `unclear`, all replySource `fallback`; the engine state is unchanged but still pushed to `engineHistory`; no interrupt prefix. Re-run: pass.
+- PM-38 unknown recogniser error codes. Reproduced: `tests/recognizer.test.ts` (new) showed `language-not-supported` classed `ignore` and the recogniser restarting; `tsc` rejected `FATAL_ERROR` kind `generic` in a new machine test. Fix: `classifyRecognizerError` returns `generic` for any code other than the 4.1 ones (no restart, `wanted` false); the machine's error kind gains `generic` (N4 with `error.generic`, shown by the practice page). Re-run: pass, `tsc` clean.
+- PM-36 push-to-talk pressed again within 1200 ms. Reproduced: in `tests/recognizer.test.ts`, start, final "sorry sir", stop, start again, final "room 2 baje ready hoga" gave the turn text "room 2 baje ready hoga" (the first press's text was lost). The machine keeps `currentTurn` on that PTT_DOWN, but `start()` cleared the finals. Fix: `start(lang, { keepTurn: true })` in `src/lib/voice/recognizer.ts` keeps the turn's finals; `useCall` (T10) passes `keepTurn` when it starts the recogniser for a push-to-talk press while the current turn already has a result. Re-run: pass.

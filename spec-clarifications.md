@@ -259,3 +259,84 @@ Basis: PM decision. Every place that shows `common.retry` today uses a BigButton
 Answer: the row reads "S1, S6, S7; S5 and O2 for `voice.noHindi` only (PM decision PM-13, Q-9); S4 and O1 for the GET /api/config failure only (user decision U-1, section 4)". The look column is unchanged (amber-100 background, amber-900 text).
 
 Basis: user decision U-1 (section 4, final bullet), already designed in the design.md S4 and O1 states. Only the 1.2 table row was not updated. No decision is needed. design.md is read-only, so the change is recorded here.
+
+---
+
+## 6. PM review of assumptions.md
+
+Made on 28 November 2026 while the user was asleep, under the user's delegation (only true blockers go to the user). Reviewed: assumptions.md sections 1 to 3, against spec.md, sections 0 to 5 of this file and architecture.md. spec.md, design.md, architecture.md and assumptions.md are not edited. No features, copy keys, screens, states, endpoints, log events or log field values are added. New PM decisions PM-18 to PM-28 are proposals until the user confirms them (as AS-C6). BUILD uses them.
+
+### 6.1 Assumptions
+
+- AS-C11: AS-C1, AS-C2 and AS-C4 apply unchanged.
+- AS-C12: The user's fixed constraints (passed on by the main session) take precedence over spec.md and over earlier text in this file. They are: only the main session pushes, only to `ready-for-live`, never to `main`; the developer may commit locally on the current branch after each task group and never pushes; T20 is code and config only (no Vercel project, store or deployment); no provider keys exist, so keyed mode is built with mocks and marked UNVERIFIABLE; Node 24 replaces Node 20; QA reads the whole spec; the user tests and deploys after QA and review pass.
+- AS-C13: Environment facts E-1 to E-6 are as the developer reported them. The PM did not re-check them.
+- AS-C14: Network access is not changed (main session).
+- AS-C15: In task reports, UNVERIFIABLE means a criterion that cannot be checked in this environment. BLOCKED means a part that is not built because a spec stop rule applies (D-44, AD-12). Neither is reported as PASS.
+
+### 6.2 Blockers B-1 to B-5
+
+B-1 Docker daemon not running. APPROVED (PM-18).
+- BUILD may try once to start the installed Docker daemon. It does not edit daemon configuration, install packages or change network settings to do so.
+- If the daemon does not start, the plan applies as written: code and tests run on the host with Node 24; the Docker parts of AC-1 to AC-6 and AC-50, and the Docker steps in the T2, T3, T13, T20 and T23 verify lines, are reported UNVERIFIABLE, each next to the host check that was run instead.
+- Basis: spec T2, T3, T13, T20 and T23 verify steps; AS-C12 (the user tests after QA); PM decision for the single start attempt. Not a true blocker.
+
+B-2 Wispr docs unreachable. DECIDED (PM-19). Item for the user at 6 am.
+- No Wispr endpoint, authentication, request or response format, language code or model is written from memory, search results or another provider's format (D-44, T17, 2.6 Wispr bullet).
+- Correction to the plan: no new `provider_fallback` reason such as "provider not implemented". Spec 2.10 fixes the reasons to `timeout`, `http_status`, `invalid_json` and `guard`.
+- Interim build (the main session allows the build to continue with the Wispr config and fallback):
+  - Config resolution for `wispr` exactly per 2.7 (built in T2): STT_PROVIDER=wispr with WISPR_API_KEY set gives `stt.provider` "wispr" with `active` true. TTS_PROVIDER does not accept "wispr".
+  - `src/lib/server/providers/stt/wispr.ts` (a T17 file) implements `SttProvider` with `name: "wispr"`. Its `transcribe` rejects at once and makes no network request. A code comment states that the official Wispr docs could not be reached at build time and that the adapter must be written from them (D-44).
+  - POST /api/stt handles that rejection like any other adapter failure: 502 `provider_failed`, and `provider_fallback` with kind `stt`, provider `wispr` and reason `http_status` (the 502 the route returns; no new reason value). The client keeps the browser transcript (D-27; spec 6 row "Provider failure or timeout (STT, including Wispr)").
+  - The T17 task report records OQ-4 as "official Wispr docs not reached".
+- Reporting: the AC-53 config part and "TTS_PROVIDER does not accept wispr" are verifiable. The AC-53 invalid-key part and docs-citation part are BLOCKED, not PASS, even though a `provider_fallback` line with provider `wispr` appears.
+- Best way to unblock without a network change: the user saves the official Wispr docs pages for server-side REST speech-to-text (endpoint, authentication, request and response format, language codes, model) as text or PDF files, together with their URLs, outside the repo, and gives the path to the main session. The developer then replaces the stand-in in `wispr.ts` only, cites the page URLs in a code comment, records OQ-4 from the docs and re-runs the AC-53 checks. Allowing api-docs.wisprflow.ai on the network is the user's choice only and is not assumed.
+- Basis: D-44, T17, 2.6, 2.7, 2.10, spec 6, AC-53; PM decision for the stand-in and the log reason. True blocker for the real Wispr adapter only.
+
+B-3 Vercel docs unreachable. APPROVED with limits (PM-20).
+- The README and TypeScript type definitions shipped inside the pinned `@vercel/blob` package (published by Vercel, from the npm registry) count as Vercel docs for the SDK options, access modes, token variable name and read-after-write (AD-12). The adapter code comment and the T20 report cite the package name, exact version and file.
+- If they show no documented way for `read()` to return the latest completed `write()`, T20 stops the `vercel-blob` adapter and reports, per AD-12. That is a true blocker for that adapter only. The rest of the build continues.
+- The package cannot show these, so they are reported UNVERIFIABLE for the user: the function duration limit of the plan (`maxDuration = 35` is still exported, D-43), Vercel support for Node 24 (arch 10.3 item 4), the request body size limit for POST /api/stt (arch 10.3 item 6) and preview login protection (arch 10.3 item 9).
+- Basis: spec T20 ("against Vercel docs"), D-43, arch AD-12 and 10.3, AS-C12; PM decision for the package docs as a source.
+
+B-4 Provider docs unreachable. APPROVED.
+- The spec 2.8 defaults are used as given. The adapter code comments and task reports say "not checked against provider docs". A rejected default is already covered: the adapter fails, the fallback applies, and the README text from spec 8 stays as is.
+- Basis: spec 2.8 (paragraph after the table), AS-5, T16, T17, AS-C12. Not a blocker.
+
+B-5 Playwright browser download blocked. APPROVED with one correction (PM-21).
+- Try `npx playwright install chromium` once. If it is blocked, playwright.config.ts uses Playwright's `channel: "chrome"` (the installed Google Chrome, headless).
+- Correction: no hard-coded `executablePath` such as `/usr/bin/google-chrome` in a committed file, because the user runs `npm run test:sim` on their own machine, and spec 8 already requires Google Chrome there.
+- The text "headless Chromium" in spec 4.15 and the README stays unchanged. Google Chrome is a Chromium browser. The T24 report states which browser ran.
+- If neither works, AC-52 is reported UNVERIFIABLE.
+- Basis: spec 4.15, D-42, spec 8 ("You need Docker and Google Chrome"); PM decision.
+
+### 6.3 Questions Q-1 to Q-10
+
+- Q-1 Commits. CORRECTED by the user's constraint (AS-C12). The developer commits locally on the current branch (`ready-for-live`, E-1) at the end of each task group G1 to G13. It never pushes, and never commits to or switches to `main`. Each commit message names its tasks and lists any dependency added (spec 2.2). The T1 check "`git log` shows the commit" is met by the G1 commit. The T23 result goes in the G13 commit message (T23 verify). Basis: AS-C12, spec 7 rules, T1, T23.
+- Q-2 Task range. APPROVED: T1 to T24, as in assumptions.md section 2, with T20 code and config only and T23 without the push. Basis: spec 7; main session instruction (the whole spec); AS-C12.
+- Q-3 O1 ownership. APPROVED (PM-22). T7 builds O1 as specified in spec 3.3 O1, design O1, U-1 (section 4, final bullet), PM-16 and PM-17, except the P2 `owner.dashboard` link. T21 adds that link to `src/app/owner/page.tsx`, and this file is added to T21's file list for that link only. Basis: spec 3.2 (O1 "P0 shell, P1 content"), 3.3 O1, T7 and T21 file lists; PM decision for file ownership.
+- Q-4 Client logging before T10. APPROVED (PM-23). `src/lib/client/log.ts` and `src/app/api/log/route.ts` are built at the start of T7, exactly per spec 2.9 (log row), 2.10 and AD-10. T10 uses them and does not rebuild them. Basis: spec 6 rows "Unsupported browser" and "Insecure context", 2.10; PM decision.
+- Q-5 Fetch helpers before T12. APPROVED. T7 and T10 call `fetch` directly. T12 creates `src/lib/client/api.ts` per spec 2.3 ("fetch helpers with timeouts") and does not refactor earlier pages. Basis: T12 file list; CLAUDE.md rule 3.
+- Q-6 FullScreenNotice ownership. APPROVED (PM-24). T7 builds the component with the N1, N2 and N4 variants. T11 adds N3 and the N4 uses on voice screens. Basis: spec 2.3 (FullScreenNotice row), T7 and T11 file lists, PM-7, PM-9.
+- Q-7 README `cd abhyaas`. DECIDED (PM-25): keep the spec 8 text as written, including `cd abhyaas` and the `<live link URL>` placeholder. The only change is Node 20 to Node 24 (section 4, Q-A1). QA treats this line as matching the spec. Reason: T13 allows a README command change only together with spec section 8 in the same commit, and agents do not edit spec.md. Note for the user: cloning the repo named `Abhyas` creates a folder named `Abhyas`, so `cd abhyaas` fails as written (arch N-4). Basis: spec T13, spec 8, arch N-4; PM decision.
+- Q-8 Vercel Node version. APPROVED. No `engines` field is added (it is in no task's file list, and T20 lists package.json only for `@vercel/blob`). The T20 report states that the Vercel project must be set to Node 24 and that Vercel support for Node 24 was not checked (UNVERIFIABLE, B-3). Basis: T20 file list, arch 10.3 item 4, section 4 Q-A1.
+- Q-9 Node version for local commands. APPROVED. Every `npm` command runs with Node 24 from `/opt/node24/bin`. Basis: section 4 Q-A1, E-2.
+- Q-10 Headphones localStorage. APPROVED (PM-26). Reading and writing `abhyaas.headphones` live in `src/app/practice/page.tsx` (T10), with try/catch as for `abhyaas.lang`. Basis: D-17; spec 2.3 (`lang.ts` holds language helpers); PM decision.
+
+### 6.4 Assumptions corrected or clarified
+
+All other assumptions (E-1 to E-6, A-1 to A-30) are approved as written.
+
+- A-7: replaced for BUILD by Q-1 above.
+- A-20 (correction, PM-27): T20 leaves the README "Live link" section exactly as in spec 8. No deployment is made, so no step can be found to differ (T20: "only if a step differs"). The T20 verify steps that need a deployment are not run. "Re-run demo setup in Docker and check AC-1 to AC-6" is still run, subject to B-1. Basis: T20, AS-C12; PM decision.
+- A-28 (clarification, PM-28): the `server-only` mock in vitest.config.ts is added in the first task that has a test importing a `src/lib/server/` file, and that file is added to that task's file list for this mock only. If `npm run build` cannot resolve `import "server-only"` without the `server-only` package, adding that package is allowed ("unless a task needs one"): its version is pinned exactly and it is named in the commit message. Basis: spec 2.2, 2.3, AC-51; PM decision for the file.
+
+### 6.5 Items for the user at 6 am
+
+1. Wispr (B-2, PM-19): the real Wispr adapter is not built. The AC-53 invalid-key part and docs-citation part are BLOCKED. To unblock without a network change, save the official Wispr REST speech-to-text docs pages, with their URLs, outside the repo and give the path. Please also confirm the stand-in (502 `provider_failed`, reason `http_status`).
+2. README (Q-7, PM-25): `cd abhyaas` is kept as in spec 8, but it fails after cloning a repo named `Abhyas`. Decide whether spec 8 and README.md should change together.
+3. Vercel (B-3, Q-8, A-20): AC-48 is UNVERIFIABLE. Before you deploy: set the project to Node 24, and check that the plan allows `maxDuration = 35`, that POST /api/stt fits the request body limit, and whether previews are behind login protection. If the `@vercel/blob` package docs show no read-after-write method, the `vercel-blob` adapter is stopped (AD-12) and needs your decision.
+4. Docker (B-1): if the daemon could not be started, every Docker check is UNVERIFIABLE. Run `docker compose up --build` yourself.
+5. Keyed mode (A-21, B-4): built and tested with mocks only. Default model and speaker names are not checked against provider docs.
+6. Real voice (A-22): calls by voice in desktop Chrome and on Android need you.
+7. Confirm or change PM-18 to PM-28.

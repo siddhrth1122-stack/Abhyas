@@ -57,3 +57,21 @@ next 16.4.6 (engines `>=20.9.0`, so Node 24 is supported), react and react-dom 1
 - G3-A2 `matchCommand` checks commands in the 4.10 table order (so retry wins over next). The 3-word limit for `yes` counts normalised tokens.
 - G3-A3 `buildFeedback` returns `ttsText` = the Devanagari form for Hinglish, and `ttsText` = `text` for Hindi (already Devanagari) and English. On an en voice the client speaks `text` (4.12 rules, 4.2).
 - G3-A4 `nextGuestReply` throws if `persona.script` is null (only seed personas have scripts, 2.5). How owner personas reply without an LLM is outside G3.
+
+## G4 (T7, plus Q-4 client logging)
+
+### Questions (not blocking, built around)
+
+- G4-Q1 Header has no component in spec 2.3 or the T7 file list. Built meanwhile: each page renders the header (`app.name` left, `ModeBadge` right) and its "Peeche" link inline. The GET /api/config hook `useConfig()` and the `ClientConfig` type are exported from `ModeBadge.tsx`, since no listed file owns them. PM to confirm.
+- G4-Q2 UI language on S4: the page uses the `lang` query value (validated per PM-9) for its copy, not `abhyaas.lang`. They are equal in the normal flow because S3 sets both. Other screens use `abhyaas.lang`. PM to confirm.
+- G4-Q3 POST /api/log levels: client events use the level from the spec 2.10 table. An event name not in that table is accepted and logged at `info` (spec 2.9 types `event` as any string; AD-10 calls only bad shapes malformed). PM to confirm or ask for a reject.
+- G4-Q4 When `unsupported_browser` and `insecure_context` are logged: built meanwhile, once each time N1 or N2 is shown (inside `FullScreenNotice`). The S1 banner alone logs nothing.
+- G4-Q5 The WhatsApp summary templates (3.5, P2) and the seed briefing (already in `seed.ts`) have no copy keys, so `copy.ts` holds the copy table and the spoken table only. T22 can add the WhatsApp text with a decided key name. PM to confirm.
+
+### Notes
+
+- Imports: `src/app/api/log/route.ts` and `src/components/ModeBadge.tsx` use relative imports for `lib`, because vitest.config.ts has no `@/` alias and the tests import these files. vitest.config.ts is not changed.
+- O1 `owner.new` with the LLM active goes to `/owner/new`, which is built in T18 (404 until then).
+- AC-40 (insecure notice on voice screens): the N2 variant and its log are built; the voice screens that show it come in T10. Not verifiable in G4.
+- AC-39 was checked in headless Google Chrome with SpeechRecognition removed, not in Firefox (not installed).
+- Owner persona cards (disabled, `KeyNotSetBadge`, `situ.needsKey`, PM-16) were not exercised in the browser, because the seed has no owner situation.

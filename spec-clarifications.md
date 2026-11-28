@@ -221,3 +221,41 @@ These come from the user and take precedence over spec.md and over any earlier t
 - Approved without change: PM-1 to PM-15, AD-1 to AD-12, AA-5 and IR-1 to IR-12.
 - U-1 (details, decided by the user): when GET /api/config fails on O1 and S4, the retry shows as the N4 overlay with `error.load` and `common.retry`; the overlay is placed at the top of the screen content. While the config is unknown, the situation and persona lists stay visible, owner persona cards show `KeyNotSetBadge` and are disabled, and `owner.new` is disabled with `KeyNotSetBadge`. Tapping `common.retry` calls GET /api/config again.
 - U-1 (final, supersedes the U-1 details bullet above, decided by the user): when GET /api/config fails on O1 and S4, a Banner (existing component) at the top of the screen content shows `error.load` and a `common.retry` button. It is not the N4 overlay. Only `error.load` and `common.retry` show: no `result.home` and no extra "Peeche" (the screen's own "Peeche" stays as it is). The situation and persona lists stay visible; owner persona cards show `KeyNotSetBadge` and are disabled; `owner.new` is disabled with `KeyNotSetBadge`. Tapping `common.retry` calls GET /api/config again. Other load failures still use N4 as already decided.
+
+---
+
+## 5. PM decisions made overnight
+
+Made on 28 November 2026 while the user was away, under the user's delegation of small product decisions. They fill three gaps left by user decision U-1 (section 4) on O1 and S4. spec.md, design.md and architecture.md are not edited. For these three points this section adds to design.md. No new copy keys, features, screens, states, endpoints or log events are added. PM-16 and PM-17 are proposals until the user confirms them (as AS-C6).
+
+### 5.1 Assumptions
+
+- AS-C7: AS-C1, AS-C2 and AS-C4 apply unchanged. Sources read: design.md sections 0 to 1.2, S2, S4, N4 and O1; spec.md 2.9 (endpoints) and 3.3 (S2, S4, N4, O1); section 4 of this file.
+- AS-C8: The final U-1 bullet in section 4 covers only a failed GET /api/config. It says nothing about the time while the request is still running, so that time is an open gap. The superseded U-1 details bullet ("while the config is unknown") is not used.
+- AS-C9: The S4 lists and the O1 list come from GET /api/situations (spec 2.9), a separate request from GET /api/config. U-1 keeps them visible when the config fails. Their own loading and error states (PM-7, Q-3) are not changed here.
+- AS-C10: Seed persona cards do not depend on the LLM. Spec 3.3 S4 disables only cards of owner situations when the LLM is inactive.
+
+### 5.2 Answers
+
+#### G-1 O1 and S4 while GET /api/config is still loading (not failed)
+
+Answer (PM-16):
+- The lists follow their own load as before (PM-7). They do not wait for the config.
+- S4: until GET /api/config returns, each owner persona card is shown disabled, without `KeyNotSetBadge` and without `situ.needsKey`. Seed persona cards are enabled as usual.
+- O1: until GET /api/config returns, `owner.new` is shown disabled, without `KeyNotSetBadge`. `owner.keyNotSetBody` is not shown, because the button cannot be tapped.
+- No Banner, no `common.loading` and no N4 is shown for the config request itself.
+- When it returns: on success, S4 and O1 follow spec 3.3 (PersonaCard, `owner.new`) and the badge follows D-23. On failure, the U-1 Banner shows (section 4).
+
+Basis: PM decision. It reuses PM-6: nothing that depends on the mode is shown until /api/config returns, because it can be wrong in a keyed setup. "key not set" is such a text. It also reuses the disabled style in design 1.2 ("reduced opacity, not tappable, no hover state"). Because the items are disabled, no tap has to be handled before the LLM state is known (spec 3.3 O1 "Tap `owner.new` with LLM inactive ..."). The lists stay visible as in U-1. Not chosen: (a) `common.loading` in place of all content, because it would hide seed personas that do not need the config, and U-1 keeps the lists visible while the config is unknown; (b) the U-1 look with `KeyNotSetBadge` while loading, because it would show "key not set" in a keyed setup, which PM-6 avoids.
+
+#### G-2 Look of the `common.retry` button in the config-failure Banner
+
+Answer (PM-17): a BigButton (design 1.2: slate-900 background, white text, full width of the Banner content, at least 48 px high), after `error.load` inside the Banner. This is the same pair as the S2 error state: `error.load` and a BigButton `common.retry`.
+
+Basis: PM decision. Every place that shows `common.retry` today uses a BigButton: S2 (design S2 states; spec 3.3 S2) and N4 (design N4 "BigButton `common.retry`"; spec 3.3 N4 "button `common.retry`"). The small action button rule in design 1.2 names four keys (`result.replay`, `result.replayFeedback`, `common.micOn`, `owner.keepOne`) and `common.retry` is not one of them. Keeping one look per key adds no rule. Consequence: the design 1.2 BigButton row "Used on" also gains S4 (config-failure Banner only). O1 is already listed.
+
+#### G-3 design 1.2 Banner row "Used on"
+
+Answer: the row reads "S1, S6, S7; S5 and O2 for `voice.noHindi` only (PM decision PM-13, Q-9); S4 and O1 for the GET /api/config failure only (user decision U-1, section 4)". The look column is unchanged (amber-100 background, amber-900 text).
+
+Basis: user decision U-1 (section 4, final bullet), already designed in the design.md S4 and O1 states. Only the 1.2 table row was not updated. No decision is needed. design.md is read-only, so the change is recorded here.

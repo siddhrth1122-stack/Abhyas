@@ -173,9 +173,9 @@ D-45 Interruption handling is not scored; the 100-point formula (D-9) is unchang
 
 - OQ-1 (closed) Hard guest interruption. The user confirmed D-2: the Hard guest interrupts at 20 seconds, to show how staff handle being interrupted.
 - OQ-2 (closed) Live link hosting. The user chose Vercel or Netlify. Vercel is used, with the `vercel-blob` storage adapter (D-41, D-43).
-- OQ-3 Scoring the interruption handling. It is shown on the scorecard but not scored (D-45), because the user's scoring formula is fixed. If the user wants it scored, they need to say what counts as handling it well and how many points it is worth.
-- OQ-4 Wispr speech-to-text details. It is not confirmed that the Wispr speech-to-text API supports Hinglish (Hindi and English mixed in one sentence) or Hindi well, and the API facts in D-44 are unverified. T17 checks them against the official docs. The 8-second fallback to browser speech covers any failure.
-- OQ-5 Real-user tests. The simulated user tests (D-42) do not meet the organisers' criterion that a few real users finish the task unaided. Tests with real front-desk staff still have to be run by the user.
+- OQ-3 (closed) Scoring the interruption handling. The user confirmed it is not scored ("Do not score handling. That's okay."). D-45 stands.
+- OQ-4 (closed for language support) Wispr speech-to-text details. The user states that the Wispr API handles Hinglish and Hindi well; this is recorded as the user's statement and was not verified by agents. The API facts in D-44 (endpoint, authentication, request format) are still unverified and come from the official Wispr docs at build time (T17). The 8-second fallback to browser speech still covers any failure.
+- OQ-5 (closed) Real-user tests. Tests with real front-desk staff are owned by the user ("I'll handle"). The simulated user tests (D-42) do not replace them.
 
 ### 1.9 Success measures
 

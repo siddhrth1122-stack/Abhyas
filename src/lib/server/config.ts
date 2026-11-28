@@ -1,0 +1,112 @@
+import "server-only";
+import { log } from "./log";
+
+// Provider and storage resolution from env (spec 2.7, 2.8, 2.9; architecture AD-9, AA-6).
+// This is the only module that reads key variables. Keys never leave this module.
+
+type SttName = "wispr" | "sarvam" | "elevenlabs" | "openai";
+type TtsName = "sarvam" | "elevenlabs";
+type LlmName = "openai" | "anthropic";
+
+export type ProviderStatus<P extends string, R extends string> = {
+  provider: P;
+  requested: R;
+  active: boolean;
+  reason: string | null;
+};
+
+export type AppConfig = {
+  mode: "demo" | "keyed";
+  stt: ProviderStatus<"browser" | SttName, "browser" | SttName>;
+  tts: ProviderStatus<"browser" | TtsName, "browser" | TtsName>;
+  llm: ProviderStatus<"none" | LlmName, "none" | LlmName> & { model: string | null };
+  storage: "file" | "vercel-blob";
+  features: {
+    ownerFlow: boolean;
+    llmGuest: boolean;
+    llmScoring: boolean;
+    premiumStt: boolean;
+    premiumTts: boolean;
+  };
+};
+
+const KEY_VAR: Record<SttName | TtsName | LlmName, string> = {
+  wispr: "WISPR_API_KEY",
+  sarvam: "SARVAM_API_KEY",
+  elevenlabs: "ELEVENLABS_API_KEY",
+  openai: "OPENAI_API_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
+};
+
+const loggedInvalid = new Set<string>();
+
+function env(name: string): string {
+  return (process.env[name] ?? "").trim();
+}
+
+function hasKey(provider: SttName | TtsName | LlmName): boolean {
+  return env(KEY_VAR[provider]) !== "";
+}
+
+// Unset or empty uses the default. An unknown value uses the default and is logged once.
+function pick<T extends string>(variable: string, allowed: readonly T[], fallback: T): T {
+  const value = env(variable);
+  if (value === "") return fallback;
+  if ((allowed as readonly string[]).includes(value)) return value as T;
+  if (!loggedInvalid.has(variable)) {
+    loggedInvalid.add(variable);
+    log("warn", "config_invalid_value", { variable, value });
+  }
+  return fallback;
+}
+
+export function getConfig(): AppConfig {
+  const sttRequested = pick("STT_PROVIDER", ["browser", "wispr", "sarvam", "elevenlabs", "openai"] as const, "browser");
+  const ttsRequested = pick("TTS_PROVIDER", ["browser", "sarvam", "elevenlabs"] as const, "browser");
+  const llmRequested = pick("LLM_PROVIDER", ["none", "openai", "anthropic"] as const, "none");
+  const storage = pick("STORAGE", ["file", "vercel-blob"] as const, "file");
+
+  const sttActive = sttRequested !== "browser" && hasKey(sttRequested);
+  const stt: AppConfig["stt"] = {
+    provider: sttActive ? sttRequested : "browser",
+    requested: sttRequested,
+    active: sttActive,
+    reason: sttRequested !== "browser" && !sttActive ? "key not set" : null,
+  };
+
+  const ttsActive = ttsRequested !== "browser" && hasKey(ttsRequested);
+  const tts: AppConfig["tts"] = {
+    provider: ttsActive ? ttsRequested : "browser",
+    requested: ttsRequested,
+    active: ttsActive,
+    reason: ttsRequested !== "browser" && !ttsActive ? "key not set" : null,
+  };
+
+  const model = env("LLM_MODEL");
+  let llmReason: string | null = null;
+  if (llmRequested === "none" || !hasKey(llmRequested)) llmReason = "key not set";
+  else if (model === "") llmReason = "LLM_MODEL not set";
+  const llmActive = llmReason === null;
+  const llm: AppConfig["llm"] = {
+    provider: llmActive ? llmRequested : "none",
+    requested: llmRequested,
+    model: llmActive ? model : null,
+    active: llmActive,
+    reason: llmReason,
+  };
+
+  return {
+    mode: sttActive || ttsActive || llmActive ? "keyed" : "demo",
+    stt,
+    tts,
+    llm,
+    storage,
+    features: {
+      ownerFlow: llmActive,
+      llmGuest: llmActive,
+      llmScoring: llmActive,
+      premiumStt: sttActive,
+      premiumTts: ttsActive,
+    },
+  };
+}

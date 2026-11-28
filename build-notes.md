@@ -183,3 +183,27 @@ Each was reproduced first, then fixed, then the same reproduction re-run (rule 5
 - Built server, demo setup: GET /api/config as AC-3; POST /api/guest/reply gives 409 `key_not_set`.
 - Built server with LLM_PROVIDER=openai, LLM_MODEL=test-model and a fake key: /api/config reports the LLM active and mode keyed, no key in the response; POST /api/guest/reply gives 502 and POST /api/attempts saves with keyword scoring; each logs `provider_fallback` (`llm_guest`, `llm_scoring`, provider `openai`, reason `http_status`). The provider host could not be reached from this environment, so this is not a real invalid-key response.
 - UNVERIFIABLE: AC-43 against a real provider (no keys); the keyed call in a real browser.
+
+## G7 (T13, T24)
+
+### Built
+
+- T13: README.md is the spec 8 text, with the one change from clarification 4 Q-A1 (Architecture block: Node 20 to Node 24). `cd abhyaas` and `<live link URL>` kept as written (PM-25, PM-27).
+- T24: `src/lib/voice/simFeed.ts` installs browser-level stand-ins (SpeechRecognition, speechSynthesis, SpeechSynthesisUtterance) and `window.__abhyaasSim` (`say`, `spoken`, `events`). `recognizer.ts` and `synth.ts` only call `installSimFeed()` when `process.env.NEXT_PUBLIC_SIM_SPEECH === "1"`; everything above them is unchanged. `data-voice-state` was already on the /practice roots (G6), so `src/app/practice/page.tsx` is not changed. `src/app/owner/new/page.tsx` does not exist yet (G10), so it is not touched.
+- `npm run test:sim` deletes `data/db.json`, then Playwright (`@playwright/test` 1.63.0, exact) runs `npm run build && npm run start -- -p 3100` with `NEXT_PUBLIC_SIM_SPEECH=1` and runs `sim/sim.spec.ts` (one test per persona, 120 s each, one worker). Personas are in `sim/personas.ts`.
+
+### Questions (built meanwhile as described)
+
+- G7-Q1 `__abhyaasSim.spoken` needs the role, which the browser-level synthesis cannot see. Built: `synth.ts` also calls `simSetRole()` (sim builds only) before it speaks. This is one line beyond "feed selection only" in the T24 file list. PM to confirm.
+- G7-Q2 The common check "the recogniser was not running while any guest or app utterance was being spoken" needs an observable. Built: `__abhyaasSim.overlaps`, a count of utterances started while the recogniser ran and recogniser starts while speaking; the check expects 0. This field is not in 4.15. PM to confirm.
+- G7-Q3 `__abhyaasSim.events` starts at the first load of the voice modules (the /practice page chunk), so events from S1 to S4 are not in it. All checks use call events only. PM to confirm.
+- G7-Q4 SIM-5 "paused overlay after 20 s": the reference point is in 4.4 (not in the G7 pack). Checked as: the paused overlay shows at least 20 s after the silence began (the nudge is checked at 7 to 10 s). PM to confirm or give the exact window.
+- G7-Q5 `npm run test:sim` with a `.env` holding LLM keys would run keyed mode and the expected SIM results would not hold. Spec 4.15 does not say. Not handled. PM to decide.
+- G7-Q6 Playwright writes results to the OS temp folder (`abhyaas-sim-results`), because `.gitignore` is not in the T24 file list and has no `test-results/` entry.
+
+### Verification
+
+- `npm test`: 103 tests pass. `tsc --noEmit` clean. `npm run build` passes.
+- `npm run test:sim`: 5 of 5 pass (SIM-1 to SIM-5, 2.2 min) in Playwright's bundled headless Chromium (pre-installed; `playwright install` not run). On another machine the user may need `npx playwright install chromium` once.
+- Docker (B-1): `dockerd` started on the first try. Fresh local clone of g7-build, no .env, `docker compose up --build`. In this sandbox `npm ci` inside the image fails with SELF_SIGNED_CERT_IN_CHAIN (the agent proxy CA). Workaround in the scratch clone only, not committed: the proxy CA copied into the build context and passed as NODE_EXTRA_CA_CERTS to `npm ci`. Then: start screen visible on http://localhost:3000; `window.__abhyaasSim` undefined on / and /practice (AC-52 Docker part); one call each with Emma, Mrs. Gupta and Mr. Sharma, driven by a test-only browser fake (not the sim feed), each ending on the scorecard; db.json in the volume has 3 attempts (guest_closed, 100 each).
+- AC-50 by real voice in desktop Chrome (a person speaking) needs the user (A-22).

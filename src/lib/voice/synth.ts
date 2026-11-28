@@ -1,5 +1,10 @@
 import { logEvent } from "../client/log";
 import type { Line } from "../types";
+import { installSimFeed, simSetRole } from "./simFeed";
+
+// Sim speech feed selection (4.15): only in builds made with NEXT_PUBLIC_SIM_SPEECH=1.
+const SIM_SPEECH = process.env.NEXT_PUBLIC_SIM_SPEECH === "1";
+if (SIM_SPEECH && typeof window !== "undefined") installSimFeed();
 
 // Browser speech synthesis wrapper and voice choice (spec 4.2). Call only in the browser.
 // `speak(text, role, lang)` splits the text at sentence ends, speaks the parts as a queue and resolves after
@@ -145,6 +150,7 @@ export async function speak(
 
   const params = typeof role === "string" ? ROLE_PARAMS[role] : role;
   const parts = splitSentences(textFor(text, voiceLang));
+  if (SIM_SPEECH) simSetRole(isGuest ? "guest" : (role as "app" | "coach"));
 
   await new Promise<void>((resolve) => {
     pending = resolve;

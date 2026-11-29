@@ -87,3 +87,44 @@ Spec-clarifications sections 4 to 8 override spec.md. Headless Chromium stands i
 - Browser (headless Chromium, demo build): a normal call ended with End saves one attempt and shows the scorecard with score and Suniye rows. PASS.
 - PM-60 in the browser: could not be reached. Once "Shuru karo" is tapped the call is already in `speaking` within about 300 ms, never `idle`, so End and Peeche there still save an attempt and show the scorecard (PM-1 stands for that state, as PM-60 says). The `idle` and `error` no-save, go-to-S4 behaviour is covered only by the new unit tests in tests/callMachine.test.ts (passing). I did not observe it in a browser: UNVERIFIABLE in browser, unit PASS.
 - AC statuses: no change (AC-23, 25, 26 stay UNVERIFIABLE as before; AC-37 and AC-42 stay PASS).
+
+## Re-check: six situations and recent changes
+
+Branch ready-for-live, tip 93557c6 (29 Nov 2026), Node 24. Source and tests not edited. Compared with df1e38f.
+
+### Regression runs
+- `npm test`: 23 files, 305 tests pass.
+- `npx tsc --noEmit`: exit 0 (tsconfig.tsbuildinfo restored with git checkout).
+- `npm run build`: exit 0 (run twice; the second after test:sim to restore a normal build).
+- `npm run test:sim`: 5 of 5 pass (2.1m). In the normal build `window.__abhyaasSim` is `undefined` on /staff/situations (AC-52 part).
+
+### Criteria
+| Criterion | Result | Evidence |
+|---|---|---|
+| AC-5 (amended) | PASS (unit and API) | GET /api/situations on a fresh data folder returns the 7 ids in order: sit-early-checkin, sit-noise-complaint, sit-room-not-as-booked, sit-billing-dispute, sit-late-no-booking, sit-refund-after-cancel, sit-walkin-full. tests/seedSituations.test.ts and tests/db.test.ts assert the 11.3 id table, source "seed", counts and `script` null. I did not open the Docker volume file (no Docker). |
+| AC-55 | PASS | tests/seedSituations.test.ts (9 tests) pass in `npm test`. |
+| AC-56 | PASS | tests/detection.test.ts (new vectors) pass. |
+| AC-57 | PASS | tests/scoring.test.ts (new vectors) pass. |
+| AC-58 a, b, c | PASS | tests/feedback.test.ts loops over all seed situations; passes. |
+| AC-59 list | PASS | Headless Chromium, /staff/situations?staff=staff-ravi&lang=hinglish, demo build: 7 situation cards in seed order; "Early check-in, room ready nahi" first with aria-checked=true; the other six aria-checked=false. |
+| AC-59 no keys | PASS | For each of the 6 new situations, the 3 persona cards show "key not set" and the needsKey text, all `disabled`. Easy cards confirmed disabled for Raat mein noise and Walk-in guest; the medium and hard cards confirmed for all six. Forced taps on every card left the URL unchanged. Names seen: Nair/Verma/Rohit, Joshi/Malhotra, Agarwal/Chauhan, Yadav/Kapoor, Saxena/Bansal, Fernandes/Mishra/Vikram. I did not compare names against the 11.3 table in the browser; the unit test does. |
+| AC-59 keyed | PASS (mock) | Server with LLM_PROVIDER=anthropic, LLM_MODEL=fake-model, ANTHROPIC_API_KEY=fake-key (config llm.active true, no real call): the three cards of sit-noise-complaint are enabled with no badge; tapping Easy goes to /practice?...situation=sit-noise-complaint&persona=p-nair and shows "Briefing". |
+| AC-60 | PASS | tests/db.test.ts "AC-60 read-time top-up" passes. |
+| AC-61 | UNVERIFIABLE | Docker daemon not running (B-1). |
+| AC-1 to AC-4, AC-6 (Docker parts) | UNVERIFIABLE here / not re-run individually | Demo-build /api/config returned mode demo, browser/browser/none, storage file. AC-2, AC-4 and AC-6 were not re-run. Docker is not running. Full QA at df1e38f stands. |
+| AC-31, AC-33 | PASS | Part of the AC-58 loops; pass. |
+| AC-52 | PASS | test:sim 5/5; sim hook absent in the normal build. |
+| L-1 | PASS | premium.test.ts (STT 1,000,001 bytes, TTS 1,001 chars), llmGuest.test.ts, attemptsRoute.test.ts, flow1.test.ts (extract and personas): 400 bad_request, no provider call. |
+| L-2 | PASS | attemptsRoute.test.ts: over-limit attempt stores nothing. |
+| L-3 | PASS | The same files have an exactly-at-limit test for each route; all pass. |
+| L-4 | PASS | npm test 305 pass, 0 failed. |
+| L-5 | PASS with note | `git diff df1e38f HEAD` shows no change to src/lib/copy.ts or src/lib/types.ts. Note: the commit "Log HTTP status and error type on Anthropic failures" adds the log event `provider_http_error` (anthropic.ts line 42), which is not in the 2.10 event list. It is a separate change from PM-63, so I did not count it as an L-5 failure. The PM or user should confirm it is allowed. |
+
+### Other recent changes
+- README.md line 15 reads `cd Abhyas` (matches U-4). The N-7 note was not found in a README diff check beyond this; I did not verify the wording.
+- `maxDuration`: 15 on stt, tts, guest/reply and attempts; 35 on owner/extract and owner/personas (grep). Whether the Vercel plan allows these is still UNVERIFIABLE.
+- Keyed calls on the new situations with a real provider: UNVERIFIABLE (no keys; AS-C44).
+
+### Flags
+- `src/lib/seed/keywords.ts` and `src/lib/seed/llmSeedIds.ts` are new files. Section 11 (PM-66 to PM-70) covers the seed content. I did not check whether it names these two files.
+- No FAIL found.

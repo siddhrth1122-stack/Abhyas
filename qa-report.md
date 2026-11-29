@@ -1,0 +1,82 @@
+# QA report
+
+Build: branch ready-for-live, Node 24. Date 2026-11-29.
+
+## Summary
+
+PASS 43, UNVERIFIABLE 10, BLOCKED 1
+
+FAIL: none.
+
+## Runs
+- `npm test`: 21 files, 190 tests pass.
+- `npm run test:sim`: 5 of 5 pass (SIM-1 to SIM-5).
+- Browser checks: headless Chromium (Playwright) against `npm run build` + `next start` in demo mode (ports 3200+), plus keyed-config servers with test-secret-123 keys.
+- Not run by me: Docker (AC-1 to 6, 50 only cite build-notes G13), Vercel, real voice, real Wispr, any real provider.
+
+## Assumptions
+Spec-clarifications sections 4 to 8 override spec.md. Headless Chromium stands in for desktop Chrome. Sim feed results stand in for real speech.
+
+## Criteria
+
+| AC | Status | Evidence |
+|---|---|---|
+| AC-1 | PASS | Host (not Docker): `npm run build` clean; GET / 200; page shows Abhyaas, Owner, Staff buttons, not a framework page. |
+| AC-2 | PASS | GET /api/health -> `{"status":"ok","db":"ok",...}` 200. |
+| AC-3 | PASS | GET /api/config -> mode demo, stt/tts browser, llm none, ownerFlow false, storage file. |
+| AC-4 | PASS | All *_API_KEY and BLOB token = test-secret-123: 0 hits in /api/config, 0 files in .next/static, .next/standalone. Host build, not the Docker image. |
+| AC-5 | PASS | data/db.json: Hotel Kesar / Jaipur, staff-ravi, staff-pooja, sit-early-checkin with 4 actions, 1 banned phrase (pata_nahi), personas p-emma, p-gupta, p-sharma. Host path, not /app/data. |
+| AC-6 | UNVERIFIABLE | Docker not run by me. build-notes G13 reports 5 attempts before and after `down`/`up` (cited, not re-run). Host: attempts persisted in data/db.json across server restarts. |
+| AC-7 | PASS | .env.example holds all 16 spec 2.8 variables with empty values; .gitignore has `.env` and `data/`; secret-pattern grep over tracked files found only a fake in tests plus doc text. |
+| AC-8 | PASS | No U+2014 or emoji/pictograph code points in src/ or README.md (python scan). |
+| AC-9 | PASS | Browser: badge 'Demo mode: browser voice' on start screen. |
+| AC-10 | PASS | Staff screen lists exactly Ravi and Pooja. |
+| AC-11 | PASS | Language screen shows हिन्दी, Hinglish, English; briefing screens checked in all 3 languages match copy (also tests/copy.test.ts). |
+| AC-12 | PASS | Situation 'Early check-in, room ready nahi' (Hinglish); Emma Easy, Mrs. Gupta Medium, Mr. Sharma Hard. |
+| AC-13 | PASS | Hinglish briefing text exact. Start button opens call. Spoken output and the 'shuru karo' voice command were not heard by me (headless); the voice command is covered by the sim run. |
+| AC-14 | PASS | Call screen: Mr. Sharma, Hard, '0:02 / 4:00', guest bubble, End button. |
+| AC-15 | PASS | First Sharma caption exactly 'Main Sharma, booking mere naam pe hai. Mujhe abhi room chahiye, 12 baje meeting hai.' |
+| AC-16 | PASS | test:sim SIM-1..5 pass (interim and final staff bubbles driven by the sim feed). Not checked with real speech. |
+| AC-17 | PASS | tests/callMachine.test.ts (npm test 190/190). |
+| AC-18 | PASS | test:sim common check passed for all 5 runs (sim feed, not real audio). |
+| AC-19 | PASS | tests/engine.test.ts passes. |
+| AC-20 | PASS | tests/engine.test.ts passes. |
+| AC-21 | PASS | tests/engine.test.ts passes. |
+| AC-22 | PASS | tests/callMachine.test.ts passes; SIM-5 passed. |
+| AC-23 | UNVERIFIABLE | (a) guest_closed and (b) staff_command: seen in sim expectations, SIM passed. (c) end_button: I tapped End and the saved attempt has endReason end_button. (d) 4:00 `timeout`: no committed test and I did not run it; only build-notes G13 (Docker, scratch driver) reports it. |
+| AC-24 | PASS | tests/callMachine.test.ts AC-24 describe passes; sim shows no recogniser overlap. |
+| AC-25 | UNVERIFIABLE | No committed test or sim covers a guest-bubble cut or the headphones toggle. I did not run them: headless Chromium has no real speech output to interrupt. Only build-notes G13 (scratch driver) reports PASS. Toggle is off by default (checked in browser). |
+| AC-26 | UNVERIFIABLE | No committed test or sim covers a guest-bubble cut or the headphones toggle. I did not run them: headless Chromium has no real speech output to interrupt. Only build-notes G13 (scratch driver) reports PASS. Toggle is off by default (checked in browser). |
+| AC-27 | PASS | Unit tests (unclear.test.ts, callMachine.test.ts) pass; SIM-4 and SIM-5 pass. |
+| AC-28 | PASS | Unit tests (unclear.test.ts, callMachine.test.ts) pass; SIM-4 and SIM-5 pass. |
+| AC-29 | PASS | Unit tests (unclear.test.ts, callMachine.test.ts) pass; SIM-4 and SIM-5 pass. |
+| AC-30 | PASS | Unit test in callMachine.test.ts passes. Browser undo flow not run by me. |
+| AC-31 | PASS | Unit tests (feedback, scoring, llm prompt tests) pass. Spoken feedback not heard (headless). Prompts in src/lib/server/prompts/* contain the accent/pronunciation instruction (grep). |
+| AC-32 | PASS | Unit tests (feedback, scoring, llm prompt tests) pass. Spoken feedback not heard (headless). Prompts in src/lib/server/prompts/* contain the accent/pronunciation instruction (grep). |
+| AC-33 | PASS | Unit tests (feedback, scoring, llm prompt tests) pass. Spoken feedback not heard (headless). Prompts in src/lib/server/prompts/* contain the accent/pronunciation instruction (grep). |
+| AC-34 | PASS | Unit tests (feedback, scoring, llm prompt tests) pass. Spoken feedback not heard (headless). Prompts in src/lib/server/prompts/* contain the accent/pronunciation instruction (grep). |
+| AC-35 | PASS | Scorecard in my browser run: score 0/100 'Abhi pass nahi', missed rows with suggested lines and Suniye buttons; banned '-15' red row and done rows checked by SIM-2. |
+| AC-36 | PASS | Tapped Agla on Emma scorecard: opened Gupta briefing. 'Phir se' voice command via sim (SIM-1/2). |
+| AC-37 | PASS | End on a call saved an attempt in db.json with the 2.5 shape (turns, result, feedback). GET /api/dashboard consistent. |
+| AC-38 | PASS | Simulated denied permission: full-screen 'Mic ki permission chahiye' with desktop and Android steps and 'Dobara koshish karein'. Real Chrome permission block not exercised. |
+| AC-39 | PASS | SpeechRecognition removed in Chromium: start banner 'Yeh browser awaaz nahi sun sakta. Chrome mein kholiye.'; Staff shows full-screen Chrome notice. Real Firefox not run. |
+| AC-40 | PASS | http://192.0.2.2:3200 (plain http, non-localhost): 'Mic sirf https ya localhost par chalta hai' screen. |
+| AC-41 | PASS | Headless (no hi-IN voice): notice 'Hindi awaaz install nahi hai, English awaaz use ho rahi hai.' shown. Once-per-session not asserted by me beyond unit/G13. |
+| AC-42 | PASS | `npm test`: 21 files, 190 tests pass; engine, detection, scoring, feedback, callMachine files present. |
+| AC-43 | UNVERIFIABLE | No provider keys. Mock tests pass (llmGuest, llmScoring, premium). With a fake key, /api/guest/reply returned 502 and logged provider_fallback kind llm_guest; /api/stt logged kind stt. Real providers and the 9 s fallback in a live call not run. |
+| AC-44 | UNVERIFIABLE | No provider keys. Mock tests pass (llmGuest, llmScoring, premium). With a fake key, /api/guest/reply returned 502 and logged provider_fallback kind llm_guest; /api/stt logged kind stt. Real providers and the 9 s fallback in a live call not run. |
+| AC-45 | UNVERIFIABLE | No provider keys. Mock tests pass (llmGuest, llmScoring, premium). With a fake key, /api/guest/reply returned 502 and logged provider_fallback kind llm_guest; /api/stt logged kind stt. Real providers and the 9 s fallback in a live call not run. |
+| AC-46 | PASS | Owner home: 'Nayi situation' with 'key not set' badge; tap shows 'Nayi situation ke liye LLM key chahiye. Abhi seed situation chalu hai.' |
+| AC-47 | UNVERIFIABLE | Needs a live LLM and voice. Only flow1.test.ts mocks pass. Config shows ownerFlow true when keyed. |
+| AC-48 | UNVERIFIABLE | Vercel live link not available. STORAGE=vercel-blob with no token: /api/health 500 with db error and storage_error logged (that part of AC-51 verified). |
+| AC-49 | PASS | /owner/dashboard shows Ravi 100/Haan/4 and Pooja 100/Haan/2, equal to db.json (via /api/dashboard). WhatsApp button opens a wa.me URL (sandbox has no network to render it); share.test.ts passes. |
+| AC-50 | UNVERIFIABLE | Needs a public repo clone, Docker and a person speaking in Chrome. G13 describes a scratch simulation only. |
+| AC-51 | PASS | storage.test.ts passes (file and fake Blob); STORAGE unset uses file; vercel-blob without token verified live as above. |
+| AC-52 | PASS | `npm run test:sim`: 5 passed (2.1m). `window.__abhyaasSim` is undefined on / and /practice in a normal build (the Docker build was not run by me). |
+| AC-53 | BLOCKED | Config part PASS: STT_PROVIDER=wispr + WISPR_API_KEY gives stt.provider wispr, active true; TTS_PROVIDER=wispr falls back to browser; stand-in logs provider_fallback kind stt, provider wispr. Real adapter and docs citation not built (PM-19). |
+| AC-54 | PASS | SIM-5 shows the interrupted note with 'call khatam' and not-scored label; scoring.test.ts passes. |
+
+## Other observations (not FAIL)
+- Unsupported notice (N1) shows the hard-coded text `http://localhost:3000` in the body, which matches spec 3.5 copy. A copyable box shows the current URL.
+- No committed test covers AC-23(d), AC-25 and AC-26 (cut by tap, headphones toggle, 4:00 timeout).
+- Nothing beyond the spec was seen as built, apart from the PM-approved files noted in build-notes.

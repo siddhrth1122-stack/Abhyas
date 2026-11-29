@@ -575,3 +575,107 @@ Made on 29 November 2026 under the user's delegation (only true blockers go to t
 1. Empty calls (PM-60): leaving the call screen before the guest speaks, or after a mic or network error, now saves nothing and goes back to the guest list.
 2. Open routes (PM-62): with provider keys set on the live link, anyone with the link can send large requests to the paid STT, TTS and LLM routes. Say if you want size limits added. That would need a spec change.
 3. Confirm or change PM-58 to PM-62.
+
+---
+
+## 10. PM decisions on open items
+
+Made on 29 November 2026 at the user's request: the user asked the PM to decide the open items from the overnight build. Reviewed: sections 8 and 9 of this file, qa-report.md, review.md (NON-BLOCKING N-5, N-6, N-7 and F-1) and build-notes.md G11-Q2, against spec.md and architecture.md. spec.md, design.md, architecture.md, assumptions.md, build-notes.md, qa-report.md, review.md and the code are not edited. No features, copy keys, screens, states, endpoints, log events, error codes, response fields or stored data fields are added. Each item is FIX NOW, DOCUMENT ONLY or DO NOTHING. New PM decisions PM-63 to PM-65 are proposals until the user confirms them (as AS-C6). BUILD uses them. No item is escalated.
+
+### 10.1 Assumptions
+
+- AS-C32: AS-C1, AS-C2, AS-C4, AS-C12, AS-C22 and AS-C23 apply unchanged. Sections 4 to 9 of this file take precedence over spec.md where they differ.
+- AS-C33: Sources read: sections 8 and 9 (and the rest of this file); qa-report.md; review.md; build-notes.md G11-Q2 and its lines on `maxDuration`; spec.md 1.4, 1.7 (D-11, D-21, D-27, D-32, D-36, D-39, D-43), 2.2, 2.5 (Draft types), 2.9, 2.12, 4.4, 4.13, 5.3, 6 and 8 (Quick start); architecture.md AD-4, AD-10, N-2, N-4, section 6 and 10.3 item 6. Read only: the six route files named in PM-63 (body schemas, order of checks, `maxDuration`), the MediaRecorder lines of `src/lib/call/useCall.ts`, the route imports in `tests/`, and README.md line 15. The PM ran no code or tests.
+- AS-C34: The two user decisions in 10.2 are as passed on by the main session. The PM did not receive them from the user directly.
+- AS-C35: What review.md and build-notes.md say about the code is accurate, including that each client falls back on any non-200 response as the spec 6 rows say.
+- AS-C36: "Characters" means JavaScript string length (UTF-16 code units), which is what zod `.max()` counts.
+- AS-C37: The PM-63 values use a generous speech bound: nobody speaks faster than 4 words per second, and a word plus its space is at most 10 characters. This bound is a PM assumption, not a spec fact. It is used only to keep each limit well above what a real call or owner flow can send.
+
+### 10.2 Decided by the user (not the PM)
+
+- U-4 README clone step: the README Quick start step is `cd Abhyas`, not `cd abhyaas`.
+  - This amends spec 8 (Quick start) and supersedes PM-25 (6.3 Q-7) and item 2 of 6.5. spec.md itself is not edited; this file is the amendment, as for Q-6 in 0.3.
+  - QA treats `cd Abhyas` in README.md as matching spec 8. README.md already reads `cd Abhyas` (line 15, read only).
+  - Basis: user decision; arch N-4 (cloning the repo `Abhyas` creates a folder named `Abhyas`).
+- U-5 Function duration:
+  - `/api/owner/extract` and `/api/owner/personas` keep `export const maxDuration = 35` (spec 1.7 storage notes, 2.12).
+  - The main session sets `export const maxDuration = 15` on `/api/guest/reply`, `/api/attempts`, `/api/stt` and `/api/tts`. Their provider calls time out at 8 s (D-21, 4.4).
+  - This adds to spec 2.12, which names `maxDuration` only for the Flow 1 routes. The four route files already export 15 and the two Flow 1 routes export 35 (read only).
+  - Whether the Vercel plan allows 15 and 35 is still UNVERIFIABLE (B-3, PM-20).
+  - Basis: user decision; D-21, 4.4.
+
+### 10.3 PM decisions
+
+N-5 No size limits on open routes. FIX NOW (PM-63). This supersedes PM-62 (9.2) and item 2 of 9.3.
+- Why: with provider keys set on the live link, any caller can send a large body that is forwarded to a paid provider (arch N-2, section 6). A size limit per request is the smallest change that bounds the cost of one request. It does not limit the number of requests: there is still no login (spec 1.4) and no rate limit (arch N-2), and this is not changed.
+- Routes and limits. A request over the limit gets 400. A request exactly at the limit is not rejected by the limit.
+
+| Route | Rejected when | Largest real request the value is based on |
+|---|---|---|
+| POST /api/stt | the `audio` part is larger than 1,000,000 bytes | One staff turn. The app does not set the MediaRecorder bitrate (`useCall.ts`), so the turn length that fits in 1,000,000 bytes was not measured. A larger turn keeps the browser transcript (D-27). |
+| POST /api/tts | `text` is longer than 1,000 characters after trim | One line (PM-48): guest lines are under 25 words (AC-19, 5.1), feedback is at most 75 words (D-10), a briefing is 2 or 3 short sentences (5.3, 3.5). At most about 750 characters under AS-C37. A longer staff line replayed on S7 (D-11) is spoken in browser voice. |
+| POST /api/guest/reply | the lengths of all `turns[].text` add up to more than 100,000 characters | A call has at most 240 s of unpaused time (4.4). Staff speech: at most about 9,600 characters (AS-C37). Guest lines: at most one per staff turn, and a staff turn ends at least 1,200 ms after its last result (4.4), so at most about 200 lines of under 25 words, about 50,000 characters even if every line is cut and keeps its full text. Opening and nudges add a few thousand. Total about 65,000. |
+| POST /api/attempts | the lengths of all `turns[].text` add up to more than 100,000 characters | The same turns as the row above, plus unclear turns and unclear lines, which have the same bounds. |
+| POST /api/owner/extract | `transcript` or `correction` is longer than 10,000 characters, or the JSON text of `previousDraft` is longer than 100,000 characters | The description ends at 90 s (4.4): about 3,600 characters (AS-C37). A correction turn has no time cap (4.4: it ends 2 s after the last result); 10,000 characters is over 4 minutes of talk under AS-C37. A Draft holds at most 41 Text3 values, 5 banned phrases and 11 keyword sets (2.5, AD-4, 5.3): about 36,000 characters of JSON at 150 characters per text and 15 keywords of 20 characters per list. |
+| POST /api/owner/personas | the JSON text of `draft` is longer than 100,000 characters | As `previousDraft` above. |
+
+- Response: HTTP 400 with `{ "error": { "code": "bad_request", "message": <the route's existing invalid-body message> } }` (spec 2.9). The messages already in the routes are "Invalid STT request.", "Invalid TTS request.", "Invalid guest reply request.", "Invalid attempt.", "Invalid extraction request." and "Invalid personas request.". The limit is checked together with the existing body checks, so it comes before the 409 `key_not_set` check and before any provider call, database read or write. Nothing new is logged. This is the AD-4 and AD-10 pattern: a body over a limit is 400 `bad_request`.
+- What the user sees: nothing new. Each client already handles a non-200 response with its spec 6 row:
+  - STT: the browser transcript stays (row "Provider failure or timeout (STT, including Wispr)", D-27).
+  - TTS: the same line in browser voice (row "Provider failure or timeout (TTS)").
+  - Guest reply: the keyless scripted line or the D-35 line (row "Provider failure or timeout (guest reply)", 4.3 last note).
+  - Attempts: client-side scoring feedback and banner `error.save` (row "Attempt save fails").
+  - Flow 1: `owner.error` with retry (row "Provider failure or timeout (Flow 1)").
+- How (smallest change):
+  - `src/app/api/stt/route.ts`: add "or `audio.size` > 1,000,000" to the existing audio check.
+  - `src/app/api/tts/route.ts`: `.max(1000)` on the existing `text` field.
+  - `src/app/api/guest/reply/route.ts` and `src/app/api/attempts/route.ts`: a `.refine` on the existing `turns` field for the sum of `text` lengths.
+  - `src/app/api/owner/extract/route.ts`: `.max(10000)` on `transcript` and `correction`, and a `.refine` on `previousDraft` for its JSON text length.
+  - `src/app/api/owner/personas/route.ts`: a `.refine` on `draft` for its JSON text length.
+  - The shared `DraftSchema` is not changed, so POST /api/situations is not changed.
+- Not changed: POST /api/log (not a paid route; AD-10 already limits it to 50 events), POST and PATCH /api/situations and every GET route (no provider call).
+- Test first (rule 5), in the existing route tests (`tests/premium.test.ts` for STT and TTS, `tests/llmGuest.test.ts`, `tests/attemptsRoute.test.ts`, `tests/flow1.test.ts`): for each limit, a request 1 over the limit with the LLM and premium speech inactive. Today it gets 409 `key_not_set` (STT, TTS, guest reply, Flow 1) or 200 with the attempt saved (attempts). Record that result, make the change, then re-run the same tests.
+- Checks (each is pass or fail):
+  - L-1: each over-limit request in the table gets HTTP 400 with code `bad_request` and the route's existing message, and no provider adapter is called.
+  - L-2: POST /api/attempts over the limit stores nothing: the attempt count in storage is unchanged.
+  - L-3: each request exactly at the limit gets the same status as today (409 `key_not_set` with the LLM and premium speech inactive; 200 for POST /api/attempts).
+  - L-4: `npm test` passes, with all tests that passed before still passing.
+  - L-5: no copy key, log event, error code, response field or stored field is added (diff of `src/lib/copy.ts`, 2.10 event names and the 2.5 types shows no change).
+- Basis: spec 2.9 (zod validation; 400 `bad_request`), spec 6 rows above, arch AD-4 and AD-10 (limit pattern), arch N-2 and section 6, D-21, D-27, 4.4. PM decision: the values, the routes chosen, and limiting total text rather than the number of turns. Not chosen: a rate limit or any login, because no login is a non-goal (spec 1.4) and either would need new state or a new dependency; limits on the number of turns, because the total text is what the providers are paid for.
+
+N-6 Call screen creates the recogniser before the voice checks. DO NOTHING. The 9.2 ruling stands.
+- S6 is reached only through S5, which runs the voice checks and shows N1 first. The /practice URL holds no phase (D-39), so S6 cannot be opened directly.
+- Basis: 9.2 N-6; D-36, D-39, design 1.3; CLAUDE.md rule 3.
+
+N-7 `npm run test:sim` leaves a sim build in `.next`. DOCUMENT ONLY. This section is the record.
+- After `npm run test:sim`, a local `npm run start` needs `npm run build` first. Otherwise it serves the sim build, which has `window.__abhyaasSim`.
+- Docker and Vercel are not affected: they build fresh, and `.dockerignore` excludes `.next` (review N-7). AC-52 and D-42 hold. README.md is not changed (spec 8 text, T13).
+- Basis: D-42, AC-52, T24 file list; 9.2 N-7.
+
+F-1 `end()` on /practice reads the rendered state. DOCUMENT ONLY (PM-64).
+- In the short time between dispatching CALL_START and the next render, a tap on End or "Peeche" leaves to S4 while the machine saves and ends normally. That attempt is lost, because the save runs on S7.
+- At that moment the opening has not been spoken and no staff turn exists, so the lost attempt has no counted turns. That is the same empty attempt PM-60 already chose not to save for `idle`. QA saw the call reach `speaking` within about 300 ms of "Shuru karo" (qa-report.md, re-check).
+- No code change. The review calls it harmless in practice.
+- Basis: PM decision; PM-60, review F-1, CLAUDE.md rule 3.
+
+G11-Q2 `npm audit` reports 4 high findings. DO NOTHING to package versions, DOCUMENT ONLY (PM-65).
+- The findings are from `zod` copies below 4.6.6 (GHSA-mrhx-c7xc-m3w5) inside `@vercel/oidc` and `@vercel/cli-config`, which `@vercel/blob` 2.9.0 pulls in. The only fix npm offers is `npm audit fix --force`, which downgrades to `@vercel/blob` 2.4.0, a breaking change (build-notes G11-Q2).
+- `@vercel/blob` stays at 2.9.0. The app's own `zod` 4.6.7, which validates every request body, is not affected (build-notes G11-Q2). `@vercel/blob` is used only by the `vercel-blob` adapter on the live link (spec 2.2, D-43); Docker always uses STORAGE=file (spec 2.8).
+- The PM did not check whether the vulnerable code in those nested copies can be reached through the app.
+- Basis: D-32 (latest stable, pinned exactly); PM-20 (the adapter was written against the 2.9.0 package docs); T20 file list; CLAUDE.md rule 3. PM decision. Not chosen: the downgrade to 2.4.0, because it is breaking and the adapter would need to be re-checked against older package docs (AD-12). Also not chosen: an npm `overrides` entry for the nested `zod`. It was not tried or checked and is not in the T20 file list.
+
+### 10.4 Changes for BUILD (summary)
+
+1. PM-63 (N-5): request size limits on POST /api/stt, /api/tts, /api/guest/reply, /api/attempts, /api/owner/extract and /api/owner/personas, per the table in 10.3. Tests come first, in the four existing route test files.
+2. U-5 (user decision): `maxDuration = 15` on /api/guest/reply, /api/attempts, /api/stt and /api/tts (main session); `maxDuration = 35` stays on the two Flow 1 routes.
+3. U-4 (user decision): README.md `cd Abhyas` (already in README.md line 15).
+
+### 10.5 Items for the user
+
+1. Size limits (PM-63): confirm or change the values: 1,000,000 bytes of audio for STT, 1,000 characters per TTS line, 100,000 characters of turn text for guest reply and attempts, 10,000 characters for the owner description or correction, and 100,000 characters for a draft. They cap the size of each request but not the number of requests. Anyone with the live link can still send many requests while keys are set there. Leaving the keys unset keeps the live link in demo mode (spec 2.12, arch N-2).
+2. STT limit (PM-63): the turn length that fits in 1,000,000 bytes was not measured. A longer turn keeps the browser transcript.
+3. npm audit (PM-65): the 4 high findings stay. `@vercel/blob` is not downgraded to 2.4.0. Say if you want the downgrade (breaking, and the adapter must be re-checked) or another approach.
+4. F-1 (PM-64): a tap on End or "Peeche" in the first moment after "Shuru karo" can lose that call's empty attempt. No change is made.
+5. N-7: after `npm run test:sim`, run `npm run build` before a local `npm run start`.
+6. U-4 and U-5 are recorded as your decisions. Before you deploy, check that the Vercel plan allows `maxDuration` 15 and 35 (still UNVERIFIABLE).
+7. Confirm or change PM-63 to PM-65.

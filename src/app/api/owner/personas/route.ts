@@ -14,7 +14,7 @@ export const maxDuration = 35;
 
 const PERSONAS_TIMEOUT_MS = 30000;
 
-const Body = z.object({ draft: DraftSchema });
+const Body = z.object({ draft: DraftSchema.refine((d) => JSON.stringify(d).length <= 100_000) });
 
 function error(status: number, code: string, message: string) {
   return Response.json({ error: { code, message } }, { status });

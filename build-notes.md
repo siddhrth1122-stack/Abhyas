@@ -367,3 +367,15 @@ Inputs: review.md BLOCKING B-1; spec-clarifications.md section 9 (PM-58 to PM-61
 ### Verification
 
 - `npm test`: 202 tests pass (12 new: 6 in callMachine, 2 in db, 3 in llmScoring, 1 in attemptsRoute). `tsc --noEmit` clean. `npm run build` passes. `npm run test:sim`: 5 passed (SIM-4 and SIM-5 included, as review B-1 asks); a normal `npm run build` was run after it (N-7).
+
+## G14 (PM-63, N-7)
+
+### Questions
+
+- G14-Q1: spec-clarifications 10.3 N-7 says "README.md is not changed (spec 8 text, T13)", but the G14 task asked for one README line documenting N-7. The line was added to the Development section as instructed, in the 10.3 wording. Please confirm, or ask for it to be removed.
+- G14-Q2: "the JSON text of `previousDraft`/`draft`" is measured as `JSON.stringify` of the value after `DraftSchema` parsing (unknown keys stripped), not of the raw request text. Confirm this reading.
+
+### Verification
+
+- Tests first: 7 over-limit tests failed before the change (409 `key_not_set` for STT, TTS, guest reply and Flow 1; 200 with the attempt saved for attempts); the at-limit tests passed. After the change all pass.
+- `npm test`: 214 tests pass (12 new: 4 in premium, 2 in llmGuest, 2 in attemptsRoute, 4 in flow1). `tsc --noEmit` clean. `npm run build` passes. `npm run test:sim` was not run.

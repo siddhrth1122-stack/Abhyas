@@ -287,3 +287,43 @@ describe("call machine with premium speech", () => {
     expect(withPremiumText(s, req.turnId, null)).toBe(s);
   });
 });
+
+// PM-63 (spec-clarifications 10.3): size limits, checked with the other body checks, before 409 key_not_set.
+describe("PM-63 size limits on /api/stt and /api/tts", () => {
+  const sttSized = (bytes: number) => {
+    const form = new FormData();
+    form.append("audio", new Blob([new Uint8Array(bytes)], { type: "audio/webm" }), "turn.webm");
+    form.append("lang", "hi-IN");
+    return new Request("http://localhost/api/stt", { method: "POST", body: form });
+  };
+
+  it("STT: audio of 1,000,001 bytes gets 400 bad_request and no provider call (L-1)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const res = await sttPost(sttSized(1_000_001));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "bad_request", message: "Invalid STT request." } });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("STT: audio of exactly 1,000,000 bytes is not rejected by the limit (L-3)", async () => {
+    const res = await sttPost(sttSized(1_000_000));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("key_not_set");
+  });
+
+  const ttsBody = (text: string) => ({ text, lang: "hi-IN", role: "app" });
+
+  it("TTS: text of 1,001 characters after trim gets 400 bad_request and no provider call (L-1)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const res = await ttsPost(ttsRequest(ttsBody(`  ${"a".repeat(1001)}  `)));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "bad_request", message: "Invalid TTS request." } });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("TTS: text of exactly 1,000 characters after trim is not rejected by the limit (L-3)", async () => {
+    const res = await ttsPost(ttsRequest(ttsBody(`  ${"a".repeat(1000)}  `)));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("key_not_set");
+  });
+});

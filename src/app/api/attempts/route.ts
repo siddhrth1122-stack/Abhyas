@@ -39,7 +39,7 @@ const Body = z.object({
   durationSec: z.number().nonnegative(),
   endReason: z.enum(["guest_closed", "guest_unhappy", "staff_command", "end_button", "timeout"]),
   pushToTalkUsed: z.boolean(),
-  turns: z.array(Turn).refine((turns) => new Set(turns.map((t) => t.id)).size === turns.length, "Turn ids must be unique."),
+  turns: z.array(Turn).refine((turns) => new Set(turns.map((t) => t.id)).size === turns.length, "Turn ids must be unique.").refine((turns) => turns.reduce((n, t) => n + t.text.length, 0) <= 100_000),
 });
 
 function error(status: number, code: string, message: string) {

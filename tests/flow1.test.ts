@@ -333,3 +333,52 @@ describe("PATCH /api/situations/:id (AD-3) and the staff list", () => {
     expect(seed.personas.map((p) => p.id)).toEqual(["p-emma", "p-gupta", "p-sharma"]);
   });
 });
+
+// PM-63 (spec-clarifications 10.3): size limits on the Flow 1 routes, checked with the other body checks.
+describe("PM-63 size limits on /api/owner/extract and /api/owner/personas", () => {
+  // A draft whose JSON text is exactly `chars` characters long (padding goes in title.en).
+  async function draftOfJsonLength(chars: number): Promise<Draft> {
+    const draft = await extractDraft();
+    vi.stubEnv("LLM_PROVIDER", "");
+    const pad = chars - JSON.stringify(draft).length;
+    const sized = { ...draft, title: { ...draft.title, en: draft.title.en + "x".repeat(pad) } };
+    expect(JSON.stringify(sized).length).toBe(chars);
+    return sized;
+  }
+  const expect400 = async (res: Response, message: string) => {
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "bad_request", message } });
+  };
+
+  it("extract: transcript or correction of 10,001 characters gets 400 bad_request and no provider call (L-1)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await expect400(await extractPost(req(extractBody({ transcript: "a".repeat(10_001) }))), "Invalid extraction request.");
+    await expect400(await extractPost(req(extractBody({ correction: "a".repeat(10_001) }))), "Invalid extraction request.");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("extract: transcript or correction of exactly 10,000 characters is not rejected by the limit (L-3)", async () => {
+    expect((await extractPost(req(extractBody({ transcript: "a".repeat(10_000) })))).status).toBe(409);
+    expect((await extractPost(req(extractBody({ correction: "a".repeat(10_000) })))).status).toBe(409);
+  });
+
+  it("extract: previousDraft JSON of 100,001 characters gets 400; exactly 100,000 is not rejected (L-1, L-3)", async () => {
+    const over = await draftOfJsonLength(100_001);
+    const at = await draftOfJsonLength(100_000);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    await expect400(await extractPost(req(extractBody({ previousDraft: over, correction: "x" }))), "Invalid extraction request.");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect((await extractPost(req(extractBody({ previousDraft: at, correction: "x" })))).status).toBe(409);
+  });
+
+  it("personas: draft JSON of 100,001 characters gets 400; exactly 100,000 is not rejected (L-1, L-3)", async () => {
+    const over = await draftOfJsonLength(100_001);
+    const at = await draftOfJsonLength(100_000);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    await expect400(await personasPost(req({ draft: over })), "Invalid personas request.");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect((await personasPost(req({ draft: at }))).status).toBe(409);
+  });
+});

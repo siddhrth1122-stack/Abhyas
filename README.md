@@ -174,6 +174,8 @@ npm run build
 
 Outside Docker, data is stored in `./data/db.json`.
 
+After `npm run test:sim`, a local `npm run start` needs `npm run build` first.
+
 The simulated user tests use five synthetic staff personas and a scripted speech feed instead of a real microphone. They check that the flow works. They do not replace tests with real front-desk staff.
 
 ## Troubleshooting

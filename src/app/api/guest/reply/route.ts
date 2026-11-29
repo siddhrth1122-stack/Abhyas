@@ -18,7 +18,7 @@ const Body = z.object({
   situationId: z.string().min(1),
   personaId: z.string().min(1),
   lang: z.enum(["hi", "hinglish", "en"]),
-  turns: z.array(z.object({ speaker: z.enum(["staff", "guest"]), text: z.string() })),
+  turns: z.array(z.object({ speaker: z.enum(["staff", "guest"]), text: z.string() })).refine((turns) => turns.reduce((n, t) => n + t.text.length, 0) <= 100_000),
   state: z.object({ pushbacksDone: Count, escalationsUsed: Count, insistsUsed: Count }),
   interrupted: z.boolean().optional(),
 });

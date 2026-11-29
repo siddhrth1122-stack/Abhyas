@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   }
   const audio = form.get("audio");
   const lang = Lang.safeParse(form.get("lang"));
-  if (!(audio instanceof Blob) || audio.size === 0 || !lang.success) return error(400, "bad_request", "Invalid STT request.");
+  if (!(audio instanceof Blob) || audio.size === 0 || audio.size > 1_000_000 || !lang.success) return error(400, "bad_request", "Invalid STT request.");
   const mime = audio.type.toLowerCase();
   if (!/^(audio|video)\/(webm|ogg)\b/.test(mime)) return error(400, "bad_request", "Audio must be webm or ogg.");
 

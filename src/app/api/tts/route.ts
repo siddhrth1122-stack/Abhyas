@@ -14,7 +14,7 @@ export const maxDuration = 15;
 const TTS_TIMEOUT_MS = 8000;
 
 const Body = z.object({
-  text: z.string().trim().min(1),
+  text: z.string().trim().min(1).max(1000),
   lang: z.enum(["hi-IN", "en-IN"]),
   role: z.enum(["app", "coach", "guest_male", "guest_female", "guest_en"]),
 });

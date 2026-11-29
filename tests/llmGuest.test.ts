@@ -286,3 +286,27 @@ describe("useCall keyed reply", () => {
     ]);
   });
 });
+
+// PM-63 (spec-clarifications 10.3): total turn text limit, checked with the other body checks.
+describe("PM-63 size limit on /api/guest/reply", () => {
+  const sized = (total: number) => body({
+    turns: [
+      { speaker: "guest", text: "g".repeat(50_000) },
+      { speaker: "staff", text: "s".repeat(total - 50_000) },
+    ],
+  });
+
+  it("turn text adding up to 100,001 characters gets 400 bad_request and no provider call (L-1)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const res = await post(sized(100_001));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "bad_request", message: "Invalid guest reply request." } });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("turn text adding up to exactly 100,000 characters is not rejected by the limit (L-3)", async () => {
+    const res = await post(sized(100_000));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("key_not_set");
+  });
+});

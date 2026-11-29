@@ -22,10 +22,10 @@ export const maxDuration = 35;
 const EXTRACT_TIMEOUT_MS = 30000;
 
 const Body = z.object({
-  transcript: z.string(),
+  transcript: z.string().max(10000),
   lang: z.enum(["hi", "hinglish", "en"]),
-  previousDraft: DraftSchema.nullable(),
-  correction: z.string().nullable(),
+  previousDraft: DraftSchema.nullable().refine((d) => d === null || JSON.stringify(d).length <= 100_000),
+  correction: z.string().max(10000).nullable(),
 });
 
 function error(status: number, code: string, message: string) {

@@ -1281,3 +1281,136 @@ Not changed: spec.md, `src/lib/copy.ts`, README.md, the engine, detection, scori
 5. Wording not changed (rule 4, spec text): `owner.keyNotSetBody` says "Abhi seed situation chalu hai." and README.md (spec 8) says "the seed situation stays active", "for each of the three seed personas" and "25 each for the seed situation". These remain true for the one scripted situation but no longer describe all seed situations. Say if you want spec 3.5 and 8 changed.
 6. Keyed calls on the new situations are tested with mocks only (AS-C44). Check one call per situation with a real LLM key.
 7. Confirm or change PM-66 to PM-70.
+
+---
+
+## 12. PM decision: owner flow speech language
+
+Made on 29 November 2026 at the user's request (passed on by the main session). The user tested O2 ("Nayi situation") on the live app and reports: when they speak English, the words should also come out in English, but the screen listens in a Hindi setting, so English speech is written in Devanagari or garbled. spec.md, design.md, architecture.md and the code are not edited by this section. No copy keys, screens, states, controls, endpoints, log events, error codes, response fields, stored fields or localStorage keys are added. New PM decisions PM-71 to PM-74 are proposals until the user confirms them (as AS-C6). BUILD uses them.
+
+### 12.1 Assumptions
+
+- AS-C46: AS-C1, AS-C2, AS-C4, AS-C12, AS-C22 and AS-C23 apply unchanged. Sections 4 to 11 of this file take precedence over spec.md where they differ. None of them changes the O2 language.
+- AS-C47: Sources read: spec.md D-3 to D-6, D-12, D-19, D-24, D-27, 3.3 O1 and O2, 3.5 (`owner.*` rows and the hinglishDeva table), 4.1, 4.2, 4.10, 4.13, 5.3 and 5.4; design.md 0.1, 1.2, O1 and O2; sections 0 to 11 of this file; build-notes.md G10. Code read only: `src/app/owner/new/page.tsx`, `src/app/owner/page.tsx`, `src/components/LanguageSwitch.tsx`, `src/lib/lang.ts`, `src/lib/voice/recognizer.ts`, `src/lib/voice/simFeed.ts`, `src/lib/server/prompts/extraction.ts` (read-back frames), `src/app/api/owner/extract/route.ts`, `src/lib/types.ts`, `playwright.config.ts`, `sim/sim.spec.ts` and `tests/flow1.test.ts`. The PM ran no code or tests and did not open the live app.
+- AS-C48: The live app runs the code read here. Not checked.
+- AS-C49: The report does not say which language was selected on owner home (O1) during the test, or whether O2 was opened by tapping `owner.new` or by loading or reloading /owner/new. Both change the cause (12.2, 12.3), so they are item 1 in 12.8.
+- AS-C50: The browser recogniser listens in one language per session (4.1 `lang`, D-4) and does not detect the spoken language by itself. This is general Web Speech API behaviour, not checked against browser docs in this environment (B-4 style).
+
+### 12.2 What the spec already says (no decision needed)
+
+- D-4: owner screens listen in hi-IN for Hindi and Hinglish, and in en-IN for English. The language is the one global UI language (D-5, `abhyaas.lang`, default Hinglish).
+- D-5 and design O1: owner home already has the `LanguageSwitch` ("हिन्दी" / "Hinglish" / "English"). S1 has it too (design 1.2).
+- 4.2: owner prompts use the app role in the UI language (hi-IN or en-IN). A hi voice speaks the Devanagari form; an en voice speaks Roman text.
+- 4.13 steps 4 and 5 give English read-back frames ("... never say '...'. Is that right?", "Change: .... Is that right?").
+- The code follows this (read only): `page.tsx` line 89 `recLang = lang === "en" ? "en-IN" : "hi-IN"`, line 90 the same for the app voice, line 247 no Devanagari read-back for English, and `lang` is sent to POST /api/owner/extract.
+- So with English chosen on O1, O2 should already listen in en-IN and speak English. With the default Hinglish (or Hindi), O2 listens in hi-IN, which often writes English words in Devanagari. That matches the report if Hinglish or Hindi was selected.
+
+### 12.3 Suspected defect R-1: O2 loaded directly
+
+Suspected by the PM from reading the code, not reproduced:
+- `useLang()` returns Hinglish while the page hydrates (`lang.ts` line 55, server snapshot `DEFAULT_LANG`), and the stored language only from the next render.
+- O2 starts its voice flow from a `useEffect(..., [])` (`page.tsx` lines 392 to 401). That effect runs with the first render's functions, and every later step (`say`, `listenDescribe`, `extract`, `readBack`, `listenConfirm`, `generatePersonas`) is called from those functions.
+- So on a full page load of /owner/new (reload, typed or saved link), the whole voice flow would use Hinglish: hi-IN recogniser, Hinglish spoken prompts and `lang: "hinglish"` in POST /api/owner/extract, even when `abhyaas.lang` is "en" and the buttons show English.
+- Tapping `owner.new` on O1 is a client-side navigation with no hydration, so that path is not affected.
+- The developer reproduces it first with AC-64 (rule 5). Only if AC-64 fails is PM-73 built.
+
+### 12.4 Decisions
+
+PM-71 O2 language. O2 uses the UI language (`abhyaas.lang`) in effect when its voice flow starts, for the whole visit:
+
+| UI language | Recogniser, every O2 listening turn (description, confirm, correction, persona choice) | App voice | Spoken prompts (`owner.prompt`, `owner.empty`, `owner.unclear`, `owner.personasPrompt`, `owner.saved`) and read-backs (4.13 steps 4 and 5) | `lang` in POST /api/owner/extract |
+|---|---|---|---|---|
+| en | en-IN | en-IN (4.2) | English copy and the English frames, Roman text | "en" |
+| hinglish | hi-IN | hi-IN | hinglishDeva forms and the Hinglish `tts` frames | "hinglish" |
+| hi | hi-IN | hi-IN | Hindi copy and the Hindi frames | "hi" |
+
+- This is D-4, D-5, 4.2 and 4.13 as written. The only PM decision is "for the whole visit": a language change takes effect the next time O2 opens.
+- Basis: D-4, D-5, 4.2, 4.13; AS-C50. Not chosen: automatic language detection (AS-C50; it would need a new feature, for example premium STT on O2, which D-27 defines for calls only); listening in en-IN for Hinglish owners too (changes D-4 for every Hinglish owner; how well en-IN writes Hindi words was not checked).
+
+PM-72 How the owner picks it: the existing `LanguageSwitch` on O1 (or S1), before tapping `owner.new`.
+- No switch is added to O2. No new copy and no new control.
+- To change the language during O2: "Peeche" to O1 (PM-3), pick the language, tap `owner.new` again. Before "Haan" nothing is saved (PM-3). After "Haan" the situation stays saved with 0 guests (U-3).
+- Basis: D-5, design O1, design 1.2 `LanguageSwitch` row ("S1, O1"). Not chosen: a `LanguageSwitch` on O2, because it needs new rules for a change mid-flow (speak the prompt again, restart the recogniser, ask for the read-back again) and changes the design 1.2 row. Item 2 in 12.8.
+
+PM-73 R-1 fix, built only if AC-64 fails.
+- Required behaviour: on a full page load of /owner/new, the spoken prompts, the recogniser language and the extract `lang` follow the stored `abhyaas.lang` (AC-64), exactly as after a tap on `owner.new`.
+- Suggested smallest change in `src/app/owner/new/page.tsx` (the developer may choose another change that passes AC-62 to AC-64): start the voice flow only from a render that already has the stored language.
+  - Import `useSyncExternalStore` from "react" with the existing hooks.
+  - Module level: `const noSubscribe = () => () => undefined; // 12.4 PM-73: false only while hydrating`
+  - In the component, after `const lang = useLang();`: `const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);`
+  - In the effect at lines 392 to 401: `if (!started.current) {` becomes `if (hydrated && !started.current) {`, and its `}, []);` becomes `}, [hydrated]);`. Nothing else changes.
+- Basis: D-4, D-5 (the stored language applies), PM-71; `lang.ts` already uses `useSyncExternalStore`. Not chosen: reading localStorage again inside the page (duplicates `lang.ts`); moving the flow functions to refs (larger change).
+
+PM-74 Extraction and the saved situation: no change.
+- 5.3 prompt and schema are unchanged. The user message keeps `Owner language: {{lang}}` with the PM-71 value. The system prompt already says the owner speaks Hindi, Hinglish or English and that the transcript may mix scripts and contain recognition errors. An en-IN transcript is sent as Roman English text, unchanged.
+- The LLM still writes every text in all versions (hi, hinglish, hinglish_devanagari, en) and keywords in Roman and Devanagari (5.3). So the saved situation has the same shape and every language whatever the owner spoke. Staff see it in their own language and are detected against both keyword lists (4.8), as today.
+- The transcript is not stored (the Situation is built from the Draft, 2.5, which has no transcript field) and not logged (D-24).
+- 5.4 persona generation is unchanged (its user message is already in English).
+- O2 commands (4.10) are unchanged. The Roman lists include "yes", "keep all", "all three", "easy", "medium" and "hard", so en-IN results match. Persona names are Roman, so they match better on en-IN than on hi-IN (G10-Q4 limit).
+- Known limit: when Hinglish or Hindi is selected and the owner speaks English, the hi-IN transcript is sent as it is. Extraction may still work (5.3 allows mixed script), but the captions show Devanagari. Not checked with a real LLM (AS-C44).
+
+### 12.5 Edge cases (no change)
+
+- Storage blocked: `lang.ts` keeps the choice for the page view, so O1 to O2 by tap uses it; a full page load falls back to Hinglish (D-5 default).
+- `abhyaas.lang` changed in another tab during O2: the buttons follow it (`useLang` listens to `storage`), the voice flow keeps its starting language (PM-71). Known limit.
+- No en-IN voice: 4.2 falls back to any en voice. `voice.noHindi` does not fire in English, because no Hindi text is spoken.
+- Hindi and Hinglish: unchanged (AC-63).
+
+### 12.6 Acceptance criteria and tests
+
+Test harness:
+- The tests below are added to `sim/sim.spec.ts` (run by `npm run test:sim`: sim build, demo mode, file storage, PM-44). They do not save a situation or an attempt, so SIM-1 to SIM-5 are not affected.
+- They need one test-only observable: `__abhyaasSim.recLangs: string[]`, the `lang` of each sim recogniser session at `start()`, in order. It exists only in sim builds (D-42), like `overlaps` (PM-42).
+- "App utterances from index n" means the `text` of the `__abhyaasSim.spoken` entries with role `app` from index n on, joined with one space (sentence split per 4.2).
+- S-EN = "The guest wants early check in. Say sorry. Never say I don't know."
+
+New (each pass or fail):
+- AC-62 O2 in English after a tap on O1:
+  1. `page.route("**/api/config")`: fetch the real response, set `features.ownerFlow` to true, fulfil with it.
+  2. `page.route("**/api/owner/extract")`: record the JSON request body; fulfil 200 with `{ draft: D, readBack: { text: "Say sorry. Is that right?", tts: "Say sorry. Is that right?" }, changes: [], unclear: false }`, where D is a valid `Draft` (2.5) with no facts, one action whose `label.en` is "Say sorry", and no banned phrases.
+  3. Go to /owner. Tap the `LanguageSwitch` button "English".
+  4. Record n0 = `spoken.length` and r0 = `recLangs.length`. Tap "New situation".
+  5. Wait for URL /owner/new and `data-voice-state="listening"`.
+  6. Pass if: app utterances from n0 equal "Tell me the situation and what staff should do."; `recLangs[r0]` is "en-IN".
+  7. Say S-EN through the feed. Pass if the live captions box text equals S-EN.
+  8. Record n1 = `spoken.length`. Tap "Done".
+  9. Pass if the recorded extract body has `lang` "en", `transcript` S-EN, `previousDraft` null and `correction` null.
+  10. Wait for `data-voice-state="listening"` again. Pass if app utterances from n1 equal "Say sorry. Is that right?" and every entry of `recLangs` from r0 on is "en-IN".
+- AC-63 O2 in Hinglish and Hindi, unchanged (one run each):
+  - Steps 1 to 9 of AC-62, with these values, except that in step 2 the extract route is fulfilled with HTTP 502 (the run ends after step 9).
+  - Hinglish: switch button "Hinglish", new button "Nayi situation", prompt "बताइए, कौन सी सिचुएशन है और स्टाफ़ को क्या करना चाहिए?", `recLangs[r0]` "hi-IN", extract `lang` "hinglish".
+  - Hindi: switch button "हिन्दी", new button "नई स्थिति", prompt "बताइए, कौन सी स्थिति है और स्टाफ़ को क्या करना चाहिए?", `recLangs[r0]` "hi-IN", extract `lang` "hi".
+  - The said text is S-EN in both runs; the captions box and the extract `transcript` equal it, and the "Done" button label is "Ho gaya" / "हो गया".
+- AC-64 O2 loaded directly with English stored (R-1):
+  1. `page.addInitScript(() => localStorage.setItem("abhyaas.lang", "en"))`. No route mocks.
+  2. `page.goto("/owner/new")` (a full page load).
+  3. Wait for `data-voice-state="listening"`.
+  4. Pass if: app utterances from index 0 equal "Tell me the situation and what staff should do."; `recLangs[0]` is "en-IN"; the button "Done" is visible.
+  5. Say S-EN. Tap "Done". Pass if the POST /api/owner/extract request (`page.waitForRequest`, `postDataJSON()`) has `lang` "en". The response is 409 in demo mode and the screen shows `owner.error`; that is expected (G10-Q9).
+  - Suspected result before any change: the Hinglish Devanagari prompt, "hi-IN" and `lang` "hinglish". The developer records the actual result.
+- AC-65 No additions: the diff shows no change to `src/lib/copy.ts`, `src/lib/lang.ts`, `src/components/LanguageSwitch.tsx`, `src/app/owner/page.tsx`, `src/lib/voice/recognizer.ts`, the Flow 1 routes and prompts, the 2.10 event names or the 2.5 types. In the Docker build `window.__abhyaasSim` is still undefined (AC-52).
+
+Unchanged and still required: AC-46, AC-47, AC-52 (SIM-1 to SIM-5 as written), and `tests/flow1.test.ts` (English read-back at lines 157 and 158, `Owner language:` at line 150). `npm test` passes with all tests that passed before.
+
+UNVERIFIABLE here (needs a real LLM key and a person speaking): in desktop Chrome and on Android, with English chosen on O1, spoken English shows in Roman English in the captions and the read-back is in English (item 3 in 12.8).
+
+### 12.7 Build list (file by file, in order)
+
+1. `src/lib/voice/simFeed.ts`: add `recLangs: string[]` to `SimApi`; in `SimRecognition.start()`, after the `InvalidStateError` check, push `this.lang` to `api.recLangs`; add `recLangs: []` to the object made in `installSimFeed()`. Nothing else changes.
+2. `sim/sim.spec.ts`: add AC-62, AC-63 and AC-64 as new tests after SIM-5. Existing tests are not changed. `playwright.config.ts` is not changed (`testMatch` is already `sim.spec.ts`).
+3. Run `npm run test:sim` and record each result. SIM-1 to SIM-5 must still pass. AC-62 and AC-63 are expected to pass with no app change. If AC-62 or AC-63 fails, stop and report to the main session: O2 then does not follow D-4 even after a tap on O1, and that is not decided here.
+4. Only if AC-64 failed in step 3: `src/app/owner/new/page.tsx` per PM-73. Re-run `npm run test:sim` (all pass, including AC-64), `npm test` and `npm run build`.
+5. Commit locally after the group (AS-C12, 6.3 Q-1).
+6. QA: AC-62 to AC-65. The real-voice check in 12.6 is UNVERIFIABLE here.
+
+Not changed: spec.md, design.md, README.md, `src/lib/copy.ts`, `src/lib/lang.ts`, `src/components/LanguageSwitch.tsx`, `src/app/owner/page.tsx`, `src/lib/voice/recognizer.ts`, `src/lib/voice/synth.ts`, the Flow 1 routes, prompts and schemas, and the stored data.
+
+### 12.8 Items for the user
+
+1. Which language was selected on owner home when you tested, and did you open the O2 screen by tapping "Nayi situation" or by loading or reloading the O2 page? A quick check on the live app now: on owner home tap "English", then tap "New situation" without reloading. The prompt should be English, and English speech should show in English. If it does, the only cause was the language setting, and no app change is needed apart from R-1.
+2. PM-72: the language is chosen on owner home (or the start screen) only. There is no switch on the O2 screen. Say if you want the switch on O2 as well; that needs new rules for a change in the middle of the flow and a design change.
+3. Real voice: please check once with a real LLM key in desktop Chrome and on Android: English on owner home, describe a situation in English, and confirm the captions and the read-back are in English.
+4. Automatic detection (speaking English while Hinglish is selected and getting English text) is not possible with the browser recogniser, which listens in one language at a time (AS-C50). Say if you need it; it would be a new feature and a spec change.
+5. R-1: if AC-64 fails, a reload of the O2 screen used Hinglish even when English was chosen. PM-73 fixes that.
+6. Known wording limit (spec 3.5, not changed): in English the spoken prompts still say "Say 'Haan'" and "Say 'Teeno rakho'". Saying "yes" or "keep all", or tapping the buttons, also works.
+7. Confirm or change PM-71 to PM-74.

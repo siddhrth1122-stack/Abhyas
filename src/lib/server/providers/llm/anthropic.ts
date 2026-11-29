@@ -36,17 +36,14 @@ export function createAnthropicLlm(opts: { apiKey: string; model: string }): Llm
         // Diagnostic: the HTTP status, Anthropic's error type and a short sanitised error message, to find why
         // a live call is rejected. Temporary: remove the message once the cause is fixed (D-24).
         let errorType: string | undefined;
-        let errorMessage: string | undefined;
         try {
           const err = (await res.json()) as { error?: { type?: unknown; message?: unknown } };
           const t = err?.error?.type;
           errorType = typeof t === "string" && /^[a-z_]{1,64}$/.test(t) ? t : "other";
-          const m = err?.error?.message;
-          if (typeof m === "string") errorMessage = m.replace(/[^A-Za-z0-9 .,:;_'"\-\[\]()/<>=]/g, "?").slice(0, 240);
         } catch {
           // no JSON body
         }
-        log("warn", "provider_http_error", { provider: "anthropic", status: res.status, errorType, errorMessage });
+        log("warn", "provider_http_error", { provider: "anthropic", status: res.status, errorType });
         throw new ProviderError("http_status", `Anthropic returned HTTP ${res.status}.`);
       }
       let body: unknown;

@@ -11,6 +11,9 @@ export type SimApi = {
   events: { event: string; t: number; data: Record<string, unknown> }[];
   // Times the recogniser was running while an utterance was spoken (4.15 common check "headphones off").
   overlaps: number;
+  // Test-only timing log and Chrome quirks (spec-clarifications.md 14.4).
+  timeline: { ev: "rec_start" | "rec_end" | "utt_start" | "utt_end"; t: number }[];
+  quirks: { earlyEndMs: number; errorFirst: boolean };
 };
 
 type Alt = { transcript: string; confidence: number };
@@ -43,6 +46,7 @@ class SimRecognition {
       if (this.state !== "starting") return;
       this.state = "running";
       running = this;
+      api?.timeline.push({ ev: "rec_start", t: performance.now() });
       if (speakingNow && api) api.overlaps++;
       this.onstart?.();
     }, 5);
@@ -55,8 +59,10 @@ class SimRecognition {
   }
   private end() {
     if (this.state === "idle" || this.state === "ending") return;
+    const wasRunning = this.state === "running";
     this.state = "ending";
     if (running === this) running = null;
+    if (wasRunning) api?.timeline.push({ ev: "rec_end", t: performance.now() });
     setTimeout(() => {
       this.state = "idle";
       this.onend?.();
@@ -83,6 +89,7 @@ class SimUtterance {
   onend: ((e: unknown) => void) | null = null;
   onerror: ((e: unknown) => void) | null = null;
   timer: ReturnType<typeof setTimeout> | null = null;
+  earlyTimer: ReturnType<typeof setTimeout> | null = null;
   constructor(text: string) {
     this.text = text;
   }
@@ -99,6 +106,7 @@ const VOICES = [
 class SimSynthesis extends EventTarget {
   private queue: SimUtterance[] = [];
   private cur: SimUtterance | null = null;
+  private curStarted = false;
   get speaking() {
     return this.cur !== null;
   }
@@ -118,7 +126,10 @@ class SimSynthesis extends EventTarget {
   cancel() {
     this.queue = [];
     if (this.cur?.timer) clearTimeout(this.cur.timer);
+    if (this.cur?.earlyTimer) clearTimeout(this.cur.earlyTimer);
+    if (this.cur && this.curStarted) api?.timeline.push({ ev: "utt_end", t: performance.now() });
     this.cur = null;
+    this.curStarted = false;
     speakingNow = false;
   }
   pause() {}
@@ -135,11 +146,21 @@ class SimSynthesis extends EventTarget {
     const ms = Math.max(200, 40 * u.text.split(/\s+/).filter(Boolean).length);
     api?.spoken.push({ role: currentRole, text: u.text });
     if (running && api) api.overlaps++;
+    const q = api?.quirks ?? { earlyEndMs: 0, errorFirst: false };
     u.timer = setTimeout(() => {
+      // Quirk errorFirst: onerror before onstart, then the utterance still plays to its end without onend.
+      if (q.errorFirst) u.onerror?.({});
       u.onstart?.({});
+      this.curStarted = true;
+      api?.timeline.push({ ev: "utt_start", t: performance.now() });
+      // Quirk earlyEndMs: onend fires that many ms before the audio stops; `speaking` stays true until then.
+      const early = !q.errorFirst && q.earlyEndMs > 0;
+      if (early) u.earlyTimer = setTimeout(() => u.onend?.({}), Math.max(0, ms - q.earlyEndMs));
       u.timer = setTimeout(() => {
         this.cur = null;
-        u.onend?.({});
+        this.curStarted = false;
+        api?.timeline.push({ ev: "utt_end", t: performance.now() });
+        if (!q.errorFirst && !early) u.onend?.({});
         this.next();
       }, ms);
     }, 0);
@@ -183,7 +204,7 @@ function say(text: string, opts: SimSayOpts = {}): Promise<void> {
 export function installSimFeed(): void {
   if (api) return;
   const w = window as unknown as Record<string, unknown> & { __abhyaasSim?: SimApi };
-  api = { say, spoken: [], events: [], overlaps: 0 };
+  api = { say, spoken: [], events: [], overlaps: 0, timeline: [], quirks: { earlyEndMs: 0, errorFirst: false } };
   w.__abhyaasSim = api;
 
   // Client log events (2.10) are posted one per request to /api/log; keep a copy in order.

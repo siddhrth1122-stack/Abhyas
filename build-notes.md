@@ -379,3 +379,15 @@ Inputs: review.md BLOCKING B-1; spec-clarifications.md section 9 (PM-58 to PM-61
 
 - Tests first: 7 over-limit tests failed before the change (409 `key_not_set` for STT, TTS, guest reply and Flow 1; 200 with the attempt saved for attempts); the at-limit tests passed. After the change all pass.
 - `npm test`: 214 tests pass (12 new: 4 in premium, 2 in llmGuest, 2 in attemptsRoute, 4 in flow1). `tsc --noEmit` clean. `npm run build` passes. `npm run test:sim` was not run.
+
+## G18 (PM-75 to PM-78, mic delay after app speech)
+
+### Questions
+
+- G18-Q1: AC-73 exempts only clicks on the guest bubble or `call.undo`, but SIM-5 taps `paused.resume`, which opens the mic at once (as specified) more than 3,000 ms after the nudge ended. The SIM-5 test records the resume click time and passes it as an exempt click. Confirm, or say how the resume start should be checked.
+- G18-Q2: Comments now out of date, left unchanged (rule 4): `src/app/owner/new/page.tsx` `say()` comment says "Resolves true 300 ms after the speech ends"; `src/lib/server/providers/llm/anthropic.ts` comment still mentions "a short sanitised error message". Say if they should be updated.
+
+### Verification
+
+- Tests first: before the change 13 unit tests failed (AC-66, AC-67, AC-68 x2, AC-69 x2, AC-70 undo-in-guard, AC-71, AC-72 a-d, anthropic log test) and all 8 sim tests failed (gap about 306 ms; SIM-5 nudge 7,845 ms; SIM-6 `overlaps` = 2 with both quirks, reproducing C-3). After the change: `npm test` 321 pass, `tsc --noEmit` clean, `npm run build` passes, `npm run test:sim` 8 pass.
+- Not run here: AC-77 Docker-build check that `window.__abhyaasSim` is undefined (AC-52). Real-device check (14.7 item 2) still needed.

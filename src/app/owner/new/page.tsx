@@ -25,7 +25,7 @@ import { cancel as cancelSpeech, onNoHindiVoice, speak } from "@/lib/voice/synth
 const RECORD_MAX_MS = 90000; // D-19
 const RECORD_SILENCE_MS = 4000; // D-19, once speech has started
 const TURN_SILENCE_MS = 2000; // D-19, confirmation and correction turns
-const MIC_GUARD_MS = 300; // D-17
+const MIC_GUARD_MS = 2000; // D-17, spec-clarifications.md 14.3 (U-6, PM-76)
 const FLOW1_CLIENT_TIMEOUT_MS = 31000; // 4.4: 30,000 ms server, 31,000 ms client (PM-54)
 const TICK_MS = 250;
 

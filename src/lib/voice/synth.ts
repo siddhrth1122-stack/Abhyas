@@ -22,6 +22,10 @@ export const ROLE_PARAMS = {
 } as const;
 
 const VOICES_WAIT_MS = 2000;
+// PM-75 (spec-clarifications.md 14.3): after the last utterance's end or error event, wait until speechSynthesis
+// is neither speaking nor pending, polled every 100 ms, for at most 15,000 ms.
+export const SPEECH_IDLE_POLL_MS = 100;
+export const SPEECH_IDLE_MAX_MS = 15000;
 
 const langOf = (v: Voice) => v.lang.replace("_", "-").toLowerCase();
 
@@ -266,8 +270,21 @@ export async function speak(
     const next = () => {
       if (gen !== generation) return;
       if (i >= parts.length) {
-        pending = null;
-        resolve();
+        // PM-75: resolve only when the browser has really finished (cancel() still resolves it at once).
+        const finish = () => {
+          pending = null;
+          resolve();
+        };
+        const idle = () => !synth().speaking && !synth().pending;
+        if (idle()) return finish();
+        let waited = 0;
+        const poll = () => {
+          if (gen !== generation) return;
+          waited += SPEECH_IDLE_POLL_MS;
+          if (idle() || waited >= SPEECH_IDLE_MAX_MS) finish();
+          else setTimeout(poll, SPEECH_IDLE_POLL_MS);
+        };
+        setTimeout(poll, SPEECH_IDLE_POLL_MS);
         return;
       }
       const u = new SpeechSynthesisUtterance(parts[i]);

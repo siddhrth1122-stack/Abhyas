@@ -18,7 +18,7 @@ export type TimerEvent = "TURN_END_TIMER" | "SPEECH_END_EMPTY" | "HARD_INTERRUPT
 
 export const TIMINGS = {
   turnEndMs: 1200,
-  micGuardMs: 300,
+  micGuardMs: 2000, // spec-clarifications.md 14.3 U-6, PM-76
   nudgeMs: 8000,
   pauseMs: 20000,
   emptySpeechMinMs: 1000,
@@ -57,6 +57,7 @@ export type CallState = {
   pushToTalk: boolean;
   pttHeld: boolean;
   recRunning: boolean;
+  micGuard: boolean; // PM-76: true from a normal SPEECH_DONE (headphones off) until MIC_GUARD fires
   currentTurn: CurrentTurn;
   speakingLine: SpeakingLine | null;
   nextSpeakId: number;
@@ -141,6 +142,7 @@ export function createCallState(opts: { callId: string; persona: Persona; situat
     pushToTalk: false,
     pttHeld: false,
     recRunning: false,
+    micGuard: false,
     currentTurn: emptyTurn(null),
     speakingLine: null,
     nextSpeakId: 1,
@@ -256,6 +258,8 @@ class Draft {
   speak(line: Line, why: SpeakWhy, kind: Turn["kind"], replySource: Turn["replySource"]) {
     const s = this.s;
     this.stopRec();
+    s.micGuard = false; // PM-76: every speak clears the guard
+    this.clearTimer("MIC_GUARD");
     if (s.headphones && !s.pushToTalk) {
       this.resetTurn();
       this.startRec();
@@ -373,10 +377,14 @@ class Draft {
 
   // Silent listening counter (D-14, 4.3 notes): counts only in `listening`, with no speech result yet in the
   // current turn, and with the recogniser running (in push-to-talk mode: with the button not held).
+  // PM-77: the mic guard is not silent listening.
   updateSilence() {
     const s = this.s;
     const counting =
-      s.name === "listening" && s.currentTurn.firstResultAt === null && (s.pushToTalk ? !s.pttHeld : s.recRunning);
+      s.name === "listening" &&
+      !s.micGuard &&
+      s.currentTurn.firstResultAt === null &&
+      (s.pushToTalk ? !s.pttHeld : s.recRunning);
     if (counting && s.silentSince === null) {
       s.silentSince = this.now;
       const target = s.nudged ? TIMINGS.pauseMs : TIMINGS.nudgeMs;
@@ -456,8 +464,11 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
     s.name = "listening";
     d.resetTurn();
     d.resetSilence();
-    d.clearTimer("MIC_GUARD");
-    if (!s.pushToTalk) d.startRec();
+    // PM-77: in the guard the guard keeps running and the mic opens at its end.
+    if (!s.micGuard) {
+      d.clearTimer("MIC_GUARD");
+      if (!s.pushToTalk) d.startRec();
+    }
     d.log("undo_turn");
     return d.done();
   }
@@ -491,7 +502,8 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
         s.name = "listening";
         if (!s.headphones) {
           d.resetTurn();
-          if (!s.pushToTalk) d.setTimer("MIC_GUARD", TIMINGS.micGuardMs);
+          s.micGuard = true; // PM-76, in push-to-talk mode too
+          d.setTimer("MIC_GUARD", TIMINGS.micGuardMs);
         }
       } else if (ev.type === "TAP_GUEST_BUBBLE" && s.name === "speaking") {
         d.fx.push({ type: "cancelSpeech" });
@@ -513,10 +525,19 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
 
     case "listening":
       if (ev.type === "MIC_GUARD") {
-        if (!s.pushToTalk) {
+        if (s.micGuard) {
+          s.micGuard = false;
           s.currentTurn.startedAt = now;
-          d.startRec();
+          if (!s.pushToTalk || s.pttHeld) d.startRec();
         }
+      } else if (s.micGuard && (ev.type === "STT_RESULT" || ev.type === "REC_SPEECH_START" || ev.type === "REC_SPEECH_END")) {
+        // PM-76: stray input in the guard is ignored.
+      } else if (s.micGuard && ev.type === "PTT_DOWN") {
+        // PM-77: the hold is kept; the recogniser starts when the guard ends.
+        if (s.pushToTalk) s.pttHeld = true;
+      } else if (s.micGuard && ev.type === "PTT_UP") {
+        // PM-77: the recogniser never started for this press; nothing else happens.
+        s.pttHeld = false;
       } else if (ev.type === "STT_RESULT") {
         applyResult(d, ev);
       } else if (ev.type === "REC_SPEECH_START") {

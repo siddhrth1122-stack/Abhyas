@@ -34,7 +34,7 @@ import { cancel as cancelSpeech, onNoHindiVoice, setPremiumTts, speak, type Spee
 const ORDER: Difficulty[] = ["easy", "medium", "hard"];
 const HEADPHONES_KEY = "abhyaas.headphones";
 const COMMAND_WINDOW_MS = 30000; // D-40
-const MIC_GUARD_MS = 300; // D-17
+const MIC_GUARD_MS = 2000; // D-17, spec-clarifications.md 14.3 (U-6, PM-76)
 const ENDED_MS = 1500; // 4.4
 
 type Phase = "briefing" | "call" | "result";

@@ -73,6 +73,29 @@ const simState = (page: Page) =>
     return { events: s.events as SimEvent[], overlaps: s.overlaps };
   });
 
+type Timeline = { ev: "rec_start" | "rec_end" | "utt_start" | "utt_end"; t: number }[];
+
+const timeline = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __abhyaasSim: { timeline: Timeline } }).__abhyaasSim.timeline);
+
+// Page time (performance.now()) of a test click, for the AC-73 exemption.
+const clickTime = (page: Page) => page.evaluate(() => performance.now());
+
+// AC-73 (spec-clarifications.md 14.4): every recogniser start after app speech is 2,000 to 3,000 ms after the
+// latest utterance end, except a start within 500 ms after a recorded test click.
+async function gapCheck(page: Page, clicks: number[] = []) {
+  const tl = await timeline(page);
+  for (const r of tl) {
+    if (r.ev !== "rec_start") continue;
+    const ends = tl.filter((e) => e.ev === "utt_end" && e.t <= r.t).map((e) => e.t);
+    if (ends.length === 0) continue;
+    if (clicks.some((c) => r.t >= c && r.t - c <= 500)) continue;
+    const gap = r.t - Math.max(...ends);
+    expect(gap, `rec_start at ${Math.round(r.t)} ms: gap after the latest utt_end`).toBeGreaterThanOrEqual(2000);
+    expect(gap, `rec_start at ${Math.round(r.t)} ms: gap after the latest utt_end`).toBeLessThanOrEqual(3000);
+  }
+}
+
 // Taps for name, language, situation and persona (4.15).
 async function openBriefing(page: Page, p: SimPersona) {
   await page.goto("/");
@@ -85,7 +108,7 @@ async function openBriefing(page: Page, p: SimPersona) {
 }
 
 // Common checks for every run (4.15).
-async function commonChecks(page: Page, p: SimPersona, before: number): Promise<Attempt> {
+async function commonChecks(page: Page, p: SimPersona, before: number, clicks: number[] = []): Promise<Attempt> {
   const list = await attempts(page);
   expect(list.length, "one new attempt").toBe(before + 1);
   const a = list[0];
@@ -108,6 +131,7 @@ async function commonChecks(page: Page, p: SimPersona, before: number): Promise<
     expect(g.t - end.t, `guest_audio_start for turn ${String(g.data.turnIndex)}`).toBeLessThanOrEqual(2500);
   }
   expect(overlaps, "recogniser not running while a guest or app utterance was spoken").toBe(0);
+  await gapCheck(page, clicks);
   expect(a.feedback.text.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(75);
   return a;
 }
@@ -136,10 +160,15 @@ async function runCall(page: Page, p: SimPersona) {
 
 const byId = Object.fromEntries(PERSONAS.map((p) => [p.id, p]));
 
-test("SIM-1 Careful Hinglish speaker", async ({ page }) => {
+async function sim1(page: Page, quirks?: { earlyEndMs: number; errorFirst: boolean }) {
   const p = byId["SIM-1"];
   const before = (await attempts(page)).length;
   await openBriefing(page, p);
+  if (quirks) {
+    await page.evaluate((q) => {
+      (window as unknown as { __abhyaasSim: { quirks: object } }).__abhyaasSim.quirks = q;
+    }, quirks);
+  }
   await waitVs(page, "listening");
   await say(page, p.start);
   await runCall(page, p);
@@ -150,6 +179,20 @@ test("SIM-1 Careful Hinglish speaker", async ({ page }) => {
   await waitVs(page, "listening", 30_000);
   await say(page, p.onScorecard!);
   await expect(page.getByTestId("briefing-guest")).toHaveText(t("briefing.guest", p.lang, { name: "Emma", difficulty: t("difficulty.easy", p.lang) }));
+  await gapCheck(page);
+}
+
+test("SIM-1 Careful Hinglish speaker", async ({ page }) => {
+  await sim1(page);
+});
+
+// AC-75 SIM-6 Chrome quirks (spec-clarifications.md 14.4, reproduction of C-3): the SIM-1 run with each quirk.
+test("SIM-6 Chrome quirk: onend 1,500 ms early", async ({ page }) => {
+  await sim1(page, { earlyEndMs: 1500, errorFirst: false });
+});
+
+test("SIM-6 Chrome quirk: onerror before onstart", async ({ page }) => {
+  await sim1(page, { earlyEndMs: 0, errorFirst: true });
 });
 
 test("SIM-2 Hindi speaker who says the banned phrase", async ({ page }) => {
@@ -171,6 +214,7 @@ test("SIM-2 Hindi speaker who says the banned phrase", async ({ page }) => {
   await expect(page.getByTestId("briefing-guest")).toHaveText(
     t("briefing.guest", p.lang, { name: "Mrs. Gupta", difficulty: t("difficulty.medium", p.lang) }),
   );
+  await gapCheck(page);
 });
 
 test("SIM-3 English speaker who forgets luggage and time", async ({ page }) => {
@@ -242,19 +286,41 @@ test("SIM-5 Long talker who then goes quiet", async ({ page }) => {
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="bubble-guest"]').length === 3, null, { timeout: 15_000 });
   const nudgeAfter = Date.now() - quietFrom;
   expect((await guestCaptions(page))[2]).toBe(sharmaScript.silenceNudge.roman);
-  expect(nudgeAfter).toBeGreaterThan(7_000);
-  expect(nudgeAfter).toBeLessThan(10_000);
+  // AC-74 (PM-78): 2,000 ms guard plus 8,000 ms of silent listening.
+  expect(nudgeAfter).toBeGreaterThan(9_000);
+  expect(nudgeAfter).toBeLessThan(12_000);
   // "paused overlay after 20 s": checked as at least 20 s after the silence began (4.4 timings not in the G7 pack).
   await waitVs(page, "paused", 30_000);
   expect(Date.now() - quietFrom).toBeGreaterThanOrEqual(20_000);
+  const resumeAt = await clickTime(page);
   await page.getByRole("button", { name: t("paused.resume", p.lang) }).click();
   await waitVs(page, "listening");
   await say(page, quit.text);
   await page.waitForSelector('[data-testid="scorecard"]', { timeout: 20_000 });
-  const a = await commonChecks(page, p, before);
+  const a = await commonChecks(page, p, before, [resumeAt]);
   expect(a.turns.find((x) => x.speaker === "staff")?.status).toBe("interrupted");
   const note = page.getByTestId("interruption-note");
   await expect(note).toContainText(t("result.interrupted", p.lang));
   await expect(note).toContainText("call khatam");
   await expect(note).toContainText(t("result.notScored", p.lang));
+});
+
+// AC-76 (spec-clarifications.md 14.4): O2 opens the mic 2,000 ms after the prompt has really finished.
+test("O2 mic guard after the owner prompt", async ({ page }) => {
+  await page.route("**/api/config", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, features: { ...body.features, ownerFlow: true } } });
+  });
+  await page.goto("/owner/new");
+  await waitVs(page, "listening");
+  await page.waitForFunction(() =>
+    (window as unknown as { __abhyaasSim: { timeline: { ev: string }[] } }).__abhyaasSim.timeline.some((e) => e.ev === "rec_start"),
+  );
+  const tl = await timeline(page);
+  const rec = tl.find((e) => e.ev === "rec_start")!;
+  const ends = tl.filter((e) => e.ev === "utt_end" && e.t <= rec.t).map((e) => e.t);
+  expect(ends.length).toBeGreaterThan(0);
+  expect(rec.t - Math.max(...ends)).toBeGreaterThanOrEqual(2000);
+  expect((await simState(page)).overlaps).toBe(0);
 });

@@ -7,6 +7,7 @@ import {
   callReducer,
   canUndo,
   createCallState,
+  TIMINGS,
   type TimerEvent,
 } from "../src/lib/call/callMachine";
 import { t as copy } from "../src/lib/copy";
@@ -14,7 +15,7 @@ import { countedTurns } from "../src/lib/scoring/score";
 import { seedDb } from "../src/lib/seed/seed";
 import type { Persona } from "../src/lib/types";
 
-// AC-17, AC-22, AC-24, AC-27, AC-28, AC-29, AC-30 (engine restore): call machine with a fake clock.
+// AC-17, AC-22, AC-66 to AC-71, AC-27, AC-28, AC-29, AC-30 (engine restore): call machine with a fake clock.
 // The harness plays the part of useCall: it runs timer effects on the fake clock, reports recogniser
 // start and stop, and (when autoReply is on) answers requestReply at once with the scripted engine.
 
@@ -115,11 +116,11 @@ class Harness {
     this.dispatch({ type: "STT_RESULT", now: this.now, text, isFinal: true, confidence });
   }
 
-  // Start the call and finish the opening; the recogniser starts 300 ms later.
+  // Start the call and finish the opening; the recogniser starts TIMINGS.micGuardMs later.
   open() {
     this.dispatch({ type: "CALL_START", now: this.now });
     this.speechDone();
-    this.advance(300);
+    this.advance(TIMINGS.micGuardMs);
   }
 
   // One clear staff turn and its reply (spoken to the end), back in listening with the recogniser on.
@@ -127,7 +128,7 @@ class Harness {
     this.result(text);
     this.advance(1200);
     this.speechDone();
-    this.advance(300);
+    this.advance(TIMINGS.micGuardMs);
   }
 
   logs(event: string) {
@@ -198,8 +199,9 @@ describe("AC-22 hard interruption", () => {
   }
 });
 
-describe("AC-24 half duplex guard (headphones off)", () => {
-  it("stops the recogniser before every speech and starts it only 300 ms after speech ends", () => {
+describe("AC-66 half duplex guard (headphones off, amends AC-24)", () => {
+  it("stops the recogniser before every speech and starts it exactly TIMINGS.micGuardMs (2000) after speech ends", () => {
+    expect(TIMINGS.micGuardMs).toBe(2000);
     const h = new Harness(persona("p-gupta"));
     // record whether the recogniser was on when each speech started
     const recAtSpeak: boolean[] = [];
@@ -208,16 +210,21 @@ describe("AC-24 half duplex guard (headphones off)", () => {
       if (e.type === "speak") recAtSpeak.push(h.recOn);
       exec(e);
     };
-    h.open();
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    h.advance(1999);
+    expect(h.recOn).toBe(false);
+    h.advance(1);
+    expect(h.recOn).toBe(true);
     h.staffTurn("namaste ma'am");
     h.staffTurn("main check karta hoon");
     h.advance(8000); // silence nudge
     h.speechDone();
-    h.advance(300);
+    h.advance(TIMINGS.micGuardMs);
     h.result("main check karta hoon", 0.3); // unclear (low confidence)
     h.advance(1200);
     h.speechDone();
-    h.advance(300);
+    h.advance(TIMINGS.micGuardMs);
 
     expect(recAtSpeak.length).toBe(5); // opening, 2 replies, nudge, unclear line
     expect(recAtSpeak.every((on) => on === false)).toBe(true);
@@ -226,9 +233,154 @@ describe("AC-24 half duplex guard (headphones off)", () => {
     expect(starts).toHaveLength(5);
     for (const at of starts) {
       const end = Math.max(...h.speechEnds.filter((e) => e <= at));
-      expect(at - end).toBe(300);
+      expect(at - end).toBe(2000);
       expect(h.effects.some((l) => l.effect.type === "speak" && l.at >= end && l.at <= at)).toBe(false);
     }
+  });
+});
+
+const starts = (h: Harness, from = 0) => h.effects.filter((l) => l.effect.type === "startRecognizer" && l.at >= from).map((l) => l.at);
+
+describe("AC-67 stray input in the guard", () => {
+  it("ignores a result at S + 1000; a result at S + 2100 starts the turn", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.autoReply = false;
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    const S = h.now;
+    h.advance(1000);
+    h.dispatch({ type: "REC_SPEECH_START", now: h.now });
+    h.result("namaste ma'am");
+    h.dispatch({ type: "REC_SPEECH_END", now: h.now });
+    expect(h.state.currentTurn.firstResultAt).toBeNull();
+    expect(h.state.currentTurn.speechStartAt).toBeNull();
+    h.advance(S + 2100 - h.now);
+    h.result("namaste ma'am main check karta hoon");
+    expect(h.state.currentTurn.firstResultAt).toBe(S + 2100);
+    h.advance(S + 3200 - h.now);
+    expect(h.logs("turn_end").filter((l) => l.at <= S + 3200)).toHaveLength(0);
+    h.advance(100);
+    expect(h.logs("turn_end").map((l) => l.at)).toEqual([S + 3300]);
+  });
+});
+
+describe("AC-68 silence counting starts after the guard", () => {
+  it("nudges at S + 10,000 and pauses 14,000 ms after the nudge ends", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    const S = h.now;
+    h.advance(9999);
+    expect(h.logs("silence_nudge")).toHaveLength(0);
+    h.advance(1);
+    expect(h.logs("silence_nudge").map((l) => l.at)).toEqual([S + 10000]);
+    h.speechDone();
+    const S2 = h.now;
+    h.advance(13999);
+    expect(h.state.name).toBe("listening");
+    h.advance(1);
+    expect(h.state.name).toBe("paused");
+    expect(h.now).toBe(S2 + 14000);
+  });
+
+  it("push-to-talk (button not held): the nudge is also at S + 10,000", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.state = { ...h.state, pushToTalk: true };
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    const S = h.now;
+    h.advance(9999);
+    expect(h.logs("silence_nudge")).toHaveLength(0);
+    h.advance(1);
+    expect(h.logs("silence_nudge").map((l) => l.at)).toEqual([S + 10000]);
+  });
+});
+
+describe("AC-69 push-to-talk in the guard", () => {
+  function pttOpen() {
+    const h = new Harness(persona("p-gupta"));
+    h.state = { ...h.state, pushToTalk: true };
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    return { h, S: h.now };
+  }
+
+  it("PTT_DOWN at S + 500, held: the recogniser starts at S + 2000, not before", () => {
+    const { h, S } = pttOpen();
+    h.advance(500);
+    h.dispatch({ type: "PTT_DOWN", now: h.now });
+    expect(h.state.pttHeld).toBe(true);
+    h.advance(1499);
+    expect(starts(h, S)).toEqual([]);
+    h.advance(1);
+    expect(starts(h, S)).toEqual([S + 2000]);
+  });
+
+  it("PTT_DOWN at S + 500 and PTT_UP at S + 900: nothing happens", () => {
+    const { h, S } = pttOpen();
+    const streak = h.state.unclearStreak;
+    h.advance(500);
+    h.dispatch({ type: "PTT_DOWN", now: h.now });
+    h.advance(400);
+    h.dispatch({ type: "PTT_UP", now: h.now });
+    expect(h.state.pttHeld).toBe(false);
+    h.advance(3000);
+    expect(h.logs("turn_end")).toHaveLength(0);
+    expect(h.logs("unclear_turn")).toHaveLength(0);
+    expect(h.state.unclearStreak).toBe(streak);
+    expect(starts(h, S)).toEqual([]);
+  });
+});
+
+describe("AC-70 cuts open the mic at once; undo in the guard waits for it", () => {
+  it("TAP_GUEST_BUBBLE in speaking starts the recogniser at the same time", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.advance(400);
+    h.dispatch({ type: "TAP_GUEST_BUBBLE", now: h.now });
+    expect(starts(h)).toEqual([400]);
+  });
+
+  it("TAP_UNDO in speaking starts the recogniser at the same time", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    h.result("namaste ma'am");
+    h.advance(1200);
+    expect(h.state.name).toBe("speaking");
+    const at = h.now;
+    h.dispatch({ type: "TAP_UNDO", now: h.now });
+    expect(starts(h, at)).toEqual([at]);
+  });
+
+  it("TAP_UNDO at S + 500: no recogniser start before S + 2000, one at S + 2000", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    h.result("namaste ma'am");
+    h.advance(1200);
+    h.speechDone();
+    const S = h.now;
+    h.advance(500);
+    expect(canUndo(h.state)).toBe(true);
+    h.dispatch({ type: "TAP_UNDO", now: h.now });
+    expect(h.logs("undo_turn")).toHaveLength(1);
+    h.advance(1499);
+    expect(starts(h, S)).toEqual([]);
+    h.advance(1);
+    expect(starts(h, S)).toEqual([S + 2000]);
+  });
+});
+
+describe("AC-71 call limit during the guard", () => {
+  it("ends with timeout at 240,000 and the recogniser never starts after 239,000", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.dispatch({ type: "CALL_START", now: 0 });
+    h.speechDone(239000);
+    h.advance(1000);
+    expect(h.now).toBe(240000);
+    expect(h.state.name).toBe("ended");
+    expect(h.state.endReason).toBe("timeout");
+    h.advance(5000);
+    expect(starts(h, 239000)).toEqual([]);
   });
 });
 
@@ -285,7 +437,7 @@ describe("AC-27 unclear turns", () => {
       expect(copy("call.bannerUnclear", "hinglish")).toBe("Phone mooh ke paas rakhiye.");
       // banner stays through the unclear line (PM-10), hides after the next clear turn ends
       h.speechDone();
-      h.advance(300);
+      h.advance(TIMINGS.micGuardMs);
       expect(h.state.bannerUnclear).toBe(true);
       h.result("sorry ma'am");
       h.advance(1200);
@@ -299,7 +451,7 @@ describe("AC-28 push-to-talk after 3 unclear turns in a row", () => {
     h.result("kuch kuch", 0.4);
     h.advance(1200);
     h.speechDone();
-    h.advance(300);
+    h.advance(TIMINGS.micGuardMs);
   }
 
   it("switches to push-to-talk on the third unclear turn", () => {
@@ -347,7 +499,7 @@ describe("AC-29 silence nudge and pause", () => {
     expect(h.logs("silence_nudge")[0].at - listen1).toBe(8000);
 
     h.speechDone(2000);
-    h.advance(300);
+    h.advance(TIMINGS.micGuardMs);
     const listen2 = h.now;
     h.advance(11999);
     expect(h.state.name).toBe("listening");
@@ -430,21 +582,21 @@ describe("PM-29 owner personas (script null) use the D-35 line", () => {
       expect(h.state.engineState).toEqual(h.state.engineHistory[0]);
       expect(h.state.engineHistory).toHaveLength(1);
       h.speechDone();
-      h.advance(300);
+      h.advance(TIMINGS.micGuardMs);
       expect(h.state.name).toBe("listening");
       // 8 s silence nudge
       h.advance(8000);
       g = h.guestTurns().at(-1)!;
       expect([g.text, g.kind, g.replySource]).toEqual([c.roman, "nudge", "fallback"]);
       h.speechDone();
-      h.advance(300);
+      h.advance(TIMINGS.micGuardMs);
       // unclear turn
       h.result("kuch kuch", 0.4);
       h.advance(1200);
       g = h.guestTurns().at(-1)!;
       expect([g.text, g.kind, g.replySource]).toEqual([c.roman, "unclear", "fallback"]);
       h.speechDone();
-      h.advance(300);
+      h.advance(TIMINGS.micGuardMs);
       expect(h.state.name).toBe("listening");
       expect(h.state.endReason).toBeNull();
     });
@@ -491,7 +643,7 @@ describe("PM-45 LLM reply kinds update the engine state", () => {
       llmKind,
     } as CallEvent);
     h.speechDone();
-    h.advance(300);
+    h.advance(TIMINGS.micGuardMs);
     h.autoReply = true;
   }
 
@@ -548,7 +700,7 @@ describe("review B-1 push-to-talk after a Hard interruption while the button is 
     expect(h.state.turns.find((t) => t.speaker === "staff")!.status).toBe("interrupted");
     h.dispatch({ type: "PTT_UP", now: h.now }); // ignored outside listening
     h.speechDone();
-    h.advance(300);
+    h.advance(TIMINGS.micGuardMs);
     expect(h.state.name).toBe("listening");
     expect(h.state.pttHeld).toBe(false);
     expect(h.state.silentSince).not.toBeNull();

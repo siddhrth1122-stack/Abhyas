@@ -1,0 +1,89 @@
+# Abhyaas: code review
+
+Reviewer: code-reviewer agent. Branch `ready-for-live`, diff `2ce320d..HEAD` (src, tests, sim, Dockerfile, docker-compose.yml, package.json, next.config.mjs, playwright.config.ts, README.md).
+Sources: spec.md, design.md, architecture.md, spec-clarifications.md sections 4 to 8 (these take precedence: Node 24, PM-1 to PM-57).
+No source code was edited. `npm test` (Node 24) was run: 21 files, 190 tests, all pass. `npm run test:sim` and `npm run build` were not run (QA runs test:sim in parallel and it rebuilds `.next`).
+
+## Assumptions
+
+- A-R1: spec-clarifications.md sections 4 to 8 override spec.md and design.md where they differ (instruction from the main session, AS-C23).
+- A-R2: Items already decided by the PM or the user (for example PM-19 Wispr stand-in, PM-25 README `cd abhyaas`, PM-29 owner line, G5-Q5 cuttable closing line, N-1 and N-2 open live-link data and keys) are not raised again as findings.
+- A-R3: Provider endpoints and request formats cannot be checked against provider docs here (B-4). They are not reviewed for correctness against the providers.
+
+## Verdict
+
+**CHANGES REQUIRED**
+
+One reproduced logic error in the P0 call flow (B-1). Everything else is non-blocking.
+
+## BLOCKING
+
+### B-1 Push-to-talk gets stuck after a Hard interruption while the button is held
+
+- File: `src/lib/call/callMachine.ts:310-371` (`finaliseTurn`), with `:545-558` (PTT_DOWN, PTT_UP are handled only in `listening`) and `:378` (silence counter).
+- Problem: in push-to-talk mode (after 3 unclear turns, D-15), with Mr. Sharma or any Hard persona, holding the button for 20 s fires HARD_INTERRUPT. `finaliseTurn(true)` moves to `thinking` but leaves `pttHeld = true`. The button is now disabled (`state.name !== "listening"`) and PTT_UP is ignored outside `listening`, so `pttHeld` never goes back to false. After the guest reply the call is in `listening` with:
+  - PTT_DOWN ignored (guard `!s.pttHeld`), so the recogniser can never start again;
+  - the silence counter not running (`pushToTalk ? !pttHeld`), so no nudge at 8 s and no pause at 20 s (D-14, AC-29);
+  - TURN_END_TIMER blocked by `!s.pttHeld`.
+  The call is a dead end: the staff can only tap End or wait for 4:00. This breaks AC-28 (push-to-talk for the rest of the call) combined with AC-22 (Hard interruption) and D-14.
+- How to reproduce (vitest, run from a scratch folder, not committed): create a call for `p-sharma`; CALL_START at 0; SPEECH_DONE at 1000; set `pushToTalk: true`; PTT_DOWN at 2000; REC_STARTED; STT_RESULT every 500 ms from 2500 to 22500; HARD_INTERRUPT at 22500; PTT_UP at 22600 (state `thinking`, ignored); REPLY_READY; SPEECH_DONE at 26000. Result observed: state `listening`, `pttHeld: true`, `silentSince: null`; a PTT_DOWN at 27000 returns no effects (no `startRecognizer`).
+- Required fix: when a staff turn is finalised (at least on the interrupt path), release the hold: set `s.pttHeld = false` in `finaliseTurn` (the recogniser is already stopped there). Optionally also accept PTT_UP in any non-ended state to clear `pttHeld`. Write the failing unit test above in `tests/callMachine.test.ts` first (rule 5), then fix and re-run it, and re-run SIM-4 and SIM-5.
+
+## NON-BLOCKING
+
+### N-1 LLM-scored Hinglish feedback is spoken from Roman text
+
+- Files: `src/lib/server/llmScoring.ts:175-178`, `src/app/practice/page.tsx:576-578`.
+- With LLM scoring, the feedback is composed from the Roman slots only; the `*_devanagari` fields are dropped. On S7 the coach then speaks the Roman Hinglish text on a hi-IN voice, while 4.12 says the coach speaks the Devanagari form for Hinglish on a hi voice. Hindi and English are not affected. Keyed mode only (P1, unverifiable without keys).
+- Suggested fix (needs a PM decision because the POST /api/attempts response shape is fixed by IR-8): compose the Devanagari frame from the `*_devanagari` slots on the server and return it next to `feedback`, or accept and record the limit.
+
+### N-2 `storage_error` can copy database text into the logs
+
+- File: `src/lib/server/db.ts:244-262` (`reason: err.message`); `src/lib/server/storage/file.ts:26`, `src/lib/server/storage/vercelBlob.ts:94` (`JSON.parse`).
+- In Node 24 a `JSON.parse` error message contains a snippet of the input. A corrupt db.json or blob therefore logs part of the stored document, which can hold staff transcripts. D-24: logs never contain transcript text.
+- Suggested fix: log a fixed reason for parse errors (for example "invalid_json") and only `err.name` or an error code for other errors.
+
+### N-3 Peeche or End before the call starts, or after a fatal error, saves an empty attempt
+
+- Files: `src/lib/call/callMachine.ts:416-419`; `src/app/practice/page.tsx:428`, `:505` (FullScreenNotice `onBack={end}`).
+- If N1, N2 or N3 is shown on S6 before CALL_START (state `idle`), or N3 or N4 after an error (state `error`), "Peeche" sends TAP_END. The machine ends with `end_button` and saves an attempt with no counted turns (score 0), which then appears on the dashboard. This follows the literal 4.3 row ("any except ended") and PM-1, but PM-40 says nothing is saved for a failed call.
+- Suggested fix: ask the PM; if confirmed, skip `saveAttempt` (and S7) when TAP_END comes from `idle` or `error`.
+
+### N-4 A late recogniser error can turn `ended` into `error`
+
+- File: `src/lib/call/callMachine.ts:403-415`.
+- MIC_DENIED and FATAL_ERROR are handled before the `ended` guard. A `network` error that arrives after the call ended shows N4 on the ended screen for up to 1.5 s (S7 still opens because `onEnded` was already scheduled).
+- Suggested fix: move the `s.name === "ended"` check above the error branch.
+
+### N-5 No size limits on open routes
+
+- Files: `src/app/api/stt/route.ts:140-149` (audio size), `src/app/api/tts/route.ts:174-178` (text length), `src/app/api/attempts/route.ts:157` (turn count and text length), `src/app/api/guest/reply/route.ts:243` (turns), `src/app/api/log/route.ts:194` (`data` size).
+- All routes are open by design (arch 6). With provider keys set on the live link (arch N-2), any caller can send large bodies that are forwarded to paid providers, and large log payloads go to stdout.
+- Suggested fix: zod `.max()` on text and array lengths and a byte limit on the STT audio.
+
+### N-6 Call screen creates the recogniser before the voice checks
+
+- Files: `src/lib/call/useCall.ts:344`, `src/lib/voice/recognizer.ts:360`.
+- `createRecognizer` throws when SpeechRecognition is missing, and `useCall` calls it in its mount effect, before `voiceCheck` in `CallRun`. The S5 overlay normally prevents reaching S6 in an unsupported browser, so this is only a robustness gap.
+- Suggested fix: create the recogniser lazily, or catch the error and show N1.
+
+### N-7 `npm run test:sim` leaves a sim build in `.next`
+
+- Files: `package.json:61`, `playwright.config.ts:111`.
+- The sim run builds into the normal `.next` folder. A later local `npm run start` serves a build with `window.__abhyaasSim`. Docker (`.dockerignore` excludes `.next`) and Vercel build fresh, so AC-52 holds.
+- Suggested fix: none required; consider a note in the T24 report or a separate `distDir` for sim builds.
+
+### N-8 Known blocked or unverifiable parts (no action for BUILD)
+
+- Wispr adapter is the PM-19 stand-in; AC-53 invalid-key and docs-citation parts are BLOCKED.
+- Keyed mode, provider defaults, `$ref` support and the Vercel items (AC-48, Node 24 on Vercel, `maxDuration`, request size) are UNVERIFIABLE here.
+
+## Checks that passed
+
+- Secrets: only `src/lib/server/config.ts` reads provider keys; only `vercelBlob.ts` reads the Blob token. Every file under `src/lib/server/` imports `server-only`; no client file imports them. No `NEXT_PUBLIC_` secret. /api/config returns no key. Provider errors are logged as kind, provider, reason and ms only; route error messages are fixed strings. No real key in tracked files.
+- Input validation: every JSON route validates with zod; AD-2 (unknown staff, situation, persona: 400), AD-3 (PATCH only on owner situations with no personas, one per difficulty), AD-4 (draft limits and unique ids), AD-10 (log limit 50, reserved fields stripped) are in place. `result`, `feedback` and `scoringSource` are never taken from the client.
+- Storage: atomic temp-file-and-rename write, in-process lock, lazy seeding, health 500 with `"db":"error"`, private Blob access with `useCache: false` (AD-12).
+- Spec 2.9: all 13 routes export `runtime = "nodejs"` and `dynamic = "force-dynamic"`; Flow 1 routes export `maxDuration = 35`; server timeouts 8 s and 30 s, client 9 s and 31 s (PM-54).
+- Docker files match spec 2.11 with `node:24-alpine`; README matches spec 8 except Node 24 (Q-A1); `.env.example`, `.gitignore`, `.dockerignore` match.
+- PM-44 (sim env), PM-45 (LLM counters in engine state), PM-53 (blank confirm turn), PM-54 (31 s) are implemented.
+- No em-dash or emoji in `src/` or README.md (AC-8).

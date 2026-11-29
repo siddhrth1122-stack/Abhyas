@@ -12,7 +12,7 @@ No source code was edited. `npm test` (Node 24) was run: 21 files, 190 tests, al
 
 ## Verdict
 
-**CHANGES REQUIRED**
+**CHANGES REQUIRED** (initial review; superseded by the final verdict at the end: APPROVED after fix round 1)
 
 One reproduced logic error in the P0 call flow (B-1). Everything else is non-blocking.
 
@@ -87,3 +87,29 @@ One reproduced logic error in the P0 call flow (B-1). Everything else is non-blo
 - Docker files match spec 2.11 with `node:24-alpine`; README matches spec 8 except Node 24 (Q-A1); `.env.example`, `.gitignore`, `.dockerignore` match.
 - PM-44 (sim env), PM-45 (LLM counters in engine state), PM-53 (blank confirm turn), PM-54 (31 s) are implemented.
 - No em-dash or emoji in `src/` or README.md (AC-8).
+
+## Fix round 1 review
+
+Scope: `git diff bcc3447 HEAD` (without build-notes.md), commit 83817f8 merged as 9085f29, checked against B-1 and spec-clarifications.md section 9 (PM-58 to PM-62). `npm test`: 22 files, 202 tests, all pass. I re-ran my B-1 reproduction from a scratch folder. After the interrupt, `pttHeld` is now false, and the next PTT_DOWN emits `startRecognizer`.
+
+| Item | Change | Result |
+|---|---|---|
+| B-1 | `callMachine.ts:314` sets `pttHeld = false` in `finaliseTurn`, with a new test in `tests/callMachine.test.ts` | Fixed. The repro now gives `startRecognizer` and the silence counter runs again |
+| PM-58 (N-1) | `llmScoring.ts` `composeLlmFeedbackDeva` fills the 4.12 Hinglish Devanagari template A from the `*_devanagari` slots, and gives null when a slot is empty. The `/api/attempts` response adds `feedbackTts`, which is not stored. `page.tsx:584` uses it first, otherwise the old path | Meets PM-58. When there is no miss (template B) or the LLM text is not used, the shared template TTS is used as before. That is correct |
+| PM-59 (N-2) | `db.ts` `reasonOf`: `SyntaxError` gives `invalid_json`, otherwise the error code or the error name. The message is never logged | Meets PM-59 and D-24 |
+| PM-60 (N-3) | TAP_END in `idle` or `error`: cancel speech, stop the recogniser and timers, no `saveAttempt`. Then `page.tsx` `end()` calls `onLeave` to go to S4. Tests cover idle, error, and listening (which still saves) | Meets PM-60 and PM-4 |
+| PM-61 (N-4) | The `ended` check now comes before the error branch. `recognizer_error` and `mic_denied` are still logged in `recognizer.ts` | Meets PM-61 |
+
+Extra item that was not asked for: `composeLlmFeedbackDeva` returns null when the Devanagari text contains an AC-33 term. Then the coach speaks the saved Roman text, as before PM-58. I judge this **acceptable**:
+- AC-33 and 4.12 say feedback never mentions these terms, and the spoken form is feedback too.
+- The shown Roman text already gets the same check (5.2).
+- It falls back to an existing path. It adds no new state, field or copy.
+
+It should be named in the commit or build notes as outside PM-58.
+
+New NON-BLOCKING item:
+- F-1 `src/app/practice/page.tsx:429-433`: `end()` decides whether to leave from the rendered `state.name`, not from the machine's current state. There is a tiny window where CALL_START has been dispatched but the screen has not re-rendered yet. A tap in that window sends TAP_END, which then saves and ends normally, but the page has already gone to S4. The attempt is then lost, because the save runs on S7. This is harmless in practice. Suggested fix: decide from the state after the dispatch (for example `send` returns the new state, or read `stateRef`).
+
+## Final verdict
+
+**APPROVED**. B-1 is fixed, PM-58 to PM-61 are implemented with tests, and the extra AC-33 filter is acceptable. No BLOCKING items remain. The open NON-BLOCKING items are N-5 to N-8 (no change per PM-62 and section 9) and F-1.

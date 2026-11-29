@@ -1414,3 +1414,109 @@ Not changed: spec.md, design.md, README.md, `src/lib/copy.ts`, `src/lib/lang.ts`
 5. R-1: if AC-64 fails, a reload of the O2 screen used Hinglish even when English was chosen. PM-73 fixes that.
 6. Known wording limit (spec 3.5, not changed): in English the spoken prompts still say "Say 'Haan'" and "Say 'Teeno rakho'". Saying "yes" or "keep all", or tapping the buttons, also works.
 7. Confirm or change PM-71 to PM-74.
+
+---
+
+## 14. PM decision: mic delay after app speech
+
+Made on 29 November 2026 at the user's request (passed on by the main session). The user tested a live staff call and reports: when the guest's (or app's or coach's) reply text arrives, the browser starts speaking about 1 second later, by then the staff mic is already open, the recogniser hears the app's own speech as staff input, and the staff cannot use the turn. The user's fix: after each speaker finishes (guest, app or coach), wait 2 seconds before the staff mic opens. spec.md and the code are not edited by this section. No copy keys, screens, states, endpoints, log events, error codes, response fields or stored fields are added. The user decided the 2 s delay (U-6). New PM decisions PM-75 to PM-78 are proposals until the user confirms them (as AS-C6). BUILD uses them.
+
+### 14.1 Assumptions
+
+- AS-C51: AS-C1, AS-C2, AS-C4, AS-C12, AS-C22 and AS-C23 apply unchanged. Sections 4 to 12 of this file take precedence over spec.md where they differ. There is no section 13 in this file at the time of writing.
+- AS-C52: Sources read: spec.md 4.1 to 4.4 and D-14 to D-18; this file searched for the mic, guard, PM-4, PM-12 and PM-43 rules only. Code read only: `src/lib/call/callMachine.ts`, `src/lib/call/useCall.ts`, `src/lib/voice/synth.ts`, `src/lib/voice/recognizer.ts`, `src/lib/voice/simFeed.ts`, the `say` and `listen` lines of `src/app/practice/page.tsx` (S5, S7) and `src/app/owner/new/page.tsx` (O2), and the harness and AC-24 test in `tests/callMachine.test.ts`, the `say` helper, the overlap check and SIM-5 in `sim/sim.spec.ts`. The PM ran no code or tests and did not open the live app.
+- AS-C53: The report does not say whether the "Using headphones" toggle was on, which device and browser were used, or whether premium TTS was set. These change the cause (14.2), so they are item 1 in 14.7.
+- AS-C54: Chrome speech synthesis can fire an utterance's `end` or `error` event before its audio has finished, and its audio can reach the speaker later than the event. This is general browser behaviour reported for Chrome. It was not checked against browser docs or real hardware here (B-4 style).
+
+### 14.2 Likely causes, from the code (none reproduced on real hardware)
+
+| # | Path | What the code does | Verdict |
+|---|---|---|---|
+| C-1 | Mic open while the LLM reply is pending | `finaliseTurn` stops the recogniser; `thinking` never starts it; `speak()` stops it again (headphones off). | Not a cause with headphones off. With premium STT on, the `TurnRecorder` keeps a `getUserMedia` stream for the whole call, so the browser's own mic icon stays on; the recorder is paused and feeds nothing to the recogniser. |
+| C-2 | Headphones toggle on, with speakers | `speak()` starts the recogniser at once when `headphones` is on (D-17, AC-26), that is during the premium TTS fetch and the speech. A result while `speaking` cuts the guest (4.3 H-on row). | Matches the report exactly if the toggle was on. The 2 s delay does not change this path (PM-77). Item 1 in 14.7. |
+| C-3 | Early `end` or `error` event | `speak()` in `synth.ts` resolves after the last utterance's `onend` or `onerror`, with no check of `speechSynthesis.speaking` or `.pending`. `speak()` also calls `cancel()` just before `speechSynthesis.speak()`. If Chrome fires `error` (for example after that cancel) or `end` before the audio plays, SPEECH_DONE comes early and the mic opens 300 ms later while the voice starts or is still playing. | Suspected. Matches "speech starts about 1 s later and the mic is already open" with network voices. Reproduced in the sim by a quirk (SIM-6), not in real Chrome. |
+| C-4 | Audio tail after the event | The guard is 300 ms. Output latency (Bluetooth), voice buffering and room echo can be longer. | Suspected. Fixed by the 2,000 ms guard. |
+| C-5 | Premium TTS fetch delay | With headphones off the machine is in `speaking` from REPLY_READY, recogniser stopped, during the fetch. HTMLAudioElement `ended` gives SPEECH_DONE. | Not a cause with headphones off. Same as C-2 with headphones on. |
+| C-6 | Recogniser restart | `recognizer.ts` restarts on `onend` only while `wanted`; `stop()` clears `wanted`. A late SPEECH_DONE of an older line is dropped by `speakId` (S6) and `token` (S5, S7, O2). | Not a cause. But `listening` accepts STT_RESULT and speech events at once after SPEECH_DONE, so a stray event in the guard would start a turn; PM-76 closes this. |
+
+### 14.3 Decisions
+
+U-6 (user decision): after a guest, app or coach line finishes, the staff mic opens 2 seconds later. This applies on S5, S6, S7 and O2.
+
+PM-75 "Really finished" (amends 4.2, `speak()` resolution). `speak()` resolves only when both hold: the last utterance's `end` or `error` event has fired, and `speechSynthesis.speaking` and `speechSynthesis.pending` are both false. The state is checked at once after the event, then every `SPEECH_IDLE_POLL_MS` = 100 ms, for at most `SPEECH_IDLE_MAX_MS` = 15,000 ms after the event (then it resolves anyway, so the mic cannot stay closed for ever if Chrome reports `speaking` wrongly). `cancel()` still resolves it at once (4.2, PM-12). The premium audio path is unchanged (`ended`). Basis: U-6; AS-C54; C-3. PM decision: the poll and the cap (one sentence of up to about 25 words takes under 15 s).
+
+PM-76 The guard (amends 4.3, 4.4, D-17, AC-24, PM-12 step 4). With headphones off:
+- The mic guard is 2,000 ms, counted from SPEECH_DONE (which, after PM-75, is the real end). It applies after every line that ends normally: opening, reply, nudge and unclear line on S6; briefing on S5; coach feedback and every replay (PM-12) on S7; every prompt and read-back on O2.
+- Constants (existing names kept, rule 3; values change from 300 to 2000): `TIMINGS.micGuardMs` in `src/lib/call/callMachine.ts` (S6), `MIC_GUARD_MS` in `src/app/practice/page.tsx` (S5, S7), `MIC_GUARD_MS` in `src/app/owner/new/page.tsx` (O2).
+- S6 machine: new context field `micGuard: boolean` (false at start). SPEECH_DONE in `speaking` or `unclear` with headphones off sets `micGuard = true` and sets MIC_GUARD, in push-to-talk mode too. MIC_GUARD sets `micGuard = false` and `currentTurn.startedAt`, then starts the recogniser if push-to-talk is off, or if it is on and the button is held. Every `speak` clears `micGuard` and MIC_GUARD.
+- While `micGuard` is true in `listening`: STT_RESULT, REC_SPEECH_START and REC_SPEECH_END are ignored (C-6).
+- Basis: U-6; D-17; C-3, C-4, C-6. PM decision: one flag in the machine instead of a new state (no new state, AS-C2).
+
+PM-77 What the other rules do during the guard (S6):
+- Silence (D-14, 20 s rule): the guard is not silent listening. `updateSilence` also requires `micGuard` false, in both modes. So the nudge comes 8,000 ms after the mic opens (10,000 ms after the speech end) and the pause when 20,000 ms of listening have been counted, guard times excluded.
+- Push-to-talk: PTT_DOWN in the guard sets `pttHeld` and does not start the recogniser; it starts when the guard ends if the button is still held. PTT_UP in the guard (recogniser never started for that press) clears `pttHeld` and does nothing else: no turn end, no unclear turn, `unclearStreak` unchanged.
+- Unclear rule (4.5): unchanged. The unclear line gets the guard like any line, so its own echo cannot make a new unclear turn.
+- Tap on the guest bubble (cut) and the headphones-on cut: unchanged. A cut is not a finished line: the mic opens at once (4.4 "Tap guest bubble to listening under 500 ms" stays). A tap after the line has ended (in the guard) does nothing, as today in `listening`.
+- "Yeh nahi bola" (TAP_UNDO): during speech, unchanged (cancel, mic at once, D-16). In the guard, the guard keeps running and the mic opens at its end.
+- Headphones on: unchanged (no guard; the mic runs during speech, D-17, AC-26). C-2 is not fixed by this.
+- 4:00 limit: the guard counts as call time. CALL_TIMER in the guard ends the call (`timeout`) and the recogniser never starts.
+- Hard interruption and turn end: unchanged (they count from staff results).
+- S5, S7, O2: the 30 s command window and the O2 listening rules start when the mic opens, as today. The screen shows its current `speaking` state during the guard (S6 shows `listening` with the mic indicator off, which follows `recRunning`). No copy change.
+
+PM-78 Timings in 4.4. Only this row changes: "Guard before mic restart after app speech | 300 ms" becomes "2,000 ms after the speech has really finished (4.2, PM-75); not counted as silent listening". Every other 4.4 row is unchanged. 4.15 SIM-5 and PM-43: the nudge check becomes "more than 9,000 ms and less than 12,000 ms after the voice state returns to listening".
+
+### 14.4 Acceptance criteria and tests
+
+Test-only sim additions (sim builds only, D-42, like `overlaps`, PM-42), in `src/lib/voice/simFeed.ts`:
+- `timeline: { ev: "rec_start" | "rec_end" | "utt_start" | "utt_end"; t: number }[]`, `t` = `performance.now()`: `rec_start` when a session becomes running, `rec_end` when it ends, `utt_start` when an utterance starts playing, `utt_end` when it stops playing (end or cancel).
+- `quirks: { earlyEndMs: number; errorFirst: boolean }`, default `{ earlyEndMs: 0, errorFirst: false }`. `earlyEndMs`: the utterance's `onend` fires that many ms before it stops playing (`speaking` stays true and `utt_end` is logged at the real end). `errorFirst`: the utterance fires `onerror` before `onstart`, then still plays to its end without `onend`.
+
+Fake-clock machine tests, `tests/callMachine.test.ts` (headphones off unless stated; S = time of SPEECH_DONE):
+- AC-66 (amends AC-24): for the opening, two replies, the nudge and an unclear line, every `startRecognizer` is exactly `TIMINGS.micGuardMs` = 2000 after S: `recOn` false at S + 1999, true at S + 2000.
+- AC-67 Stray input in the guard: STT_RESULT at S + 1000 leaves `firstResultAt` null; no `turn_end` by S + 3200; a result at S + 2100 starts the turn as usual.
+- AC-68 Silence: with no result, `silence_nudge` is logged at S + 10,000 and not at S + 9,999. After the nudge ends at S2, the state is `paused` at S2 + 14,000 and not at S2 + 13,999. In push-to-talk mode (button not held), the nudge is also at S + 10,000.
+- AC-69 Push-to-talk: PTT_DOWN at S + 500, held: no `startRecognizer` before S + 2000, one at S + 2000. PTT_DOWN at S + 500 and PTT_UP at S + 900: no `turn_end`, no `unclear_turn`, `unclearStreak` unchanged, no `startRecognizer`.
+- AC-70 Cuts: TAP_GUEST_BUBBLE in `speaking` gives `startRecognizer` at the same time; TAP_UNDO in `speaking` gives `startRecognizer` at the same time; TAP_UNDO at S + 500 gives no `startRecognizer` before S + 2000 and one at S + 2000. Headphones on: AC-26 unchanged.
+- AC-71 Call limit: CALL_START at 0, opening SPEECH_DONE at 239,000; at 240,000 the state is `ended` with `timeout` and no `startRecognizer` follows 239,000.
+
+Synth unit test, new file `tests/synth.test.ts` (fake timers, stub `window.speechSynthesis` with settable `speaking` and `pending`, stub `SpeechSynthesisUtterance`, a voice list with a hi voice):
+- AC-72 PM-75: (a) `onend` fires with `speaking` still true; `speaking` goes false 1,500 ms later: the promise is unresolved at 1,400 ms and resolved by 1,600 ms. (b) Same with `onerror` before `onstart`. (c) `speaking` stays true: resolved at 15,000 ms after the event, not at 14,900. (d) `cancel()` during the wait resolves it at once. (e) `speaking` and `pending` false at the event: resolved without waiting a poll.
+
+Sim tests, `sim/sim.spec.ts` (`npm run test:sim`, demo mode, PM-44):
+- AC-73 Gap check, added to the common checks of SIM-1 to SIM-5 (S5, S6, S7): for every `rec_start` with an earlier `utt_end`, `rec_start.t - (latest utt_end.t)` is at least 2,000 and at most 3,000 ms. Exempt: a `rec_start` within 500 ms after a test click on the guest bubble or `call.undo` (the test records the click time). The existing `overlaps` = 0 check stays.
+- AC-74 SIM-5 nudge bound per PM-78 (more than 9,000, less than 12,000 ms). The pause check (at least 20,000 ms) is unchanged.
+- AC-75 SIM-6 Chrome quirks (reproduction of C-3): the SIM-1 run twice, once with `quirks.earlyEndMs = 1500` and once with `quirks.errorFirst = true`, set by `page.evaluate` after the briefing screen opens and before "shuru karo". Pass if `overlaps` = 0 and AC-73 holds. Expected before the change: `overlaps` above 0.
+- AC-76 O2: with `/api/config` routed to `features.ownerFlow: true` (as AC-62 step 1), open /owner/new, wait for `data-voice-state="listening"`: the first `rec_start` is at least 2,000 ms after the prompt's last `utt_end`, and `overlaps` = 0.
+- AC-77 No additions: the diff shows no change to `src/lib/copy.ts`, `src/lib/voice/recognizer.ts`, `src/lib/call/useCall.ts`, the 2.10 event names or the 2.5 types; `window.__abhyaasSim` is undefined in the Docker build (AC-52).
+
+UNVERIFIABLE here (needs a real microphone and speaker): whether Chrome really fires the events early (C-3) on the user's device, whether 2,000 ms covers the user's speaker latency and room echo (C-4), and whether the reported bug is C-2. The sim only proves the timing rules. Item 2 in 14.7.
+
+### 14.5 Build list (file by file, in order)
+
+1. `src/lib/voice/simFeed.ts`: `timeline` and `quirks` (14.4). Nothing else changes.
+2. `sim/sim.spec.ts`: AC-73 in the common checks, AC-74 bound, new tests AC-75 and AC-76.
+3. `tests/callMachine.test.ts`: every `advance(300)` that waits for the mic guard (harness `open()` and `staffTurn()`, and the tests that use 300 after `speechDone`) becomes `advance(TIMINGS.micGuardMs)`; AC-24 becomes AC-66; add AC-67 to AC-71.
+4. `tests/synth.test.ts` (new): AC-72.
+5. Run `npm test` and `npm run test:sim` and record the failures (rule 5). Expected: AC-66 to AC-76 fail; AC-75 shows `overlaps` above 0.
+6. `src/lib/voice/synth.ts`: PM-75 (`SPEECH_IDLE_POLL_MS`, `SPEECH_IDLE_MAX_MS`, the idle wait at the end of the browser-voice path of `speak()`, registered as `pending` so `cancel()` resolves it).
+7. `src/lib/call/callMachine.ts`: `micGuardMs: 2000`; `micGuard` field; PM-76 and PM-77 rules.
+8. `src/app/practice/page.tsx`: `MIC_GUARD_MS = 2000`, comment citing 14.3.
+9. `src/app/owner/new/page.tsx`: `MIC_GUARD_MS = 2000`, comment citing 14.3.
+10. Re-run `npm test`, `npm run test:sim` and `npm run build` (all pass). Commit locally (AS-C12).
+
+Not changed: `src/lib/call/useCall.ts`, `src/lib/voice/recognizer.ts`, `src/lib/copy.ts`, spec.md, README.md.
+
+### 14.6 Spec text amended by this section
+
+- D-17 and AC-24: "300 ms" becomes "2,000 ms after the speech has really finished (PM-75)".
+- 4.3 row "speaking | SPEECH_DONE | otherwise": "after 300 ms" becomes "after `micGuardMs` (2,000 ms)", plus PM-76 and PM-77.
+- 4.4 one row (PM-78). PM-12 step 4 and PM-43: 300 ms becomes 2,000 ms.
+
+### 14.7 Items for the user
+
+1. Please tell us: was "Using headphones" on during your test, which device and browser did you use (desktop Chrome or Android, built-in speaker or Bluetooth), and was premium voice set? If the toggle was on while you used a speaker, the mic is open during guest speech by design and the 2 s delay does not change that (C-2). Turn it off when not using headphones.
+2. Real-device check needed: the fix is proven only in the sim. Please test one call, the briefing, the scorecard and the owner flow on your device and say if 2 s is enough.
+3. Each turn now has 2 s of quiet before the mic opens. The silence nudge now comes about 10 s after the guest stops speaking (8 s after the mic opens).
+4. Cutting the guest by a tap (or "Yeh nahi bola" during speech) still opens the mic at once. Say if you want the 2 s there too.
+5. In push-to-talk, a press within 2 s after the guest stops starts recording when the 2 s end; a press and release inside the 2 s is ignored.
+6. Confirm or change PM-75 to PM-78, including the 15 s cap.

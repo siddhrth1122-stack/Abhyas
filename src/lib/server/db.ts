@@ -45,10 +45,18 @@ async function writeStore(storage: Storage, db: Db): Promise<void> {
   }
 }
 
+// spec-clarifications 11.6 (PM-69): seed situations missing by id are added at the end, in seed order, in memory.
+// Nothing stored is changed or removed; they are stored by the next normal write.
+function withMissingSeed(db: Db): Db {
+  const have = new Set(db.situations.map((s) => s.id));
+  for (const s of createSeedDb().situations) if (!have.has(s.id)) db.situations.push(s);
+  return db;
+}
+
 // Inside the lock: return the stored db, writing the seed first if nothing is stored.
 async function loadOrSeed(storage: Storage): Promise<Db> {
   const existing = await readStore(storage);
-  if (existing) return existing;
+  if (existing) return withMissingSeed(existing);
   const seeded = createSeedDb();
   await writeStore(storage, seeded);
   log("info", "db_seeded", { storage: storage.name, path: storage.name === "file" ? fileDbPath() : "abhyaas/db.json" });
@@ -65,7 +73,7 @@ export async function ensureDb(): Promise<void> {
 export async function readDb(): Promise<Db> {
   const storage = getStorage();
   const existing = await readStore(storage);
-  if (existing) return existing;
+  if (existing) return withMissingSeed(existing);
   return withLock(() => loadOrSeed(storage));
 }
 

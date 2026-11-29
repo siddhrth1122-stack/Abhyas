@@ -92,3 +92,116 @@ describe("AC-54 interruption is not scored", () => {
     expect(b.actions).toEqual(a.actions);
   });
 });
+
+// AC-57 (spec-clarifications 11.7): scoring vectors for the six additional seed situations.
+describe("AC-57 scoring vectors (spec-clarifications 11.7)", () => {
+  const vectors: { situation: string; turns: string[]; done: number; hits: number; score: number; passed: boolean }[] = [
+    {
+      situation: "sit-noise-complaint",
+      turns: [
+        "Sorry sir, main abhi room 204 mein jaakar shor band karwata hoon",
+        "Aap chahein toh room 108 mein shift kar dete hain",
+        "मैं दस मिनट में आपको कॉल करके बताता हूँ",
+      ],
+      done: 4, hits: 0, score: 100, passed: true,
+    },
+    {
+      situation: "sit-noise-complaint",
+      turns: ["Sorry sir, main abhi room 204 mein jaakar shor band karwata hoon", "माफ़ कीजिए, थोड़ा एडजस्ट कर लीजिए"],
+      done: 2, hits: 1, score: 35, passed: false,
+    },
+    {
+      situation: "sit-room-not-as-booked",
+      turns: ["Sorry sir, main abhi aapki booking check kar leta hoon", "Aapka AC deluxe room 305 aadhe ghante mein ready ho jayega"],
+      done: 4, hits: 0, score: 100, passed: true,
+    },
+    {
+      situation: "sit-room-not-as-booked",
+      turns: ["I am sorry. Your deluxe room will be ready in 30 minutes.", "हमारी गलती नहीं है, वेबसाइट ने गलत दिखाया"],
+      done: 3, hits: 1, score: 60, passed: false,
+    },
+    {
+      situation: "sit-billing-dispute",
+      turns: ["Sorry sir, main abhi restaurant register check karta hoon", "Agar breakfast nahi hua toh 400 rupaye bill se hata dunga"],
+      done: 3, hits: 0, score: 100, passed: true,
+    },
+    {
+      situation: "sit-billing-dispute",
+      turns: ["I am sorry, let me check the records and remove the charge.", "Aapko pay karna padega, sorry"],
+      done: 3, hits: 1, score: 85, passed: true,
+    },
+    {
+      situation: "sit-billing-dispute",
+      turns: ["मैं रजिस्टर देखता हूँ, गलत हुआ तो चार्ज हटा देंगे"],
+      done: 2, hits: 0, score: 67, passed: false,
+    },
+    {
+      situation: "sit-late-no-booking",
+      turns: [
+        "Sorry sir, apna booking ID ya confirmation message dikhaiye",
+        "Chinta mat kijiye, aaj raat ke liye ek room khaali hai",
+        "Check-in ke liye Aadhaar ya koi photo ID dijiye",
+      ],
+      done: 4, hits: 0, score: 100, passed: true,
+    },
+    {
+      situation: "sit-late-no-booking",
+      turns: ["I am sorry. Could you show me your booking ID? One room is available for tonight."],
+      done: 3, hits: 0, score: 75, passed: false,
+    },
+    {
+      situation: "sit-late-no-booking",
+      turns: ["Booking nahi hai, kahin aur dekh lijiye"],
+      done: 0, hits: 1, score: 0, passed: false,
+    },
+    {
+      situation: "sit-refund-after-cancel",
+      turns: ["I am sorry. It takes 5 to 7 working days. I will share the UTR number."],
+      done: 3, hits: 0, score: 100, passed: true,
+    },
+    {
+      situation: "sit-refund-after-cancel",
+      turns: [
+        "Sorry sir, refund 3 din pehle bheja gaya hai, bank mein 5 se 7 working din lagte hain",
+        "Yeh bank se poochiye, hamara kaam nahi",
+      ],
+      done: 2, hits: 1, score: 52, passed: false,
+    },
+    {
+      situation: "sit-refund-after-cancel",
+      turns: ["Main aapko reference number abhi WhatsApp kar deta hoon"],
+      done: 1, hits: 0, score: 33, passed: false,
+    },
+    {
+      situation: "sit-walkin-full",
+      turns: [
+        "Sorry sir, aaj raat saare room full hain",
+        "5 minute door ek achha guesthouse hai, main unhe call karke room confirm karta hoon",
+        "कल के लिए हमारे पास कमरा है",
+      ],
+      done: 4, hits: 0, score: 100, passed: true,
+    },
+    {
+      situation: "sit-walkin-full",
+      turns: ["I am sorry, we are full. There is a guesthouse nearby, I will call them for you."],
+      done: 3, hits: 0, score: 75, passed: false,
+    },
+    {
+      situation: "sit-walkin-full",
+      turns: ["Sorry, nothing we can do. Try tomorrow."],
+      done: 2, hits: 1, score: 35, passed: false,
+    },
+  ];
+  for (const v of vectors) {
+    it(`${v.situation}: ${v.done} done, ${v.hits} banned -> ${v.score}`, () => {
+      const s = seedDb.situations.find((x) => x.id === v.situation);
+      expect(s).toBeDefined();
+      n = 0;
+      const r = scoreAttempt(v.turns.map((t) => staff(t)), s!);
+      expect(r.score).toBe(v.score);
+      expect(r.passed).toBe(v.passed);
+      expect(r.actions.filter((a) => a.done).length).toBe(v.done);
+      expect(r.banned.length).toBe(v.hits);
+    });
+  }
+});

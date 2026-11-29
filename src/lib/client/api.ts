@@ -35,6 +35,6 @@ export function postJson<T>(url: string, body: unknown, timeoutMs = 10000): Prom
 // POST /api/attempts request body (spec 2.9).
 export type AttemptInput = Omit<Attempt, "id" | "result" | "feedback" | "scoringSource">;
 
-export function saveAttempt(input: AttemptInput): Promise<{ attempt: Attempt }> {
-  return postJson<{ attempt: Attempt }>("/api/attempts", input, SCORING_CLIENT_TIMEOUT_MS);
+export function saveAttempt(input: AttemptInput): Promise<{ attempt: Attempt; feedbackTts: string | null }> {
+  return postJson<{ attempt: Attempt; feedbackTts: string | null }>("/api/attempts", input, SCORING_CLIENT_TIMEOUT_MS);
 }

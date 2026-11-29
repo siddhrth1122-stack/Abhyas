@@ -251,6 +251,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
         llmGuest={config.features.llmGuest}
         premiumStt={config.features.premiumStt}
         noHindi={noHindiOn === "call"}
+        onLeave={() => router.push(s4Url)}
         onEnded={(call) => {
           setEnded(call);
           setPhase("result");
@@ -385,12 +386,12 @@ const STATUS: Partial<Record<CallState["name"], "call.speaking" | "call.listenin
 };
 
 // S6 Call. A retry after a fatal error starts a new call (machine `error` has no exit, 4.3).
-function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void }) {
+function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void }) {
   const [run, setRun] = useState(0);
   return <CallRun key={run} {...props} onRestart={() => setRun((n) => n + 1)} />;
 }
 
-function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHindi, onEnded, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onRestart: () => void }) {
+function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHindi, onEnded, onLeave, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void; onRestart: () => void }) {
   const headphones = useMemo(() => readHeadphones(), []);
   const callId = useMemo(() => `call_${Math.random().toString(36).slice(2, 10)}`, []);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -425,7 +426,11 @@ function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHin
   }, []);
 
   const isEnded = state.name === "ended";
-  const end = () => !isEnded && send({ type: "TAP_END" }); // End and Peeche (PM-1)
+  const end = () => {
+    if (isEnded) return;
+    send({ type: "TAP_END" }); // End and Peeche (PM-1)
+    if (state.name === "idle" || state.name === "error") onLeave(); // PM-60: nothing saved, back to S4
+  };
 
   const items: CaptionItem[] = [];
   const undo = canUndo(state);
@@ -573,9 +578,11 @@ function ResultScreen({
     void (async () => {
       let next: { result: Result; text: string; tts: string; failed: boolean };
       try {
-        const { attempt } = await saveAttempt(input);
+        const { attempt, feedbackTts } = await saveAttempt(input);
         const local = buildFeedback(attempt.result, situation, lang, { noCountedTurns });
-        next = { result: attempt.result, text: attempt.feedback.text, tts: local.text === attempt.feedback.text ? local.ttsText : attempt.feedback.text, failed: false };
+        // PM-58: LLM-scored Hinglish feedback comes with its Devanagari form for a hi voice.
+        const tts = feedbackTts ?? (local.text === attempt.feedback.text ? local.ttsText : attempt.feedback.text);
+        next = { result: attempt.result, text: attempt.feedback.text, tts, failed: false };
       } catch (err) {
         // D-33: client keyword scoring with the same shared module (PM-32 for template C).
         const result = scoreAttempt(turns, situation);

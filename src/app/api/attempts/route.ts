@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       endReason: attempt.endReason,
       turns: attempt.turns.length,
     });
-    return Response.json({ attempt });
+    return Response.json({ attempt, feedbackTts: scored.feedbackTts }); // PM-58: not stored
   } catch {
     return error(500, "internal", "Could not save the attempt.");
   }

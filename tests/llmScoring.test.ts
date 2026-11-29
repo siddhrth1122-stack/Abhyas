@@ -160,6 +160,28 @@ describe("scoreOnServer", () => {
   });
 });
 
+describe("PM-58 Devanagari feedback for LLM-scored Hinglish", () => {
+  it("fills the Hinglish Devanagari frame of template A from the *_devanagari slots", async () => {
+    const out = await scoreOnServer(turns, situation, "hinglish", fakeLlm(llmOut()));
+    expect(out.feedbackTts).toContain("आपने माफ़ी माँगी, पर सही समय नहीं बताया। ऐसे बोलिए: 'सर, आपका रूम ठीक 2 बजे रेडी होगा।'");
+    expect(out.feedbackTts).toContain(`आपका स्कोर ${out.result.score} है। पास के लिए 80 चाहिए।`);
+  });
+
+  it("is null when a Devanagari slot is null or empty", async () => {
+    for (const v of [null, " "]) {
+      const out = await scoreOnServer(turns, situation, "hinglish", fakeLlm(llmOut({ feedback: { ...goodFeedback, biggest_miss_devanagari: v } })));
+      expect(out.scoringSource).toBe("llm");
+      expect(out.feedbackTts).toBeNull();
+    }
+  });
+
+  it("is null for keyword scoring, Hindi and English", async () => {
+    expect((await scoreOnServer(turns, situation, "hinglish", null)).feedbackTts).toBeNull();
+    expect((await scoreOnServer(turns, situation, "hi", fakeLlm(llmOut()))).feedbackTts).toBeNull();
+    expect((await scoreOnServer(turns, situation, "en", fakeLlm(llmOut()))).feedbackTts).toBeNull();
+  });
+});
+
 describe("AC-33 prompt 5.2", () => {
   it("contains the instruction not to comment on accent, pronunciation, grammar or fluency", () => {
     const p = buildScoringPrompt({ situation, lang: "hi", counted: [] });

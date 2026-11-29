@@ -311,6 +311,7 @@ class Draft {
     const s = this.s;
     const ct = s.currentTurn;
     this.stopRec();
+    s.pttHeld = false; // review B-1: the hold ends with the turn (also on the Hard interrupt path)
     this.clearTimer("TURN_END_TIMER");
     this.clearTimer("SPEECH_END_EMPTY");
     this.clearTimer("HARD_INTERRUPT");
@@ -400,6 +401,7 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
   const now = ev.now;
 
   // Transitions that apply in many states.
+  if (s.name === "ended") return { state, effects: [] }; // PM-61: ended is final, also for late errors
   if (ev.type === "MIC_DENIED" || ev.type === "FATAL_ERROR") {
     d.fx.push({ type: "cancelSpeech" });
     d.stopRec();
@@ -412,8 +414,15 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
     s.error = ev.type === "MIC_DENIED" ? "mic" : ev.kind;
     return d.done();
   }
-  if (s.name === "ended") return { state, effects: [] };
   if (ev.type === "TAP_END") {
+    if (s.name === "idle" || s.name === "error") {
+      // PM-60: before CALL_START or after an error nothing is saved; stop everything, the page goes to S4.
+      d.fx.push({ type: "cancelSpeech" });
+      d.stopRec();
+      d.stopCallTimer();
+      for (const t of ALL_TIMERS) d.clearTimer(t);
+      return d.done();
+    }
     d.end("end_button", true);
     return d.done();
   }

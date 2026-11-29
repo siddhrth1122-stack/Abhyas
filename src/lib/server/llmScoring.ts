@@ -29,7 +29,8 @@ const CallScore = z.object({
 });
 type CallScore = z.infer<typeof CallScore>;
 
-export type ServerScore = { result: Result; feedbackText: string; scoringSource: Attempt["scoringSource"] };
+// `feedbackTts` (PM-58): the Hinglish Devanagari form of LLM feedback for the coach; null otherwise. Not stored.
+export type ServerScore = { result: Result; feedbackText: string; feedbackTts: string | null; scoringSource: Attempt["scoringSource"] };
 
 function invalid(message: string): never {
   throw new ProviderError("invalid_json", message);
@@ -104,11 +105,23 @@ export function composeLlmFeedback(result: Result, situation: Situation, lang: L
   return text;
 }
 
+// PM-58: template A's Hinglish Devanagari frame (4.12) from the `*_devanagari` slots. Null when any slot is
+// null or empty, or when the shown text is not the LLM template A text.
+export function composeLlmFeedbackDeva(result: Result, fb: CallScore["feedback"]): string | null {
+  const praise = (fb.well_done_devanagari ?? "").trim().replace(/[.!।]+$/, "");
+  const miss = (fb.biggest_miss_devanagari ?? "").trim().replace(/[.!।]+$/, "");
+  const line = (fb.better_line_devanagari ?? "").trim();
+  if (praise === "" || miss === "" || line === "") return null;
+  const pass = result.passed ? passSentence.hinglishDeva : failSentence.hinglishDeva;
+  const text = fill(templateA.hinglishDeva, { praise, miss, line, score: result.score, pass });
+  return hasForbiddenTerm(text) ? null : text; // AC-33 also for the spoken form
+}
+
 function keywordScore(turns: Turn[], situation: Situation, lang: Lang): ServerScore {
   const result = scoreAttempt(turns, situation);
   // G3-Q2, PM-32: template C when there are no counted staff turns.
   const fb = buildFeedback(result, situation, lang, { noCountedTurns: countedTurns(turns).length === 0 });
-  return { result, feedbackText: fb.text, scoringSource: "keyword" };
+  return { result, feedbackText: fb.text, feedbackTts: null, scoringSource: "keyword" };
 }
 
 // Keyword scoring when `llm` is null (LLM inactive); otherwise LLM scoring with keyword fallback.
@@ -123,10 +136,12 @@ export async function scoreOnServer(turns: Turn[], situation: Situation, lang: L
     if (!parsed.success) invalid("Score does not match the schema.");
     const result = toResult(parsed.data, situation, counted);
     const noCounted = counted.length === 0;
-    const text =
-      composeLlmFeedback(result, situation, lang, parsed.data.feedback, noCounted) ??
-      buildFeedback(result, situation, lang, { noCountedTurns: noCounted }).text;
-    return { result, feedbackText: text, scoringSource: "llm" };
+    const llmText = composeLlmFeedback(result, situation, lang, parsed.data.feedback, noCounted);
+    const text = llmText ?? buildFeedback(result, situation, lang, { noCountedTurns: noCounted }).text;
+    const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done);
+    const feedbackTts =
+      lang === "hinglish" && llmText !== null && !noCounted && missExists ? composeLlmFeedbackDeva(result, parsed.data.feedback) : null;
+    return { result, feedbackText: text, feedbackTts, scoringSource: "llm" };
   } catch (err) {
     logProviderFallback("llm_scoring", llm.name, fallbackReason(err), Date.now() - started);
     return keywordScore(turns, situation, lang);

@@ -8,6 +8,7 @@ import type { Attempt } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
 // POST and GET /api/attempts (spec 2.9, D-33, arch 5.2, AD-2, AD-8).
 // `result`, `feedback` and `scoringSource` are computed here, never taken from the client.

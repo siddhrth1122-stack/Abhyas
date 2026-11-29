@@ -5,6 +5,7 @@ import { llmGuestReply } from "../../../../lib/server/llmGuest";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
 // POST /api/guest/reply (spec 2.9, 5.1, D-34; arch 5.2, AD-2, AD-6). The client falls back to the keyless
 // line on any non-200 response (4.3 last note).

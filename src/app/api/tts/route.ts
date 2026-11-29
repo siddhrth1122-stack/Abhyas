@@ -5,6 +5,7 @@ import { fallbackReason, logProviderFallback, TimeoutError, withTimeout } from "
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
 // POST /api/tts (spec 2.9, D-21; architecture 5.2, AD-7). Returns the audio bytes with the provider's
 // Content-Type. Every adapter failure or timeout logs `provider_fallback` kind tts; the client speaks the same

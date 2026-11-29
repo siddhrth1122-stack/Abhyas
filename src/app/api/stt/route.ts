@@ -4,6 +4,7 @@ import { fallbackReason, logProviderFallback, TimeoutError, withTimeout } from "
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
 // POST /api/stt (spec 2.9, D-27, D-21; architecture 5.2). Multipart `audio` (webm or ogg) and `lang`.
 // Every adapter failure or timeout logs `provider_fallback` kind stt; the client keeps the browser transcript.

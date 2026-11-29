@@ -12,7 +12,7 @@ You need Docker and Google Chrome.
 
 ```
 git clone <this repo>
-cd abhyaas
+cd Abhyas
 docker compose up --build
 ```
 

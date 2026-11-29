@@ -278,3 +278,18 @@ Each was reproduced first, then fixed, then the same reproduction re-run (rule 5
 
 - `npm test`: 187 tests pass (8 new in tests/storage.test.ts: vercel-blob adapter against an in-memory fake of `put` and `get`, adapter choice, health with no token). `tsc --noEmit` clean. `npm run build` passes.
 - AC-51 (vercel-blob part): PASS against the fake SDK. AC-48: UNVERIFIABLE (no deployment, A-20). Docker re-run of AC-1 to AC-6 not done here (B-1).
+
+## PM-40 to PM-57 follow-ups
+
+Only the CORRECTED items of spec-clarifications.md section 8 (8.8) are changed. The APPROVED items (PM-40 to PM-43, PM-46 to PM-52, PM-55 to PM-57, G6-Q3, G7-Q3, G7-Q6, G8-Q1, G8-Q2, G8-Q4, G8-Q6, G9-Q1, G9-Q5, G10-Q4, G10-Q6 to Q8) confirm what was built and need no code change.
+
+### Notes
+
+- PM-44: `playwright.config.ts` `webServer.env` also sets `STT_PROVIDER=browser`, `TTS_PROVIDER=browser`, `LLM_PROVIDER=none`, `STORAGE=file`. Reproduced first: sim build, scratch `.env` with `LLM_PROVIDER=openai`, `LLM_MODEL=x`, `OPENAI_API_KEY=x`; `next start` with only `NEXT_PUBLIC_SIM_SPEECH=1` gave GET /api/config `"mode":"keyed"`, with the four added values `"mode":"demo"` (confirms AS-C27). Re-run: `npm run test:sim` with that `.env` present: SIM-1 to SIM-5 pass. The scratch `.env` was deleted and not committed.
+- PM-45: REPLY_READY takes an optional `llmKind` (`LlmReplyKind`, now defined in `callMachine.ts` and re-exported from `useCall.ts`). With `reply`, the machine pushes the engine state to `engineHistory` and sets the counters by kind (`pushback`, `escalate`, `insist`) and adds `detectActions(staffText)` to `actionsSeen`. `useCall.ts` sends the `engineState` counters; `guestCounters` and `llmKinds` are removed (tests/llmGuest.test.ts updated to the new `keyedReply` signature). Tests first in tests/callMachine.test.ts: before the change the Medium fallback after an LLM pushback said pushback 1 ("Abhi nahi? ...") and the undo test failed; after the change both pass, plus a test for escalate, insist, other and `actionsSeen`.
+- PM-53: `owner/new/page.tsx` `finishConfirm`: a blank confirm or correction turn calls `sayUnclearInConfirm()` (speaks `owner.unclear`, keeps the checklist, listens again). Reproduced first with the sim feed (sim build, keyed config, /api/owner/extract mocked; a final result of "   " in the confirm phase): nothing was spoken and the mic reopened. After the change `owner.unclear` is spoken, extract is not called again, and the state returns to `listening`. The check script is outside the repo (not committed).
+- PM-54: `FLOW1_CLIENT_TIMEOUT_MS` is 31000, comment cites 4.4.
+
+### Verification
+
+- `npm test`: 190 tests pass (3 new in tests/callMachine.test.ts). `tsc --noEmit` clean. `npm run build` passes. `npm run test:sim`: 5 passed.

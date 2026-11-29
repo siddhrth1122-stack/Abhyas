@@ -1,4 +1,5 @@
 import { matchCommand } from "../detection/commands";
+import { detectActions } from "../detection/detect";
 import { type GuestState, initialGuestState, nextGuestReply } from "../engine/scriptedGuest";
 import type { Attempt, Line, Persona, Situation, Turn } from "../types";
 import { isUnclear, type UnclearRule } from "./unclear";
@@ -73,6 +74,9 @@ export type GuestReplyInput = {
   endReason: "guest_closed" | "guest_unhappy" | null;
 };
 
+// Reply kind returned by POST /api/guest/reply (5.1).
+export type LlmReplyKind = "pushback" | "escalate" | "insist" | "accept" | "unhappy_close" | "other";
+
 // Premium transcript for the staff turn (D-27, T17): replaces the browser transcript before the reply.
 export type PremiumTranscript = { text: string; confidence: number | null; source: Exclude<Turn["sttSource"], "browser" | null> };
 
@@ -89,8 +93,9 @@ export type CallEvent =
   | { type: TimerEvent; now: number }
   | { type: "PTT_DOWN"; now: number }
   | { type: "PTT_UP"; now: number }
-  // Without `reply` the scripted engine (4.6) gives the reply. With `reply` (keyed mode) that line is used.
-  | { type: "REPLY_READY"; now: number; turnId: string; reply?: GuestReplyInput; replySource?: Turn["replySource"]; stt?: PremiumTranscript }
+  // Without `reply` the scripted engine (4.6) gives the reply. With `reply` (keyed mode) that line is used and
+  // `llmKind` updates the engine state counters (PM-45).
+  | { type: "REPLY_READY"; now: number; turnId: string; reply?: GuestReplyInput; replySource?: Turn["replySource"]; llmKind?: LlmReplyKind; stt?: PremiumTranscript }
   | { type: "TAP_RESUME"; now: number }
   | { type: "TAP_END"; now: number }
   | { type: "TAP_UNDO"; now: number }
@@ -568,6 +573,15 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
         if (ev.reply) {
           reply = ev.reply;
           source = ev.replySource ?? "llm";
+          // PM-45 (5.1, D-7): count the LLM kind and add the actions said, so a later scripted fallback and the
+          // next request see them; undo restores them by the engineHistory pop below.
+          const found = detectActions(staff ? staff.text : "", s.situation);
+          newState = {
+            pushbacksDone: s.engineState.pushbacksDone + (ev.llmKind === "pushback" ? 1 : 0),
+            escalationsUsed: s.engineState.escalationsUsed + (ev.llmKind === "escalate" ? 1 : 0),
+            insistsUsed: s.engineState.insistsUsed + (ev.llmKind === "insist" ? 1 : 0),
+            actionsSeen: [...s.engineState.actionsSeen, ...found.filter((id) => !s.engineState.actionsSeen.includes(id))],
+          };
         } else if (s.persona.script === null) {
           // PM-29: keyless, failed or guarded reply for an owner persona. Engine state does not change (D-35).
           reply = { line: ownerLine(s.persona), kind: "fallback", ends: false, endReason: null };

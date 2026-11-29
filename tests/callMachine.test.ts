@@ -474,3 +474,63 @@ describe("PM-38 fatal recogniser error with an unknown code", () => {
     expect(h.recOn).toBe(false);
   });
 });
+
+describe("PM-45 LLM reply kinds update the engine state", () => {
+  // One staff turn answered by the LLM with `llmKind`, spoken to the end, back in listening.
+  function llmTurn(h: Harness, text: string, llmKind: string) {
+    h.autoReply = false;
+    h.result(text);
+    h.advance(1200);
+    const req = h.effects.filter((l) => l.effect.type === "requestReply").at(-1)!.effect as Extract<CallEffect, { type: "requestReply" }>;
+    h.dispatch({
+      type: "REPLY_READY",
+      now: h.now,
+      turnId: req.turnId,
+      reply: { line: { roman: "LLM line", deva: null }, kind: "llm", ends: false, endReason: null },
+      replySource: "llm",
+      llmKind,
+    } as CallEvent);
+    h.speechDone();
+    h.advance(300);
+    h.autoReply = true;
+  }
+
+  it("Medium: after an LLM pushback the scripted fallback gives pushback 2", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    llmTurn(h, "namaste ma'am", "pushback");
+    h.staffTurn("ji ma'am");
+    expect(h.guestTurns().at(-1)!.text).toBe(persona("p-gupta").script!.pushbacks[1].roman);
+  });
+
+  it("counts escalate and insist, adds the actions seen, and leaves other kinds alone", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    llmTurn(h, "main aapke liye chai bhejta hoon", "escalate");
+    expect(h.state.engineState).toMatchObject({ pushbacksDone: 0, escalationsUsed: 1, insistsUsed: 0, actionsSeen: ["offer_tea"] });
+    llmTurn(h, "ji ma'am", "insist");
+    expect(h.state.engineState.insistsUsed).toBe(1);
+    llmTurn(h, "ji ma'am", "other");
+    expect(h.state.engineState).toMatchObject({ escalationsUsed: 1, insistsUsed: 1, pushbacksDone: 0 });
+  });
+
+  it("undo after an LLM pushback restores pushbacksDone", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    h.autoReply = false;
+    h.result("namaste ma'am");
+    h.advance(1200);
+    const req = h.effects.filter((l) => l.effect.type === "requestReply").at(-1)!.effect as Extract<CallEffect, { type: "requestReply" }>;
+    h.dispatch({
+      type: "REPLY_READY",
+      now: h.now,
+      turnId: req.turnId,
+      reply: { line: { roman: "LLM line", deva: null }, kind: "llm", ends: false, endReason: null },
+      replySource: "llm",
+      llmKind: "pushback",
+    } as CallEvent);
+    expect(h.state.engineState.pushbacksDone).toBe(1);
+    h.dispatch({ type: "TAP_UNDO", now: h.now });
+    expect(h.state.engineState.pushbacksDone).toBe(0);
+  });
+});

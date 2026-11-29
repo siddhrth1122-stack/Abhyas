@@ -24,7 +24,8 @@ export default defineConfig({
   webServer: {
     command: "npm run build && npm run start -- -p 3100",
     url: "http://localhost:3100/api/health",
-    env: { NEXT_PUBLIC_SIM_SPEECH: "1" },
+    // PM-44: always demo mode with file storage, whatever a local .env holds.
+    env: { NEXT_PUBLIC_SIM_SPEECH: "1", STT_PROVIDER: "browser", TTS_PROVIDER: "browser", LLM_PROVIDER: "none", STORAGE: "file" },
     reuseExistingServer: false,
     timeout: 300_000,
   },

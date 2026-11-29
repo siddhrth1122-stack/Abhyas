@@ -26,7 +26,7 @@ const RECORD_MAX_MS = 90000; // D-19
 const RECORD_SILENCE_MS = 4000; // D-19, once speech has started
 const TURN_SILENCE_MS = 2000; // D-19, confirmation and correction turns
 const MIC_GUARD_MS = 300; // D-17
-const FLOW1_CLIENT_TIMEOUT_MS = 35000; // the server times out at 30 s (D-21)
+const FLOW1_CLIENT_TIMEOUT_MS = 31000; // 4.4: 30,000 ms server, 31,000 ms client (PM-54)
 const TICK_MS = 250;
 
 type Phase = "describe" | "extracting" | "confirm" | "personasThinking" | "personas" | "saved" | "error";
@@ -266,7 +266,8 @@ export default function NewSituationPage() {
     const text = heard.current.text.trim();
     stopAll();
     if (text === "") {
-      listenConfirm();
+      // PM-53 (3.3 O2 unclear state): a blank turn speaks `owner.unclear` and listens again.
+      void sayUnclearInConfirm();
       return;
     }
     if (matchCommand(text, ["yes"]) === "yes") void save();

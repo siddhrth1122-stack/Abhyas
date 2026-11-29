@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../src/app/api/guest/reply/route";
 import { type CallEffect, type CallEvent, type CallState, callReducer, createCallState } from "../src/lib/call/callMachine";
-import { guestCounters, keyedReply, type LlmReplyKind, turnsForLlm } from "../src/lib/call/useCall";
+import { keyedReply, turnsForLlm } from "../src/lib/call/useCall";
 import { seedDb } from "../src/lib/seed/seed";
 import { buildGuestPrompt } from "../src/lib/server/prompts/guest";
 import type { Persona, Turn } from "../src/lib/types";
@@ -223,8 +223,7 @@ describe("useCall keyed reply", () => {
   it("AC-43 (mock): an LLM reply is spoken and saved with replySource llm", async () => {
     const { state, req, now } = toThinking(persona("p-gupta"));
     const post = vi.fn(async () => ({ text: "Do baje? Bahut der hai.", deva: "दो बजे? बहुत देर है।", kind: "pushback", source: "llm" })) as never;
-    const kinds = new Map<string, LlmReplyKind>();
-    const ev = await keyedReply(state, req.turnId, req.interrupted, "hinglish", kinds, post);
+    const ev = await keyedReply(state, req.turnId, req.interrupted, "hinglish", post);
     const r = step(state, { ...ev, now: now + 500 } as CallEvent);
     expect(r.state.name).toBe("speaking");
     expect(lastGuest(r.state)).toMatchObject({ text: "Do baje? Bahut der hai.", textDeva: "दो बजे? बहुत देर है।", replySource: "llm", kind: "llm" });
@@ -232,8 +231,9 @@ describe("useCall keyed reply", () => {
     expect(sent[0]).toBe("/api/guest/reply");
     expect(sent[2]).toBe(9000);
     expect(sent[1]).toMatchObject({ situationId: "sit-early-checkin", personaId: "p-gupta", lang: "hinglish", interrupted: false, state: { pushbacksDone: 0 } });
-    // The next request counts the LLM pushback (5.1: the client increments pushbacksDone).
-    expect(guestCounters(r.state, kinds).pushbacksDone).toBe(1);
+    // The next request counts the LLM pushback (5.1: the client increments pushbacksDone; PM-45 engine state).
+    expect(ev).toMatchObject({ llmKind: "pushback" });
+    expect(r.state.engineState.pushbacksDone).toBe(1);
   });
 
   it("AC-44: a failed or aborted request gives the scripted line with replySource fallback and the call continues", async () => {
@@ -241,7 +241,7 @@ describe("useCall keyed reply", () => {
     const post = vi.fn(async () => {
       throw new Error("timeout");
     }) as never;
-    const ev = await keyedReply(state, req.turnId, req.interrupted, "hinglish", new Map(), post);
+    const ev = await keyedReply(state, req.turnId, req.interrupted, "hinglish", post);
     expect(ev).toEqual({ type: "REPLY_READY", turnId: req.turnId, replySource: "fallback" });
     const r = step(state, { ...ev, now: now + 9000 } as CallEvent);
     expect(r.state.name).toBe("speaking");
@@ -254,7 +254,7 @@ describe("useCall keyed reply", () => {
   it("AC-44: an owner persona falls back to the D-35 line", async () => {
     const owner: Persona = { ...persona("p-gupta"), id: "p-owner", script: null };
     const { state, req, now } = toThinking(owner);
-    const ev = await keyedReply(state, req.turnId, req.interrupted, "hinglish", new Map(), (async () => {
+    const ev = await keyedReply(state, req.turnId, req.interrupted, "hinglish", (async () => {
       throw new Error("http_502");
     }) as never);
     const r = step(state, { ...ev, now: now + 100 } as CallEvent);
@@ -263,7 +263,7 @@ describe("useCall keyed reply", () => {
 
   it("an LLM accept ends the call with guest_closed after it is spoken", async () => {
     const { state, req, now } = toThinking(persona("p-emma"));
-    const ev = await keyedReply(state, req.turnId, false, "en", new Map(), (async () => ({ text: "Thank you, that is fine.", deva: null, kind: "accept", source: "llm" })) as never);
+    const ev = await keyedReply(state, req.turnId, false, "en", (async () => ({ text: "Thank you, that is fine.", deva: null, kind: "accept", source: "llm" })) as never);
     const r = step(state, { ...ev, now: now + 100 } as CallEvent);
     const speak = r.effects.find((e) => e.type === "speak") as Extract<CallEffect, { type: "speak" }>;
     expect(speak.why).toBe("closing");

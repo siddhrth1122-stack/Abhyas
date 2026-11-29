@@ -10,6 +10,7 @@ import {
   type CallEffect,
   type CallEvent,
   type CallState,
+  type LlmReplyKind,
   type PremiumTranscript,
   type TimerEvent,
   callReducer,
@@ -23,7 +24,7 @@ import {
 // Client abort for the guest reply (4.4: 9,000 ms client, 8,000 ms server).
 export const GUEST_CLIENT_TIMEOUT_MS = 9000;
 
-export type LlmReplyKind = "pushback" | "escalate" | "insist" | "accept" | "unhappy_close" | "other";
+export type { LlmReplyKind } from "./callMachine";
 type GuestReplyBody = { text: string; deva: string | null; kind: LlmReplyKind; source: "llm" };
 type ReplyReadyInput = Omit<Extract<CallEvent, { type: "REPLY_READY" }>, "now">;
 
@@ -34,24 +35,6 @@ export function turnsForLlm(turns: Turn[]): { speaker: "staff" | "guest"; text: 
     .map((t) => ({ speaker: t.speaker, text: t.text }));
 }
 
-// 5.1: the client counts pushbacks, escalations and insists. Scripted replies are counted in the engine
-// state; LLM replies are counted from `llmKinds` (staff turn id -> reply kind) for the staff turns still in
-// the call, so "Yeh nahi bola" (which removes the turn) keeps the counts in step.
-export function guestCounters(state: CallState, llmKinds: Map<string, LlmReplyKind>) {
-  const c = {
-    pushbacksDone: state.engineState.pushbacksDone,
-    escalationsUsed: state.engineState.escalationsUsed,
-    insistsUsed: state.engineState.insistsUsed,
-  };
-  for (const t of state.turns) {
-    const kind = t.speaker === "staff" ? llmKinds.get(t.id) : undefined;
-    if (kind === "pushback") c.pushbacksDone += 1;
-    else if (kind === "escalate") c.escalationsUsed += 1;
-    else if (kind === "insist") c.insistsUsed += 1;
-  }
-  return c;
-}
-
 // Keyed reply for the staff turn `turnId` (4.3 last note). Any failure, non-200 status or the 9 s client
 // abort gives REPLY_READY without `reply` and with replySource "fallback": the machine then uses the scripted
 // line (or the D-35 line for an owner persona).
@@ -60,7 +43,6 @@ export async function keyedReply(
   turnId: string,
   interrupted: boolean,
   lang: Lang,
-  llmKinds: Map<string, LlmReplyKind>,
   post: typeof postJson = postJson,
 ): Promise<ReplyReadyInput> {
   try {
@@ -71,18 +53,23 @@ export async function keyedReply(
         personaId: state.persona.id,
         lang,
         turns: turnsForLlm(state.turns),
-        state: guestCounters(state, llmKinds),
+        // 5.1: the counters of the engine state (PM-45).
+        state: {
+          pushbacksDone: state.engineState.pushbacksDone,
+          escalationsUsed: state.engineState.escalationsUsed,
+          insistsUsed: state.engineState.insistsUsed,
+        },
         interrupted,
       },
       GUEST_CLIENT_TIMEOUT_MS,
     );
     const endReason = body.kind === "accept" ? "guest_closed" : body.kind === "unhappy_close" ? "guest_unhappy" : null;
-    llmKinds.set(turnId, body.kind);
     return {
       type: "REPLY_READY",
       turnId,
       reply: { line: { roman: body.text, deva: body.deva }, kind: "llm", ends: endReason !== null, endReason },
       replySource: "llm",
+      llmKind: body.kind,
     };
   } catch {
     return { type: "REPLY_READY", turnId, replySource: "fallback" };
@@ -244,7 +231,6 @@ export function useCall(opts: {
   const busy = useRef(false);
   const startedAt = useRef<string | null>(null);
   const live = useRef(true);
-  const llmKinds = useRef(new Map<string, LlmReplyKind>());
   const recorder = useRef<TurnRecorder | null>(null);
   const optsRef = useRef(opts);
   optsRef.current = opts;
@@ -322,13 +308,13 @@ export function useCall(opts: {
               const audio = await rec.finish();
               const stt = audio ? await premiumTranscript(audio, o.recLang) : null;
               const ev = o.llmGuest
-                ? await keyedReply(withPremiumText(s, turnId, stt), turnId, interrupted, o.lang, llmKinds.current)
+                ? await keyedReply(withPremiumText(s, turnId, stt), turnId, interrupted, o.lang)
                 : ({ type: "REPLY_READY", turnId } as const);
               dispatch({ ...ev, now: performance.now(), ...(stt ? { stt } : {}) });
             })();
           } else if (optsRef.current.llmGuest) {
             // Keyed: the machine waits in `thinking`; a late reply for an undone turn is ignored by the machine.
-            void keyedReply(s, effect.turnId, effect.interrupted, optsRef.current.lang, llmKinds.current).then((ev) =>
+            void keyedReply(s, effect.turnId, effect.interrupted, optsRef.current.lang).then((ev) =>
               dispatch({ ...ev, now: performance.now() }),
             );
           } else {

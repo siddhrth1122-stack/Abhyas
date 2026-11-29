@@ -128,3 +128,26 @@ Branch ready-for-live, tip 93557c6 (29 Nov 2026), Node 24. Source and tests not 
 ### Flags
 - `src/lib/seed/keywords.ts` and `src/lib/seed/llmSeedIds.ts` are new files. Section 11 (PM-66 to PM-70) covers the seed content. I did not check whether it names these two files.
 - No FAIL found.
+
+## Re-check: mic delay (G18)
+
+Scope: spec-clarifications.md section 14 (AC-66 to AC-77, PM-75 to PM-78). Source state d1e18c1 (HEAD is now 2a3f7b7, which adds only review.md). Node 24. No source or tests edited.
+
+Runs: `npm test` 25 files, 321 tests, all pass. `npx tsc --noEmit` exit 0 (tsbuildinfo restored). `npm run build` passes. `npm run test:sim` 8 of 8 pass (SIM-1, SIM-6 early-end, SIM-6 error-first, SIM-2, SIM-3, SIM-4, SIM-5, O2).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| AC-66 to AC-71 (machine guard, stray input, silence, PTT, cuts, call limit) | PASS | tests/callMachine.test.ts describes at lines 202, 244, 267, 299, 335, 373; all green |
+| AC-72 / PM-75 (synth waits for real end, 15 s cap, cancel) | PASS | tests/synth.test.ts line 63; green |
+| AC-73 gap 2,000 to 3,000 ms, overlaps 0 (SIM-1 to SIM-5) | PASS | sim/sim.spec.ts lines 85 to 95 and 133; all SIM tests green |
+| AC-74 SIM-5 nudge more than 9,000 and less than 12,000 ms; pause at least 20,000 ms | PASS | sim.spec.ts lines 290 to 295; SIM-5 green |
+| AC-75 quirks earlyEndMs 1500 and errorFirst | PASS | both SIM-6 runs green, overlaps 0 and gap rule hold |
+| AC-76 O2 first rec_start at least 2,000 ms after prompt, overlaps 0 | PASS | sim.spec.ts lines 324 to 325; green |
+| AC-77 no change to copy.ts, recognizer.ts, useCall.ts | PASS | git diff baa025f..d1e18c1 --stat lists none of them |
+| AC-77 `__abhyaasSim` undefined in Docker build | PASS (by code only) | The string is in the normal build chunks, but installSimFeed runs only when NEXT_PUBLIC_SIM_SPEECH=1 (recognizer.ts:5). Not run in a browser or Docker. |
+| PM-76, PM-77, PM-78 (guard rules, cut opens mic at once, TAP_UNDO in guard) | PASS | AC-67 to AC-70 tests; sim gap check exempts the 500 ms after a cut click |
+| Cut by tap opens mic at once | PASS in machine test AC-70 only | The sim exempts that window, so it does not measure it in a browser |
+| anthropic.ts no longer logs errorMessage | PASS | grep for errorMessage in the file gives 0 hits; the diff removes the field from provider_http_error |
+| C-2 (headphones on), C-3, C-4 on real Chrome; 2 s enough on the user's speaker | UNVERIFIABLE | Needs a real microphone and speaker (14.4, 14.7 items 1 and 2) |
+
+No FAIL. No BLOCKED. Flags: none built beyond the spec; HEAD moved to 2a3f7b7 (doc-only) after the task named d1e18c1.

@@ -3,8 +3,10 @@ import type { LlmProvider } from "../../../types";
 import { log } from "../../log";
 import { ProviderError } from "../../timeout";
 
-// Anthropic LLM adapter (spec 2.6): Messages API with one tool whose `input_schema` is the schema and
-// `tool_choice` forcing that tool; the tool input is the result.
+// Anthropic LLM adapter (spec 2.6): Messages API with one tool whose `input_schema` is the schema; the tool
+// input is the result. The current Claude models reject `tool_choice` of type "tool" or "any" (live HTTP 400),
+// so the tool is offered with `tool_choice` auto, the system prompt tells the model to call it, and JSON in a
+// text block is accepted when the model answers in text instead.
 // Endpoint, headers, version and response shape are from general knowledge of the Anthropic API: not
 // checked against provider docs (docs host blocked at build time, B-4).
 
@@ -23,10 +25,10 @@ export function createAnthropicLlm(opts: { apiKey: string; model: string }): Llm
         body: JSON.stringify({
           model: opts.model,
           max_tokens: MAX_TOKENS,
-          system: input.system,
+          system: `${input.system}\n\nAnswer by calling the ${input.schemaName} tool once. Write no other text.`,
           messages: [{ role: "user", content: input.user }],
           tools: [{ name: input.schemaName, description: "Return the result as JSON.", input_schema: input.schema }],
-          tool_choice: { type: "tool", name: input.schemaName },
+          tool_choice: { type: "auto" },
         }),
         signal,
       });
@@ -53,12 +55,22 @@ export function createAnthropicLlm(opts: { apiKey: string; model: string }): Llm
       } catch {
         throw new ProviderError("invalid_json", "Anthropic response is not JSON.");
       }
-      const content = (body as { content?: { type?: string; name?: string; input?: unknown }[] })?.content;
-      const tool = Array.isArray(content)
-        ? content.find((c) => c?.type === "tool_use" && c?.name === input.schemaName)
-        : undefined;
-      if (!tool || tool.input === undefined) throw new ProviderError("invalid_json", "Anthropic response has no tool input.");
-      return tool.input;
+      const content = (body as { content?: { type?: string; name?: string; input?: unknown; text?: string }[] })?.content;
+      const blocks = Array.isArray(content) ? content : [];
+      const tool = blocks.find((c) => c?.type === "tool_use" && c?.name === input.schemaName);
+      if (tool && tool.input !== undefined) return tool.input;
+      // Fallback: JSON written as text (from the first "{" to the last "}").
+      const text = blocks.filter((c) => c?.type === "text" && typeof c.text === "string").map((c) => c.text).join("\n");
+      const a = text.indexOf("{");
+      const b = text.lastIndexOf("}");
+      if (a >= 0 && b > a) {
+        try {
+          return JSON.parse(text.slice(a, b + 1));
+        } catch {
+          // fall through
+        }
+      }
+      throw new ProviderError("invalid_json", "Anthropic response has no tool input.");
     },
   };
 }

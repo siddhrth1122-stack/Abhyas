@@ -100,7 +100,7 @@ describe("POST /api/guest/reply", () => {
     expect(sent.messages[1].content).toContain("cut off by you after 20 seconds of talking: false.");
   });
 
-  it("AC-43 (mock): Anthropic adapter forces the tool and returns its input", async () => {
+  it("AC-43 (mock): Anthropic adapter offers the tool with tool_choice auto (this model rejects tool and any) and returns its input", async () => {
     keyed("anthropic");
     const fetchMock = vi.fn(
       async () => new Response(JSON.stringify({ content: [{ type: "tool_use", name: "guest_reply", input: { reply_roman: "Theek hai.", reply_devanagari: "ठीक है।", kind: "other" } }] }), { status: 200 }),
@@ -112,8 +112,21 @@ describe("POST /api/guest/reply", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.anthropic.com/v1/messages");
     const sent = JSON.parse(String(init.body));
-    expect(sent.tool_choice).toEqual({ type: "tool", name: "guest_reply" });
+    expect(sent.tool_choice).toEqual({ type: "auto" });
+    expect(sent.system).toContain("guest_reply");
     expect(sent.tools[0].input_schema.required).toEqual(["reply_roman", "reply_devanagari", "kind"]);
+  });
+
+  it("AC-43 (mock): Anthropic adapter falls back to JSON in a text block when the model does not call the tool", async () => {
+    keyed("anthropic");
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ content: [{ type: "text", text: 'Here it is: {"reply_roman":"Theek hai.","reply_devanagari":"ठीक है।","kind":"other"}' }] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await post(body());
+    expect(res.status).toBe(200);
+    expect((await res.json()).kind).toBe("other");
   });
 
   it("AC-44: an invalid key (HTTP 401) gives 502 and provider_fallback with kind, provider and reason", async () => {

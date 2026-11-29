@@ -223,7 +223,16 @@ describe("POST /api/situations (AD-4)", () => {
     expect(situation).toMatchObject({ ...draft, personas: [], source: "owner" });
     expect(new Date(situation.createdAt).toISOString()).toBe(situation.createdAt);
     const all = (await (await situationsGet()).json()) as { situations: Situation[] };
-    expect(all.situations.map((s) => s.id)).toEqual(["sit-early-checkin", situation.id]);
+    expect(all.situations.map((s) => s.id)).toEqual([
+      "sit-early-checkin",
+      "sit-noise-complaint",
+      "sit-room-not-as-booked",
+      "sit-billing-dispute",
+      "sit-late-no-booking",
+      "sit-refund-after-cancel",
+      "sit-walkin-full",
+      situation.id,
+    ]);
   });
 
   it("rejects 0 or 7 actions, duplicate ids and more than 5 banned with 400", async () => {

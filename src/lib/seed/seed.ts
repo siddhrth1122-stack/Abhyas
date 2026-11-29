@@ -7,6 +7,7 @@ import {
   pataNahiKeywords,
 } from "./keywords";
 import { emmaScript, guptaScript, sharmaScript } from "./scripts";
+import { extraSituations } from "./extraSituations";
 
 // Seed database, exactly as in spec 2.5, 3.5 (briefing), 4.7 and 4.9.
 // Persona descriptions: hinglishDeva equals hi (spec 2.5). Persona opening equals script opening.
@@ -204,7 +205,7 @@ export const seedDb: Db = {
     { id: "staff-ravi", name: "Ravi" },
     { id: "staff-pooja", name: "Pooja" },
   ],
-  situations: [earlyCheckin],
+  situations: [earlyCheckin, ...extraSituations],
   attempts: [],
 };
 

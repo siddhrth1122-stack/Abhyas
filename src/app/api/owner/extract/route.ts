@@ -12,6 +12,7 @@ import { fallbackReason, logProviderFallback, ProviderError, withTimeout } from 
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 35;
 
 // POST /api/owner/extract (spec 2.9, 5.3, 4.13, D-21; arch 5.2, AD-5). 409 when the LLM is inactive, 30 s
 // timeout (504), any other failure or invalid output 502. Failures are logged as `provider_fallback` kind

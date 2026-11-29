@@ -251,3 +251,30 @@ Each was reproduced first, then fixed, then the same reproduction re-run (rule 5
 - `npm test`: 159 tests pass (17 new in tests/flow1.test.ts, LLM mocked with `fetch`). `tsc --noEmit` clean. `npm run build` passes.
 - Browser (built server, LLM_PROVIDER=openai with a fake key, headless Chromium from /opt/pw-browsers, fake recogniser and speech synthesis, /api/owner/extract and /api/owner/personas mocked, /api/situations POST and PATCH real): O1 to O2; `owner.prompt` spoken (Devanagari); countdown and live captions; `owner.done` with nothing heard speaks `owner.empty`; recording ends 4.2 s after the last result and at 90.6 s while results keep coming; checklist with facts, actions and banned; read-back spoken; `owner.speakAgain` disabled while listening; a correction ends 2.3 s after the last result and only the changes are read back; "Haan" saves with `personas: []`; three cards; `owner.personasPrompt`; "Teeno rakho" PATCHes all three; `owner.saved`; O1 shows 3 guests; S4 lists the new situation with enabled cards; a call as Ravi opens with the persona's opening and, with POST /api/guest/reply failing (502, `provider_fallback` llm_guest), the guest says "Achha, aur bataiye." Also: "Peeche" goes to O1 and stops the recogniser; a 502 shows `owner.error` and `common.retry` repeats the request; with the LLM reported inactive, AC-46 badge and message on O1 and disabled owner persona cards on S4. No page errors. The check script is outside the repo (not committed).
 - UNVERIFIABLE: AC-47 against a real LLM (no keys; extraction and persona quality, real JSON from a provider); spoken input by a person in desktop Chrome or Android. Provider schema details not checked against provider docs.
+
+## G11 (T20)
+
+### Questions (not blocking, built around)
+
+- G11-Q1 BLOB_READ_WRITE_TOKEN is read in `storage/vercelBlob.ts` at each read and write, not through `config.ts` (not in the T20 file list). The token is passed to the SDK as `token`, so it takes priority over Vercel OIDC credentials; an empty token rejects before any SDK call, so /api/health gives `"db":"error"` and `storage_error` (AC-51). PM to confirm.
+- G11-Q2 `npm audit` reports 4 high findings, all from `@vercel/blob` 2.9.0 dependencies: `@vercel/oidc` and `@vercel/cli-config` pull in their own `zod` below 4.6.6 (GHSA-mrhx-c7xc-m3w5). Before this change: 0. The only offered fix is `npm audit fix --force`, which downgrades to `@vercel/blob` 2.4.0 (breaking). Not changed. The app's own `zod` 4.6.7 is not affected. PM to decide.
+- G11-Q3 The `get` result with status 304 cannot happen (no `ifNoneMatch` is sent); it is treated as a read failure.
+
+### Notes
+
+- Dependency: `@vercel/blob` 2.9.0 (npm `latest` tag, published 2026-11-09), pinned exactly in package.json and package-lock.json. It adds 30 packages to the lock (among them `undici`, `@vercel/oidc`, `@vercel/cli-config`).
+- Docs used (PM-20, B-3): the package README (no API details, links to vercel.com only) and the type definitions `node_modules/@vercel/blob/dist/index.d.ts` and `node_modules/@vercel/blob/dist/create-folder-DoYODb65.d.ts`. Cited in the adapter comment.
+- AD-12: met. `get(pathname, { useCache: false })` is documented as "fetches directly from origin storage, guaranteeing the latest content". The adapter reads with it; the fake SDK returns a stale CDN copy unless `useCache: false` is passed, and the test of two sequential writes reads the second.
+- Access mode: `private` ("The blob requires authentication to access"), the more restrictive of `'public' | 'private'`. So the README does not need the demo-data line (D-43).
+- Token variable name: `BLOB_READ_WRITE_TOKEN` (`BlobCommandOptions.token` default), as in spec 2.8.
+- Writes: `put("abhyaas/db.json", json, { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "application/json" })`. Without `allowOverwrite` the SDK throws on an existing pathname.
+- G2-A1 stand-in removed: `STORAGE=vercel-blob` now selects the real adapter.
+- `export const maxDuration = 35;` added to `src/app/api/owner/extract/route.ts` and `src/app/api/owner/personas/route.ts` (G10-Q6).
+- README Live link section unchanged (PM-27).
+- No Vercel project, Blob store or deployment was created and no request was made to Vercel (A-20).
+- UNVERIFIABLE for the user (PM-20, Q-8): the plan's function duration limit for `maxDuration = 35`, Vercel support for Node 24 (the project must be set to Node 24; no `engines` field added), the request body size limit for POST /api/stt (the package README states 4.5 MB for server uploads on Vercel, which suggests the same request limit, not checked), and preview login protection. Separate Blob stores and tokens for preview and production (IR-6) are for the deployment.
+
+### Verification
+
+- `npm test`: 187 tests pass (8 new in tests/storage.test.ts: vercel-blob adapter against an in-memory fake of `put` and `get`, adapter choice, health with no token). `tsc --noEmit` clean. `npm run build` passes.
+- AC-51 (vercel-blob part): PASS against the fake SDK. AC-48: UNVERIFIABLE (no deployment, A-20). Docker re-run of AC-1 to AC-6 not done here (B-1).

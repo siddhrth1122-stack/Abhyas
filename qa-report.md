@@ -80,3 +80,10 @@ Spec-clarifications sections 4 to 8 override spec.md. Headless Chromium stands i
 - Unsupported notice (N1) shows the hard-coded text `http://localhost:3000` in the body, which matches spec 3.5 copy. A copyable box shows the current URL.
 - No committed test covers AC-23(d), AC-25 and AC-26 (cut by tap, headphones toggle, 4:00 timeout).
 - Nothing beyond the spec was seen as built, apart from the PM-approved files noted in build-notes.
+
+## Re-check after fix round 1 (PM-58 to PM-61, review B-1)
+
+- `npm test`: 22 files, 202 tests pass. `npm run test:sim`: 5 of 5 pass. Clean rebuild succeeded.
+- Browser (headless Chromium, demo build): a normal call ended with End saves one attempt and shows the scorecard with score and Suniye rows. PASS.
+- PM-60 in the browser: could not be reached. Once "Shuru karo" is tapped the call is already in `speaking` within about 300 ms, never `idle`, so End and Peeche there still save an attempt and show the scorecard (PM-1 stands for that state, as PM-60 says). The `idle` and `error` no-save, go-to-S4 behaviour is covered only by the new unit tests in tests/callMachine.test.ts (passing). I did not observe it in a browser: UNVERIFIABLE in browser, unit PASS.
+- AC statuses: no change (AC-23, 25, 26 stay UNVERIFIABLE as before; AC-37 and AC-42 stay PASS).

@@ -1,5 +1,6 @@
 import "server-only";
 import type { LlmProvider } from "../../../types";
+import { log } from "../../log";
 import { ProviderError } from "../../timeout";
 
 // Anthropic LLM adapter (spec 2.6): Messages API with one tool whose `input_schema` is the schema and
@@ -29,7 +30,18 @@ export function createAnthropicLlm(opts: { apiKey: string; model: string }): Llm
         }),
         signal,
       });
-      if (!res.ok) throw new ProviderError("http_status", `Anthropic returned HTTP ${res.status}.`);
+      if (!res.ok) {
+        // Diagnostic: the HTTP status and Anthropic's error type only, never the message text (D-24).
+        let errorType: string | undefined;
+        try {
+          const err = (await res.json()) as { error?: { type?: unknown } };
+          if (typeof err?.error?.type === "string") errorType = err.error.type;
+        } catch {
+          // no JSON body
+        }
+        log("warn", "provider_http_error", { provider: "anthropic", status: res.status, errorType });
+        throw new ProviderError("http_status", `Anthropic returned HTTP ${res.status}.`);
+      }
       let body: unknown;
       try {
         body = await res.json();

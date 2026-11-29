@@ -293,3 +293,61 @@ Only the CORRECTED items of spec-clarifications.md section 8 (8.8) are changed. 
 ### Verification
 
 - `npm test`: 190 tests pass (3 new in tests/callMachine.test.ts). `tsc --noEmit` clean. `npm run build` passes. `npm run test:sim`: 5 passed.
+
+## G13 (T23)
+
+Release check per spec T23 without the push (A-8, AS-C12). Run on 29 November 2026 from commit d3ff7ce.
+
+### How it was run
+
+- Fresh `git clone` of the local g13-build worktree into a scratch folder, no .env.
+- Docker (B-1, PM-18): `dockerd` was not running and started on the first try. As in G1 and G7, `npm ci` inside the image needs the agent proxy CA in this sandbox. Scratch copy only, not committed: `sandbox-ca.crt` copied into the build context, `COPY` plus `NODE_EXTRA_CA_CERTS` before `npm ci`, and a compose override with the build network and proxy. Everything else is the committed Dockerfile and docker-compose.yml. `docker compose up --build` finished without errors. The containers were stopped afterwards.
+- Calls: a person speaking into desktop Chrome is not possible here (A-22). The Docker build has no sim feed, so a scratch Playwright driver (outside the repo) injected a copy of `src/lib/voice/simFeed.ts` as `window.__drv` into headless Chromium (pre-installed, `playwright install` not run) against http://localhost:3000.
+- `npm test`: 21 files, 190 tests pass. `npm run test:sim`: SIM-1 to SIM-5 pass (2.2 min).
+
+### Results
+
+- AC-1 PASS. Docker build and start without errors; GET / 200; "Abhyaas", "Owner" and "Staff" visible. Only with the scratch CA line (see above); the committed Dockerfile as written cannot be built in this sandbox, same as G1.
+- AC-2 PASS. `{"status":"ok","db":"ok",...}`.
+- AC-3 PASS. mode demo, stt browser, tts browser, llm none, ownerFlow false, storage file.
+- AC-4 PASS. Built image run with every *_API_KEY and BLOB_READ_WRITE_TOKEN set to `test-secret-123`: 0 hits in /api/config, 0 files under /app/.next/static.
+- AC-5 PASS. /app/data/db.json: Hotel Kesar, Jaipur; staff-ravi, staff-pooja; sit-early-checkin with 4 actions, 1 banned phrase, personas p-emma, p-gupta, p-sharma.
+- AC-6 PASS. 5 attempts before `docker compose down` (no `-v`), 5 after `up`.
+- AC-7 PASS. .env.example lists all 16 variables of 2.8 with empty values; .gitignore has `.env` and `data/`. Key grep over all tracked files (sk-, sk-ant-, AKIA, vercel_blob_rw_, ghp_, AIza, xox, private keys, long *_API_KEY/*_TOKEN values): no real key; only `sk-test-not-real` in tests/timeout.test.ts.
+- AC-8 PASS. No U+2014 and no emoji code points in src/ or README.md.
+- AC-9 PASS. Badge "Demo mode: browser voice" (Docker).
+- AC-10 PASS. Ravi and Pooja only.
+- AC-11 PASS. हिन्दी, Hinglish, English shown; English and Hinglish screens matched the copy table in the Docker run; tests/copy.test.ts.
+- AC-12 PASS. Situation title in English and Hinglish; Emma (Easy), Mrs. Gupta (Medium), Mr. Sharma (Hard).
+- AC-13 PASS (sim). Hinglish and English briefing text exact; spoken through the synthesis stand-in; "shuru karo" opened the call. Real audio needs the user (AC-50).
+- AC-14 PASS. Persona name, "0:00 / 4:00", guest and staff bubbles, "End".
+- AC-15 PASS. Mr. Sharma first caption exact (Docker).
+- AC-16 PASS (sim). Staff bubble showed italic interims word by word, then the final text non-italic at turn end (Docker).
+- AC-17 PASS (unit, callMachine.test.ts).
+- AC-18 PASS (sim). test:sim common check, every guest_audio_start no more than 2500 ms after turn_end.
+- AC-19, AC-20, AC-21 PASS (unit, engine.test.ts). Docker calls also gave 1, 2 and 3 pushbacks (5, 7 and 9 turns).
+- AC-22 PASS (unit); SIM-5 cut at 20 s with "Ek minute, ek minute.".
+- AC-23 PASS. Docker: (a) guest_closed (3 calls) and guest_unhappy (Emma, 4 turns with no action); (b) "call khatam" gave staff_command with no guest reply; (c) End gave end_button; (d) a continuous staff turn ended the call at 240.8 s with `timeout`.
+- AC-24 PASS (unit); recogniser-overlap count 0 in all sim and Docker runs.
+- AC-25 PASS (sim, slowed synthesis). Tap on the speaking guest bubble: `listening` after 50 ms; guest turn saved `cut`.
+- AC-26 PASS (sim). Toggle off by default; with it on, staff speech during guest speech cut the guest (`cut`) and started a staff turn.
+- AC-27, AC-28, AC-29 PASS (unit); SIM-4 and SIM-5.
+- AC-30 PASS. Unit test; Docker: "Yeh nahi bola" removed the staff bubble and its guest reply, and that text is absent from the saved attempt.
+- AC-31 PASS (unit, feedback.test.ts); feedback shown on screen and spoken through the stand-in; at most 75 words in every run.
+- AC-32, AC-33, AC-34 PASS (unit).
+- AC-35 PASS. Docker: 2 done / 2 missed rows, a "Suniye" button per row, score and label equal the attempt (50, "Abhi pass nahi"; 100, "Pass"); banned row red-600 with "-15" (SIM-2, ScoreRow).
+- AC-36 PASS. Tap "Agla" (Sharma to Emma) and "Phir se" (Emma to Emma) in Docker; voice "agla" and "फिर से" in SIM-1 and SIM-2.
+- AC-37 PASS. One attempt per finished call; 10 attempts in the Docker db.json after the runs, 3 of them the full calls (p-emma, p-gupta, p-sharma, guest_closed, 100).
+- AC-38 PASS (simulated). Permission state "denied" forced in the page: full-screen "Mic ki permission chahiye" with desktop and Android steps and "Dobara koshish karein".
+- AC-39 PASS (simulated). SpeechRecognition removed in Chromium: unsupported banner on start; Staff opens the full-screen Chrome notice. Real Firefox not run.
+- AC-40 PASS. Opened at http://192.0.2.2:3000 (not localhost): briefing shows "Mic sirf https ya localhost par chalta hai".
+- AC-41 PASS (simulated). Voice list without hi-IN: notice "Hindi awaaz install nahi hai, English awaaz use ho rahi hai." shown once.
+- AC-42 PASS. `npm test` 190 pass; engine, detection, scoring, feedback and callMachine test files present.
+- AC-50 UNVERIFIABLE. No public repo push or clone (A-8), no person speaking in desktop Chrome (A-22), and Docker built only with the scratch CA line. Done instead: fresh local clone, no .env, `docker compose up --build`, start screen on http://localhost:3000, full calls with Emma (Ravi, English), Mrs. Gupta (Pooja, Hinglish) and Mr. Sharma (Ravi, Hinglish) by the injected sim feed, each to the scorecard, 3 new attempts in db.json. Needs the user.
+- AC-51 (file part) PASS (unit, storage.test.ts); STORAGE unset uses `file`.
+- AC-52 PASS. test:sim 5 of 5; `window.__abhyaasSim` undefined on / and /practice in the Docker build.
+- AC-54 PASS. SIM-5 scorecard note with `result.interrupted`, "call khatam" and `result.notScored`; unit test in scoring.test.ts.
+
+### Bugs
+
+- None found.

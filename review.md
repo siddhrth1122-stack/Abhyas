@@ -146,3 +146,27 @@ No BLOCKING items: every code change matches section 10 or 11, or the named diag
 ### Verdict
 
 **APPROVED**, with the NON-BLOCKING items R2-1 to R2-3 open.
+
+## Review: mic delay (G18)
+
+Scope: `git diff baa025f..d1e18c1`, source and tests only, checked against spec-clarifications.md section 14 (PM-75 to PM-78, AC-66 to AC-77). No builds, tests or servers were run; findings are from reading the code.
+
+Checked and correct:
+- `src/lib/voice/synth.ts` 25-28, 273-288: `speak()` checks idle at once after the last `end`/`error` (AC-72 e), polls every 100 ms, resolves at the latest 15,000 ms after the event (AC-72 c: 150 polls, resolved at 15,000 and not at 14,900), and `cancel()` still resolves it at once through `pending` (AC-72 d). After a cancel the poll stops on the `generation` check, so at most one stale timeout is left behind. The premium path is unchanged.
+- `src/lib/call/callMachine.ts`: `micGuard` is set on a normal SPEECH_DONE with headphones off, in push-to-talk mode too (505-506), and cleared by every `speak` together with the MIC_GUARD timer (261-262). Stray STT_RESULT/REC_SPEECH_START/REC_SPEECH_END are ignored in the guard (533). `updateSilence` does not count while `micGuard` is true (385). PTT_DOWN in the guard keeps the hold and the recogniser starts at the guard's end only if the button is held (530, 535-537). PTT_UP in the guard only clears `pttHeld` (538-540). TAP_UNDO in the guard leaves the guard running (468-471). A cut, headphones on, hard interruption and turn end are unchanged. CALL_TIMER in the guard ends the call; the test shows no recogniser start afterwards.
+- `MIC_GUARD_MS` in `src/app/practice/page.tsx` 37 and `src/app/owner/new/page.tsx` 28 are 2000, with only the comment changed. `TIMINGS.micGuardMs` is 2000.
+- AC-77: copy.ts, recognizer.ts and useCall.ts are not changed. No new copy keys, endpoints or log events. The only type addition is the `micGuard` field that PM-76 requires.
+- Tests: AC-66 to AC-71 (tests/callMachine.test.ts), AC-72 (tests/synth.test.ts), AC-73 to AC-76 (sim/sim.spec.ts) all exist. AC-66, AC-67, AC-68, AC-69, AC-70 (undo case), AC-72 a to c, and the sim gap check would fail on the old code (300 ms guard, no stray-input guard, no idle wait). Cases AC-70 cut/undo-in-speaking, AC-71 and AC-72 d/e are regression checks.
+- `src/lib/server/providers/llm/anthropic.ts` 39-46: the provider message text is no longer read or logged; tests/anthropic.test.ts confirms this. This change is outside section 14; I accepted it because the main session named it as an instruction.
+
+Issues:
+- NON-BLOCKING N-1, sim/sim.spec.ts 92, 295, 300: the SIM-5 run exempts the "resume" click from the AC-73 gap check. AC-73 exempts only clicks on the guest bubble and on `call.undo`. TAP_RESUME (callMachine.ts 634-640) opens the mic at once with no speech, so the 3,000 ms upper bound cannot hold after a pause, and the spec does not cover this case. The exemption is reasonable, but it goes beyond AC-73 as written. Fix: the PM should confirm the resume exemption, or amend AC-73 to exclude a `rec_start` that follows TAP_RESUME.
+- NON-BLOCKING N-2, src/lib/server/providers/llm/anthropic.ts 36-37: the comment still says the log includes "a short sanitised error message" and says to "remove the message once the cause is fixed". This is now stale. Fix: change the comment to say that only the status and the error type are logged.
+- NON-BLOCKING N-3, tests/synth.test.ts (whole file): `speechSynthesis.pending` is never `true` in a test, so the `!synth().pending` half of the idle check (synth.ts 278) is never exercised. AC-72 does not require such a test. Fix (optional): add a case where `speaking` is false and `pending` is true at the event, and check that the promise waits.
+- NON-BLOCKING N-4, sim/sim.spec.ts (AC-75 and AC-76): these were not run here. Whether they pass, and whether AC-75 showed `overlaps` above 0 before the fix (rule 5), depends on the developer's recorded runs, which this review did not read.
+
+No BLOCKING items: no change beyond section 14 apart from the anthropic.ts log change the main session asked for, no secrets, no auth or database changes, no migrations.
+
+### Verdict
+
+**APPROVED**, with NON-BLOCKING items N-1 to N-4 open (N-1 needs a PM decision).

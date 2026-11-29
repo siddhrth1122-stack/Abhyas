@@ -113,3 +113,36 @@ New NON-BLOCKING item:
 ## Final verdict
 
 **APPROVED**. B-1 is fixed, PM-58 to PM-61 are implemented with tests, and the extra AC-33 filter is acceptable. No BLOCKING items remain. The open NON-BLOCKING items are N-5 to N-8 (no change per PM-62 and section 9) and F-1.
+
+## Review: changes since df1e38f
+
+Scope: `git diff df1e38f..HEAD` on `ready-for-live` (commits 56560f6, 2de0a3b, cd27cef, 33c603b, merge 93557c6), source, tests and README. Checked against spec-clarifications.md section 10 (U-4, U-5, PM-63, N-7), section 11 (PM-66 to PM-70) and D-24. No build or server was run. The nine changed unit test files were run with vitest: 9 files, 195 tests, all pass.
+
+Assumptions: the requirements are the sections named above plus the main session's instruction for the Anthropic diagnostic log line. `npm test` as a whole, `npm run build` and `npm run test:sim` were not run (another agent uses this directory).
+
+### What was checked
+
+| Item | Result |
+|---|---|
+| U-5 `maxDuration` | 15 on `/api/guest/reply`, `/api/attempts`, `/api/stt`, `/api/tts`; 35 stays on the two Flow 1 routes. Matches 10.2. |
+| U-4 README `cd Abhyas` | README.md:15. Matches 10.2. |
+| PM-63 limits | STT `audio.size > 1_000_000`; TTS `.trim().min(1).max(1000)` (zod applies trim first; the test pads with spaces and proves it); guest reply and attempts `.refine` on summed `turns[].text` length `<= 100_000`; extract `.max(10000)` on `transcript` and `correction`, `.refine` on `previousDraft` JSON length; personas `.refine` on `draft` JSON length. Shared `DraftSchema` not changed. All inside the existing body parse, so before 409 `key_not_set`, any provider call and any db access. The routes' existing messages are returned. Nothing new is logged. Over-limit and at-limit tests exist for every row (L-1, L-2, L-3). |
+| PM-66 seed content | Compared mechanically: a scratch script loaded `extraSituations.ts`, `keywords.ts` and `llmSeedIds.ts` with Node type stripping and compared every 11.3 field (id table, persona table, titles, facts, briefings, every Roman and Devanagari keyword list in order, banned phrases, every label/praise/miss/suggestedLine in four languages, descriptions, openings, `source`, `createdAt`, `script: null`). Result: no differences. The script was checked to catch injected one-character changes (nukta, punctuation, a keyword, a description). `apologise` label, praise, miss and keywords are identical to the seed `apologise` (seed.ts:106-110). Existing keyword constants are unchanged (no `-` lines in keywords.ts). |
+| PM-67 | All 18 personas have `script: null`; voice, pushbacks and `interruptAfterSec` match the table. |
+| PM-68 S4 rule | `page.tsx:94` is exactly the 11.5 line; the import is added; `disabled`, `keyNotSet`, `needsKey` lines are unchanged. `llmSeedIds.ts` matches 11.5 and imports nothing. |
+| PM-69 top-up | `db.ts:48-54` is the 11.6 code verbatim, applied in `loadOrSeed` (line 59) and `readDb` (line 76). It only appends missing ids from a fresh `createSeedDb()` copy; it never replaces, reorders or removes stored situations, and never touches hotel, staff or attempts. Reads still never write; the new situations are stored only by the next `updateDb`. No other code reads storage directly (only `db.ts:32`). A fresh store still seeds once with seven situations. Existing attempts and owner situations are untouched (AC-60 tests cover this, including a stored `sit-noise-complaint` with a different title that keeps it). |
+| Tests (PM-70) | AC-55 (`tests/seedSituations.test.ts`), AC-56 (36 detection rows, same text and expected ids as 11.7), AC-57 (16 scoring rows, same values as 11.7), AC-58 a/b/c (AC-31 and AC-33 loops over all seed situations; `result()` uses the situation's banned id; FV-1 to FV-4 strings identical to 11.7), AC-60 (`tests/db.test.ts`: order, attempts deep-equal, file bytes unchanged, no duplicates on a second read, 8 situations and 3 attempts after `updateDb`, stored title kept, no `db_seeded`), and the two changed existing assertions (db.test.ts line 41, flow1.test.ts line 226). AC-59 and AC-61 are QA checks in the browser and Docker, not unit tests. |
+| Anthropic diagnostic (D-24) | `anthropic.ts:33-44` logs only `provider`, `status` and `error.type` (when it is a string). The provider's `error.message` is never read into the log. No key, prompt, transcript or response text is logged. The thrown `ProviderError` message is unchanged, so `provider_fallback` from the caller is unchanged. |
+| Secrets | No keys or credentials in the diff. |
+
+### Issues
+
+- **NON-BLOCKING R2-1** `src/lib/server/providers/llm/anthropic.ts:38,42`: `errorType` is any string taken from the provider's response body and is logged with no length or character limit. Anthropic sends a short fixed type (for example `overloaded_error`), but a proxy or a faulty response could put arbitrary text there, which D-24 rules out in logs. Reproduce: in a test, mock `fetch` to return `new Response(JSON.stringify({ error: { type: "x".repeat(5000) } }), { status: 500 })`, call the adapter and look at the `provider_http_error` line on stdout; it holds the whole 5000-character string. Suggested fix: log `errorType` only when it matches `/^[a-z_]{1,64}$/`, otherwise log `"other"`.
+- **NON-BLOCKING R2-2** `src/lib/server/providers/llm/anthropic.ts:42`: the event `provider_http_error` is not in spec 2.10, and sections 10 and 11 both say no log events are added. It rests only on the main session's instruction (commit cd27cef), not on a spec section. There is also no test for it, so nothing checks that the message text stays out of the log. Suggested fix: record the event (level `warn`, data `provider`, `status`, `errorType`) in spec-clarifications, and add one adapter test that mocks a 4xx body with `error.message` and checks that the log line holds no message text.
+- **NON-BLOCKING R2-3** `README.md:177`: spec-clarifications 10.3 N-7 says "DOCUMENT ONLY ... README.md is not changed (spec 8 text, T13)", but the line "After `npm run test:sim`, a local `npm run start` needs `npm run build` first." was added. The task that started this review lists README in section 10, and build-notes G14-Q1 already asks about this conflict. I am not deciding it. The main session or the user must confirm the line, or it should be removed. If it is kept, the confirmation should be recorded next to N-7.
+
+No BLOCKING items: every code change matches section 10 or 11, or the named diagnostic instruction. Nothing deletes or overwrites stored data, the stored attempts and owner situations are untouched, and there are no secrets, transcripts or provider message text in the logs.
+
+### Verdict
+
+**APPROVED**, with the NON-BLOCKING items R2-1 to R2-3 open.

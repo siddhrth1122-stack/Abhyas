@@ -445,3 +445,92 @@ G5-Q5 Tap on the guest bubble (or, with headphones on, a speech result) during t
 3. Unknown mic errors (G5-Q4, PM-38): now shown as the error screen with retry instead of being ignored.
 4. Push-to-talk text (G5-Q1, PM-36): a suspected loss of the first part of a turn when the button is pressed twice within 1.2 s. The developer reproduces it before any fix.
 5. Confirm or change PM-29 to PM-39.
+
+---
+
+## 8. PM review of build questions G6 to G12
+
+Made on 29 November 2026 while the user was asleep, under the user's delegation (only true blockers go to the user). Reviewed: the "Questions" items of build-notes.md sections G6, G7, G8, G9, G10 and G12, against spec.md, design.md, architecture.md, assumptions.md and sections 0 to 7 of this file. spec.md, design.md, architecture.md, assumptions.md, build-notes.md and the code are not edited. No features, copy keys, screens, states, endpoints, log events or log field values are added. New PM decisions PM-40 to PM-57 are proposals until the user confirms them (as AS-C6). BUILD uses them. Each item is APPROVED, CORRECTED or ESCALATE. No item is escalated.
+
+### 8.1 Assumptions
+
+- AS-C23: AS-C1, AS-C2, AS-C4, AS-C12 and AS-C22 apply unchanged. Sections 4 to 7 of this file take precedence over spec.md where they differ.
+- AS-C24: Sources read: build-notes.md in full; this file in full; spec.md 1.7, 2.5, 2.6 to 2.10, 3.3, 3.5 (WhatsApp summary), 4.1 to 4.6, 4.8, 4.10, 4.12, 4.13, 4.15, 5.1 to 5.4, 6 and 7; architecture.md AD-4, AD-5, AD-7, IR-8 and the timeout lines; design.md S7; assumptions.md A-20. `src/lib/call/callMachine.ts` (REPLY_READY), `src/lib/call/useCall.ts` (counters), `src/app/owner/new/page.tsx` (timeouts) and `playwright.config.ts` (webServer) were read only, to check G8-Q3, G10-Q9 and G7-Q5.
+- AS-C25: What build-notes.md says was built is accurate. The PM ran no code or tests.
+- AS-C26: Only the "Questions" items are reviewed: G6-Q1 to Q3, G7-Q1 to Q6, G8-Q1 to Q6, G9-Q1 to Q5, G10-Q1 to Q9, G12-Q1 to Q4. "Assumed" lines and notes are not reviewed, except where a question depends on them.
+- AS-C27: Next.js does not let a `.env` file override a variable that is already set in the process environment. This is general Next.js behaviour, not checked against the docs in this environment (B-4 style); PM-44 depends on it and its test checks it.
+
+### 8.2 G6
+
+- G6-Q1 APPROVED (PM-40). On S6, `mic.retry` (N3) and `common.retry` (N4) re-run the voice checks and, if they pass, start a new call for the same persona with a fresh machine and the guest opening. Nothing is saved for the failed call. On S5 and S7, retry re-checks and listens again. Basis: 3.3 N3 ("re-checks permission and resumes the screen"), N4 (`common.retry`); 4.3 (`error` has no exit, and its effect "stop everything" has no save); PM decision for "resume" on S6.
+- G6-Q2 APPROVED (PM-41). `call.pttNotice` shows from the switch to push-to-talk until the call ends, and is not shown again in that call. Basis: 3.3 S6 ("banner `call.pttNotice` once"), spec 6 Noise row; push-to-talk stays on for the rest of the call (D-15); PM decision for the lifetime.
+- G6-Q3 APPROVED. Not a change request. In T24 the unclear step may wait on `call.bannerUnclear` and the guest bubble, because `unclear` lasts only until the unclear line starts (G5-Q10, approved). Each `say` still waits on `data-voice-state` (`listening`). Basis: 4.15 (tests wait on `data-voice-state` before each `say`), 3.3 S6 unclear.
+
+### 8.3 G7
+
+- G7-Q1 APPROVED (PM-42). The one `simSetRole()` call in `synth.ts` (sim builds only) is needed so `__abhyaasSim.spoken` holds `{ role, text }`. It counts as "feed selection" for the T24 file list. Basis: 4.15 synthesis bullet, T24 file list, D-42 (sim code only with NEXT_PUBLIC_SIM_SPEECH=1).
+- G7-Q2 APPROVED (PM-42). `__abhyaasSim.overlaps` is a test-only observable for the common check "the recogniser was not running while any guest or app utterance was being spoken". It exists only in sim builds and is not used by the app. Basis: 4.15 common checks, D-42; PM decision for the field.
+- G7-Q3 APPROVED. Every 4.15 check uses call events (`turn_end`, `guest_audio_start` and later), which are all logged after the /practice chunk loads. Basis: 4.15 common checks, 2.10.
+- G7-Q4 APPROVED (PM-43). Exact window: the pause comes when `silentListenMs` reaches 20,000 ms. The counter runs only in `listening` and is not reset by the nudge (D-14, 4.3 notes), so the paused overlay shows 20 s of listening time after the recogniser restarts following the interrupt reply, plus the time the nudge was spoken and its 300 ms guard. The check "at least 20 s after the silence began, nudge at 7 to 10 s" is enough. No upper bound is required. Basis: 4.3, 4.4 (pause, same counter), D-14, D-17.
+- G7-Q5 CORRECTED (PM-44). `npm run test:sim` always runs demo mode with file storage, whatever a local `.env` holds. In `playwright.config.ts` (T24), `webServer.env` also sets `STT_PROVIDER=browser`, `TTS_PROVIDER=browser`, `LLM_PROVIDER=none` and `STORAGE=file`, next to `NEXT_PUBLIC_SIM_SPEECH=1`. Reason: the 4.15 expected results are scripted keyless results, and with `STORAGE=vercel-blob` in `.env` the sim calls would write to the live blob store. Check first (rule 5): with a scratch `.env` holding `LLM_PROVIDER=openai`, `LLM_MODEL=x` and `OPENAI_API_KEY=x`, start the sim server and show that GET /api/config reports `"mode":"keyed"`; after the change it reports `"mode":"demo"`; then re-run `npm run test:sim`. The scratch `.env` is deleted and never committed. Basis: 4.15 (expected results), T23 ("no .env", `npm run test:sim` passes), D-42, D-43; PM decision.
+- G7-Q6 APPROVED. Results go to the OS temp folder, so `.gitignore` (not in the T24 list) is not changed. Basis: T24 file list, CLAUDE.md rule 3.
+
+### 8.4 G8
+
+- G8-Q1 APPROVED. (a) The 3 prop lines in `src/app/practice/page.tsx` that pass `lang` and `config.features.llmGuest` to `useCall` are added to T15's file list for those lines only. (b) Relative imports are fine. vitest.config.ts later got an `@` alias in G12; existing imports are not changed (CLAUDE.md rule 3). Basis: 2.9 (POST /api/guest/reply needs `lang`), 2.4 (keyed routes only when active).
+- G8-Q2 APPROVED. A keyed guest turn is saved with `kind: "llm"` and `replySource: "llm"`. The LLM's own kind is not stored on the turn. Basis: 2.5 Turn (`kind` has `llm`; no field for the LLM kind).
+- G8-Q3 CORRECTED (PM-45). The engine state, not a side map in `useCall`, holds the LLM counters.
+  - `src/lib/call/callMachine.ts` (T9): REPLY_READY with `reply` also carries the LLM reply kind. Before the reply is spoken, the machine pushes the current engine state to `engineHistory` (as now) and sets the new engine state to the current one plus: `pushbacksDone + 1` for `pushback`, `escalationsUsed + 1` for `escalate`, `insistsUsed + 1` for `insist`, nothing for `accept`, `unhappy_close` or `other`. It also adds `detectActions(staffText)` to `actionsSeen` (no duplicates), as 4.6 step 1 does, so a later scripted fallback sees the actions said in LLM turns.
+  - `src/lib/call/useCall.ts` (T15): the POST /api/guest/reply `state` is the three counters of the machine's `engineState`. `llmKinds` and `guestCounters` are removed. Undo then restores the counters by the normal `engineHistory` pop.
+  - Test first (rule 5), in `tests/callMachine.test.ts`: a Medium seed call where the first staff turn gets an LLM `pushback`, and the second turn falls back to the script. Today the fallback repeats pushback 1; after the change it gives pushback 2. A second test: undo after an LLM pushback restores `pushbacksDone`. Re-run both after the change.
+  - Owner personas are covered by the same change (their prompt and the D-34 guard get the right counts). The D-35 owner line still does not change engine state (PM-29).
+  - Basis: 5.1 ("The client increments `pushbacksDone` for `pushback`, `escalationsUsed` for `escalate`, `insistsUsed` for `insist`"); 4.3 notes (on failure "the scripted engine line ... is used"); 4.6 state; D-7 (actions "detected so far in the call"); D-16 and AC-30 (undo restores the engine state); D-34. PM decision: updating `actionsSeen` on LLM turns (5.1 names only the three counters; D-7 needs it for the fallback). `callMachine.ts` and its test are added to T15's file list for this change only.
+- G8-Q4 APPROVED. `interrupted` is an optional boolean in the POST /api/guest/reply body, default false. Adding a field does not rename any field (IR-8). Basis: 5.1 user message ("Was the last staff turn cut off ..."), PM-29 item 6.
+- G8-Q5 APPROVED (PM-46). All the 5.2 readings stand as built: an unknown action id or turn id, or a turn id that is not one of the counted staff turns sent, fails validation (keyword scoring, `invalid_json`); `done` with `turn_id` null, or evidence that is not an exact substring, is not done (banned: not a hit); `line` holds the turn text; a trailing ".", "!" or "।" is removed from `well_done` and `biggest_miss` before template A; templates B and C are used as written; an empty LLM slot in template A gives the template feedback; LLM scoring also runs with no counted turns. Basis: 5.2 server checks, 4.11, 4.12 (last paragraph), 2.5 Result, D-33.
+- G8-Q6 APPROVED. Any other adapter error (for example a network error) is logged with reason `http_status`. Basis: 2.10 (the four reason values are fixed), PM-19 (same choice for Wispr).
+
+### 8.5 G9
+
+- G9-Q1 APPROVED. (a) `src/lib/call/callMachine.ts`: the optional `stt` on REPLY_READY and `ttsSource` on SPEECH_STARTED are added to T17's and T16's file lists for those fields only. (b) The prop and `setPremiumTts(...)` lines in `src/app/practice/page.tsx` are added for those lines only (as G8-Q1). (c) `getTtsProvider()` in `src/lib/server/config.ts` stays there (T14 and T17 list config.ts; it is the only module that reads keys). Basis: D-27 ("replaces the browser transcript for that turn"), 2.5 Turn `sttSource` and `ttsSource`, 2.6, D-24.
+- G9-Q2 APPROVED (PM-47). Each `role:value` entry replaces the default for its role; roles not listed keep the 2.8 default (Sarvam) or use browser speech (ElevenLabs, AD-7). Entries with no ":" or an unknown role are skipped and not logged. Basis: 2.8 rows SARVAM_TTS_SPEAKERS and ELEVENLABS_VOICE_IDS, 2.6 TtsRole, AD-7; PM decision for partial and malformed lists.
+- G9-Q3 APPROVED (PM-48). One POST /api/tts per line. hi-IN lines send the Devanagari text when there is one; en-GB and en-IN lines send Roman text with `lang` "en-IN". Roles: `app`, `coach`, and the 2.6 guest role. Basis: 2.9 (`lang` only hi-IN or en-IN), 2.6 role bullet, 4.2 text choice (sentence splitting is for browser speech).
+- G9-Q4 APPROVED (PM-49). Premium STT is posted only for a turn that goes to `thinking` (clear or interrupted). Unclear and end-command turns are decided on the browser transcript and are not sent. An empty premium transcript does not replace the browser one. The reply waits for the STT answer (client abort 9 s), then for the reply. Basis: D-27 (the browser recogniser gives turn timing; premium text replaces the browser text "for that turn"), 4.5 (the unclear check and end command run at turn end), 4.4 (8 s server, 9 s client). Known limit in 8.9 item 4.
+- G9-Q5 APPROVED. The per-turn MediaRecorder lives in `useCall.ts` (a T17 file), with its own `getUserMedia` stream; if that or MediaRecorder fails, the browser transcript is used. `recognizer.ts` is not changed. Basis: D-27 ("If MediaRecorder cannot start, the browser transcript is used"), T17 file list.
+
+### 8.6 G10
+
+- G10-Q1 APPROVED (PM-50). Changes-only read-back when `previousDraft` and `correction` are set and `changes` is not empty, else the full read-back. The missing Hinglish Devanagari frames come from the Hindi frames: `{labels}। सही है?` and `बदलाव: {changes}। सही है?`. Basis: 4.13 steps 4 and 5, D-6 (every spoken Hinglish string has a Devanagari twin), 2.9 `readBack.tts`; PM decision for the two frames.
+- G10-Q2 APPROVED (PM-51). A non-unclear output needs at least one action; actions are trimmed to 6; more than 5 facts or banned phrases fail; action ids and banned ids must be unique; the 3 to 15 keyword count is not checked. Basis: 5 intro (invalid output is `invalid_json`), 5.3 (actions 1 to 6, trim to 6, facts and banned up to 5), AD-4 (the later save would fail on duplicates); PM decision not to fail on keyword counts (a prompt hint, not a schema limit).
+- G10-Q3 APPROVED (PM-52). A correction that returns `unclear: true` is handled like empty `changes`: speak `owner.unclear`, keep the previous draft and checklist, listen again. Basis: 4.13 step 5 (empty `changes`), 3.3 O2 unclear state; 5.3 (an unclear output has empty lists, so it must not replace the draft).
+- G10-Q4 APPROVED. Commands and names are matched on every recogniser result with no time limit; a name matches as whole normalised tokens. Basis: 4.10 (last paragraph), 4.8, 4.13 step 7. Known limit: names are Roman only, so a name heard in Devanagari does not match; `owner.keepOne` and the difficulty commands still work.
+- G10-Q5 CORRECTED in one part (PM-53).
+  - Approved: `owner.personasThinking` during POST /api/situations and persona generation; during the PATCH the cards are disabled and the state is `thinking` with no added text.
+  - Correction: a confirm or correction turn with only blank text speaks `owner.unclear`, keeps the checklist, and listens again. It does not reopen the mic silently. Change in `src/app/owner/new/page.tsx` (T18). Reproduce first (rule 5) with the fake recogniser used in the G10 browser check: a blank final result in the confirm phase gives no `owner.unclear` today; re-run after the change.
+  - Basis: 3.3 O2 unclear state ("extraction returned `unclear: true` or empty transcript: app says `owner.unclear`, back to listening"); 4.13 step 5. `owner.empty` stays for the description step only (4.13 step 2).
+- G10-Q6 APPROVED. `maxDuration = 35` on the two Flow 1 routes is added by T20 (G11). Basis: T20 file list ("`maxDuration` only"), A-20, D-43.
+- G10-Q7 APPROVED. Basis: D-20, U-1, PM-16, PM-29.
+- G10-Q8 APPROVED. The 5.3 and 5.4 schemas are sent with `$defs` and `$ref`. The 5.4 `"$defs": { "T3": "same as 5.3" }` is spec shorthand: the sent schema holds the full 5.3 `T3` object. Whether each provider accepts `$ref` is UNVERIFIABLE (B-4); if one does not, its adapter inlines the definition. Basis: 5.3 last paragraph, 5.4 schema, B-4.
+- G10-Q9 CORRECTED (PM-54). The O2 client timeout for POST /api/owner/extract and POST /api/owner/personas is 31,000 ms, not 35,000 ms: change `FLOW1_CLIENT_TIMEOUT_MS` in `src/app/owner/new/page.tsx` (T18) to 31000 and its comment to cite 4.4. Approved: 10 s for POST and PATCH /api/situations (the `api.ts` default; no spec value); O2 opened by URL with the LLM inactive shows `owner.error` (409, AD-5), no client block (as U-2). Basis: 4.4 ("Provider timeout (Flow 1 extraction, personas) 30,000 ms server, 31,000 ms client"), architecture timeout line ("Client aborts are at 9 s and 31 s"). `maxDuration = 35` is the server function limit, not the client wait.
+
+### 8.7 G12
+
+- G12-Q1 APPROVED (PM-55). Templates, `{miss}` selection, `shareUrl` and `ShareButton` stay in `src/components/Scorecard.tsx`. `src/app/practice/page.tsx` is added to T22's file list for the 5 places listed (staff name, prop, `ShareButton` after `result.next`, hidden during `result.scoring`). Basis: design S7 (`result.share` after `result.next`, outside the scorecard), 3.5 (`{staff}`), PM-35.
+- G12-Q2 APPROVED (PM-56). `{miss}` uses the 4.12 selection over the saved `result` (first banned hit, else first missed action in situation order, else "koi nahi" / "कोई नहीं" / "none"), in the summary language. With LLM scoring the `result` comes from the LLM, so the shared miss matches the scorecard, but its wording may differ from the coach's LLM `biggest_miss`, which is not stored. Storing it would add a data field (AS-C2). Basis: 3.5 last bullet, 4.12 selection, 2.5 Attempt `feedback` (text and lang only). Item 2 in 8.9.
+- G12-Q3 APPROVED (PM-56). With no counted turns the selection runs as written, so the first missed action's miss is shared. "koi nahi" would wrongly say nothing was missed. Basis: 4.12 selection (the miss rules come before the template C rule), 3.5.
+- G12-Q4 APPROVED (PM-57). `{difficulty}` is the `difficulty.<level>` label and `{situation}` the situation title, both in the summary language; `{persona}` and `{staff}` are names as stored. Basis: 3.5 ("built in the chosen language"), D-5, 3.5 `difficulty.*` keys.
+
+### 8.8 Corrections for BUILD (summary)
+
+1. PM-44 (G7-Q5): `playwright.config.ts`: `webServer.env` adds `STT_PROVIDER=browser`, `TTS_PROVIDER=browser`, `LLM_PROVIDER=none`, `STORAGE=file`.
+2. PM-45 (G8-Q3): `src/lib/call/callMachine.ts`: REPLY_READY with an LLM reply updates the engine state counters by LLM kind and `actionsSeen`; `src/lib/call/useCall.ts`: send `engineState` counters, remove `llmKinds` and `guestCounters`; tests in `tests/callMachine.test.ts` first.
+3. PM-53 (G10-Q5): `src/app/owner/new/page.tsx`: a blank confirm or correction turn speaks `owner.unclear`.
+4. PM-54 (G10-Q9): `src/app/owner/new/page.tsx`: Flow 1 client timeout 31,000 ms.
+
+### 8.9 Items for the user at 6 am
+
+1. Sim tests (PM-44): `npm run test:sim` now always runs in demo mode with file storage, even if your `.env` has keys or `STORAGE=vercel-blob`.
+2. WhatsApp summary (PM-56): with LLM scoring, the shared "biggest miss" follows the scorecard and may be worded differently from what the coach said.
+3. Keyed schemas (G10-Q8): whether OpenAI and Anthropic accept `$ref` in the Flow 1 schemas was not checked (no provider docs). Check it with a real key.
+4. Premium STT (PM-49): unclear turns and "call khatam" are decided on the browser transcript, so a turn the browser heard badly is not rescued by the premium transcript.
+5. Owner persona names (G10-Q4): a persona name heard in Devanagari does not pick that persona; the buttons and "easy / medium / hard" still work.
+6. Confirm or change PM-40 to PM-57.

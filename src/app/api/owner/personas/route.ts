@@ -6,6 +6,7 @@ import { fallbackReason, logProviderFallback, ProviderError, withTimeout } from 
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 35;
 
 // POST /api/owner/personas (spec 2.9, 5.4, D-21; arch 5.2, AD-5). Returns exactly 3 PersonaDrafts, easy,
 // medium, hard. 409 when the LLM is inactive, 30 s timeout (504), any other failure or a failed server check

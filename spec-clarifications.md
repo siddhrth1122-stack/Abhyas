@@ -534,3 +534,44 @@ Made on 29 November 2026 while the user was asleep, under the user's delegation 
 4. Premium STT (PM-49): unclear turns and "call khatam" are decided on the browser transcript, so a turn the browser heard badly is not rescued by the premium transcript.
 5. Owner persona names (G10-Q4): a persona name heard in Devanagari does not pick that persona; the buttons and "easy / medium / hard" still work.
 6. Confirm or change PM-40 to PM-57.
+
+---
+
+## 9. PM rulings on review items
+
+Made on 29 November 2026 under the user's delegation (only true blockers go to the user). Reviewed: review.md (BLOCKING and NON-BLOCKING items) against spec.md, architecture.md and sections 0 to 8 of this file. spec.md, review.md and the code are not edited. No features, copy keys, screens, states, endpoints, log events or stored data fields are added. New PM decisions PM-58 to PM-62 are proposals until the user confirms them (as AS-C6). BUILD uses them. Each item is CORRECTED (code must change, test first per rule 5) or NO CHANGE. No item is escalated.
+
+### 9.1 Assumptions
+
+- AS-C28: AS-C1, AS-C2, AS-C4, AS-C12, AS-C22 and AS-C23 apply unchanged.
+- AS-C29: What review.md says about the code is accurate. `src/lib/call/callMachine.ts` (the shared transitions at the top of the reducer) and `src/app/practice/page.tsx` (S4 link and `onBack` wiring) were read only, to check N-3 and N-4. The PM ran no code or tests.
+- AS-C30: B-1 needs no PM ruling. The spec is clear (D-15 push-to-talk for the rest of the call, D-2, D-14, AC-22, AC-28, AC-29) and the reviewer's fix stands.
+- AS-C31: Adding a field to an API response, without renaming one and without storing it, does not break IR-8 (same reading as G8-Q4 for a request field). A stored field would break AS-C2.
+
+### 9.2 Rulings
+
+- N-1 CORRECTED (PM-58). LLM-scored Hinglish feedback must be spoken from Devanagari on a hi voice.
+  - `src/lib/server/llmScoring.ts`: for Hinglish, also fill the 4.12 Hinglish Devanagari frame from the `*_devanagari` slots. If any of those slots is null or empty, the Devanagari text is null.
+  - `src/app/api/attempts/route.ts`: the POST response adds `feedbackTts: string | null` next to `attempt`. It is not stored and not on the Attempt type. It is null for keyword scoring, Hindi and English.
+  - `src/app/practice/page.tsx`: on a hi voice, the coach speaks `feedbackTts` when it is set; otherwise it keeps the current path (shared `buildFeedback` `ttsText`, else the saved text).
+  - Test first: an LLM-scored Hinglish attempt with mocked LLM output returns no Devanagari text today.
+  - Basis: 4.12 rules (the coach speaks the Devanagari form for Hinglish on a hi voice), 5.2 `feedbackLanguageRule` (Hinglish asks for the Devanagari transliteration), 4.12 last paragraph (same frame, LLM slots), D-6, AS-C31. PM decision: an extra response field instead of a stored one.
+- N-2 CORRECTED (PM-59). In `src/lib/server/db.ts`, `storage_error` never logs `err.message`. A JSON parse failure logs reason `invalid_json`. Any other error logs `err.name` or the error code (for example `ENOENT`). Test first: a corrupt db.json in a temp folder shows part of its text in the logged reason today. Basis: D-24 ("Logs never contain ... transcript text"), 2.10 (`reason` is a short value).
+- N-3 CORRECTED (PM-60). This amends PM-1 for two states only.
+  - A TAP_END from `idle` (before CALL_START, so the opening has not started and the call timer has not run, D-18) or from `error` (PM-40: nothing is saved for a failed call) saves no attempt, shows no `ended` banner and does not open S7.
+  - "Peeche" or End then goes to S4 with the same `staff` and `lang`, after cancelling speech and stopping the recogniser (PM-4). This is the same target as "Peeche" on N3 over S5 (PM-5).
+  - From every other state, PM-1 stands: the attempt is saved, the `ended` banner shows for 1.5 s, then S7.
+  - Files: `src/lib/call/callMachine.ts` (TAP_END in `idle` and `error`: no save effect) and `src/app/practice/page.tsx` (go to S4 when no attempt is saved).
+  - Test first in `tests/callMachine.test.ts`: TAP_END in `idle` and in `error` gives a save effect today.
+  - Basis: PM-40, D-18, 4.3 (`error`: "stop everything", no save), PM-4, PM-5. Not chosen: saving empty attempts, which put a score of 0 on the dashboard (AC-49) for a call that never ran.
+- N-4 CORRECTED (PM-61). Once the call is `ended`, MIC_DENIED and fatal recogniser errors do not change the state. The error is still logged as `recognizer_error` (and `mic_denied` where 4.1 says so). In `src/lib/call/callMachine.ts`, the `ended` check comes before the error branch. Test first: a FATAL_ERROR after the call ended gives state `error` today. Basis: 4.3 (`ended` is final: TAP_END and CALL_TIMER apply to "any except ended"), D-8, 3.3 S6 ended ("then S7"), 2.10.
+- N-5 NO CHANGE (PM-62). No size limits are added in this build. The spec sets none (2.9), the routes are open by design (architecture section 6), and a limit would add new 400 rules. Item 2 in 9.3. Basis: 2.9, architecture section 6, AS-C2.
+- N-6 NO CHANGE. S6 is reached only through S5, which runs the voice checks and shows N1 first (D-36, design 1.3). An unsupported browser cannot reach S6 in the normal flow. Basis: CLAUDE.md rule 3 (no unrequested changes).
+- N-7 NO CHANGE. The Docker build and Vercel build fresh (`.dockerignore` excludes `.next`), so AC-52 and D-42 hold. The T24 report states that, after `npm run test:sim`, a local `npm run start` needs `npm run build` first. Basis: D-42, AC-52, T24 file list.
+- N-8 NO CHANGE. These items are already covered by PM-19, B-3, B-4 and G10-Q8.
+
+### 9.3 Items for the user at 6 am
+
+1. Empty calls (PM-60): leaving the call screen before the guest speaks, or after a mic or network error, now saves nothing and goes back to the guest list.
+2. Open routes (PM-62): with provider keys set on the live link, anyone with the link can send large requests to the paid STT, TTS and LLM routes. Say if you want size limits added. That would need a spec change.
+3. Confirm or change PM-58 to PM-62.

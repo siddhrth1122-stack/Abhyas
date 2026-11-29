@@ -178,6 +178,6 @@ describe("vercel-blob storage adapter", () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ db: "error" });
     const line = out.map((l) => JSON.parse(l)).find((l) => l.event === "storage_error");
-    expect(line).toMatchObject({ storage: "vercel-blob", reason: "BLOB_READ_WRITE_TOKEN not set" });
+    expect(line).toMatchObject({ storage: "vercel-blob", reason: "Error" }); // PM-59: err.name, not the message
   });
 });

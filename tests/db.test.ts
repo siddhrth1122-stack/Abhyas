@@ -83,3 +83,28 @@ describe("updates", () => {
     expect((await stored()).staff).toHaveLength(12);
   });
 });
+
+describe("PM-59 storage_error reason", () => {
+  function logged(spy: { mock: { calls: unknown[][] } }) {
+    return spy.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("storage_error")).map((l) => JSON.parse(l));
+  }
+
+  it("a corrupt db.json logs reason invalid_json, never its text", async () => {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, "secret guest ko chai nahi di", "utf8");
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    await expect(readDb()).rejects.toThrow();
+    const lines = logged(spy as never);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].reason).toBe("invalid_json");
+    expect(JSON.stringify(lines[0])).not.toContain("secret");
+  });
+
+  it("another error logs its code, not its message", async () => {
+    await mkdir(file, { recursive: true }); // db.json is a folder: the read fails with EISDIR
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    await expect(readDb()).rejects.toThrow();
+    const lines = logged(spy as never);
+    expect(lines[0].reason).toBe("EISDIR");
+  });
+});

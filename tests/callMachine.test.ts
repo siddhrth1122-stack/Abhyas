@@ -534,3 +534,68 @@ describe("PM-45 LLM reply kinds update the engine state", () => {
     expect(h.state.engineState.pushbacksDone).toBe(0);
   });
 });
+
+describe("review B-1 push-to-talk after a Hard interruption while the button is held", () => {
+  it("releases the hold, so the next PTT_DOWN starts the recogniser and the silence counter runs", () => {
+    const h = new Harness(persona("p-sharma"));
+    h.open();
+    h.state = { ...h.state, pushToTalk: true };
+    h.dispatch({ type: "PTT_DOWN", now: h.now });
+    for (let k = 0; k <= 50 && h.state.name === "listening"; k++) {
+      h.result(`sorry sir main abhi check kar raha hoon ${k}`);
+      h.advance(500);
+    }
+    expect(h.state.turns.find((t) => t.speaker === "staff")!.status).toBe("interrupted");
+    h.dispatch({ type: "PTT_UP", now: h.now }); // ignored outside listening
+    h.speechDone();
+    h.advance(300);
+    expect(h.state.name).toBe("listening");
+    expect(h.state.pttHeld).toBe(false);
+    expect(h.state.silentSince).not.toBeNull();
+    const n = h.effects.length;
+    h.dispatch({ type: "PTT_DOWN", now: h.now });
+    expect(h.effects.slice(n).some((l) => l.effect.type === "startRecognizer")).toBe(true);
+  });
+});
+
+describe("PM-60 TAP_END before the call starts or after an error saves nothing", () => {
+  it("idle: no save effect and no ended state", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.dispatch({ type: "TAP_END", now: 0 });
+    expect(h.effects.some((l) => l.effect.type === "saveAttempt")).toBe(false);
+    expect(h.state.name).not.toBe("ended");
+  });
+
+  it("error: no save effect and no ended state", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    h.dispatch({ type: "FATAL_ERROR", now: h.now, kind: "network" });
+    expect(h.state.name).toBe("error");
+    h.dispatch({ type: "TAP_END", now: h.now });
+    expect(h.effects.some((l) => l.effect.type === "saveAttempt")).toBe(false);
+    expect(h.state.name).toBe("error");
+  });
+
+  it("listening: TAP_END still saves (PM-1)", () => {
+    const h = new Harness(persona("p-gupta"));
+    h.open();
+    h.dispatch({ type: "TAP_END", now: h.now });
+    expect(h.state.name).toBe("ended");
+    expect(h.effects.at(-1)!.effect.type).toBe("saveAttempt");
+  });
+});
+
+describe("PM-61 errors after the call ended", () => {
+  for (const ev of [{ type: "FATAL_ERROR", kind: "network" }, { type: "MIC_DENIED" }] as const) {
+    it(`${ev.type} leaves an ended call ended`, () => {
+      const h = new Harness(persona("p-gupta"));
+      h.open();
+      h.dispatch({ type: "TAP_END", now: h.now });
+      const n = h.effects.length;
+      h.dispatch({ ...ev, now: h.now + 100 } as CallEvent);
+      expect(h.state.name).toBe("ended");
+      expect(h.state.error).toBeNull();
+      expect(h.effects.length).toBe(n);
+    });
+  }
+});

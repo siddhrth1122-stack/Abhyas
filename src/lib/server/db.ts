@@ -18,8 +18,13 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// PM-59 (D-24): never the error message, which can hold stored text. JSON parse failures give `invalid_json`,
+// other errors their code (for example ENOENT) or name.
 function reasonOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+  if (err instanceof SyntaxError) return "invalid_json";
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && code !== "") return code;
+  return err instanceof Error ? err.name : "unknown";
 }
 
 async function readStore(storage: Storage): Promise<Db | null> {

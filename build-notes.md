@@ -351,3 +351,19 @@ Release check per spec T23 without the push (A-8, AS-C12). Run on 29 November 20
 ### Bugs
 
 - None found.
+
+## Fix round 1
+
+Inputs: review.md BLOCKING B-1; spec-clarifications.md section 9 (PM-58 to PM-61 code changes; PM-62, N-6, N-7, N-8 no change). qa-report.md has no FAIL. Each item: failing test first, then the fix, then the same test re-run (rule 5).
+
+### Notes
+
+- B-1: `finaliseTurn` sets `pttHeld = false`. Test in tests/callMachine.test.ts (Mr. Sharma, push-to-talk, button held through the 20 s Hard interruption, PTT_UP ignored in `thinking`): before, `pttHeld` stayed true after the reply and PTT_DOWN gave no `startRecognizer`; after, the hold is released, the silence counter runs and PTT_DOWN starts the recogniser.
+- PM-58: `scoreOnServer` returns `feedbackTts`, the Hinglish Devanagari template A frame filled from the `*_devanagari` slots (null when a slot is null or empty, when the LLM template A text is not used, for keyword scoring, Hindi and English, and when the Devanagari text has an AC-33 term). POST /api/attempts returns it next to `attempt`; it is not stored or on the Attempt type. On S7 the coach line's Devanagari form is `feedbackTts` when set, else the previous path. Tests: tests/llmScoring.test.ts (3 new) and tests/attemptsRoute.test.ts (new file: the response has `feedbackTts: null` with keyword scoring and the saved attempt does not). Before, `feedbackTts` was undefined.
+- PM-59: `storage_error` logs `invalid_json` for a JSON parse failure, else the error code or `err.name`, never `err.message`. Tests in tests/db.test.ts: before, a corrupt db.json logged `Unexpected token 's', "secret gue"... is not valid JSON` and a folder at db.json logged the full EISDIR message. The G11 health test in tests/storage.test.ts now expects reason `Error` (the missing-token error has no code), not the message.
+- PM-60: TAP_END in `idle` or `error` cancels speech, stops the recogniser and timers, and saves nothing (state unchanged); `practice/page.tsx` then goes to S4 (`onLeave`, the same `s4Url`). Tests: TAP_END in idle and in error gave `saveAttempt` before; a test that TAP_END in listening still saves (PM-1). The page part was checked with tsc and build only (no browser run of N1 to N4 Peeche).
+- PM-61: the `ended` check comes before the MIC_DENIED and FATAL_ERROR branch. `recognizer_error` and `mic_denied` are logged in recognizer.ts, so they are still logged. Tests: both events after TAP_END gave state `error` before; now the state stays `ended` with no effects.
+
+### Verification
+
+- `npm test`: 202 tests pass (12 new: 6 in callMachine, 2 in db, 3 in llmScoring, 1 in attemptsRoute). `tsc --noEmit` clean. `npm run build` passes. `npm run test:sim`: 5 passed (SIM-4 and SIM-5 included, as review B-1 asks); a normal `npm run build` was run after it (N-7).

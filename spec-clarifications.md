@@ -679,3 +679,605 @@ G11-Q2 `npm audit` reports 4 high findings. DO NOTHING to package versions, DOCU
 5. N-7: after `npm run test:sim`, run `npm run build` before a local `npm run start`.
 6. U-4 and U-5 are recorded as your decisions. Before you deploy, check that the Vercel plan allows `maxDuration` 15 and 35 (still UNVERIFIABLE).
 7. Confirm or change PM-63 to PM-65.
+
+---
+
+## 11. Additional default situations
+
+Made on 29 November 2026 at the user's request (passed on by the main session): the app has only one default situation ("Early check-in, room not ready"), and the user asked for at least 5 to 6 more. spec.md, design.md, architecture.md and the code are not edited by this section. It adds six seed situations (data), one S4 rule and one database read rule. No copy keys, screens, states, endpoints, log events, error codes, response fields or stored field names are added. New PM decisions PM-66 to PM-70 are proposals until the user confirms them (as AS-C6). BUILD uses them. PM-69 amends IR-3, which the user approved (section 4), so it is item 2 in 11.9.
+
+### 11.1 Assumptions
+
+- AS-C38: AS-C1, AS-C2, AS-C4, AS-C12, AS-C22 and AS-C23 apply unchanged. Sections 4 to 10 of this file take precedence over spec.md where they differ.
+- AS-C39: Sources read: spec.md 1.1 to 1.3, 1.7 (D-3, D-5, D-7, D-9, D-13, D-20, D-26, D-29, D-35, D-43), 1.10, 2.5, 3.3 (S4, O1), 3.5 (`situ.needsKey`, `owner.keyNotSetBody`, seed briefing), 4.2, 4.6 to 4.12, 4.14, 4.15, 5.1; architecture.md 0.2 (IR-1 to IR-12), AD-3 and section 7; sections 4 to 10 of this file. Code read only: `src/lib/seed/seed.ts`, `src/lib/seed/keywords.ts`, `src/lib/types.ts`, `src/lib/server/db.ts`, `src/lib/server/prompts/extraction.ts` (Draft schema), `src/lib/server/prompts/personas.ts` (`toPersona`), `src/lib/detection/*`, `src/lib/feedback/build.ts`, `src/app/staff/situations/page.tsx`, `src/lib/call/callMachine.ts` (handling of `script: null`), `tests/db.test.ts`, `tests/flow1.test.ts`, `tests/feedback.test.ts` and `sim/sim.spec.ts`. The PM ran no code or tests.
+- AS-C40: The request is "at least 5 to 6 more default situations". Six are added, one for each example the main session named. The user did not say whether the new situations must be playable without keys. PM-67 decides this under the main session's rule (the smallest option that keeps AC-1 to AC-6 passing). It is item 1 in 11.9.
+- AS-C41: "Default situation" means a seed situation: defined in `src/lib/seed/`, `source: "seed"`, present in every store, and never changed through the app (AD-3 rejects PATCH on `source: "seed"`), like `sit-early-checkin`.
+- AS-C42: The facts, room numbers, amounts, times and rules in 11.3 (for example "refunds take 5 to 7 working days" and "check-in needs a photo ID") are training content written by the PM for the fictional Hotel Kesar. The user did not supply them. They are item 3 in 11.9.
+- AS-C43: The main session called the copy-once seeding rule "IR-2". In architecture.md 0.2 that rule is IR-3; IR-2 is the list of seed ids. This section touches both.
+- AS-C44: Keyed mode is built and tested with mocks only (AS-C12). LLM-driven calls on the new situations therefore cannot be checked against a real provider here (UNVERIFIABLE).
+- AS-C45: In `sim/sim.spec.ts`, the situation and persona taps use Playwright `getByRole` name matching, which matches substrings. No new title contains a seed title (line 19), and no new persona name or description contains "Emma", "Mrs. Gupta" or "Mr. Sharma" (line 83). So the AC-52 taps stay unique. This was checked by reading the file, not by running it.
+
+### 11.2 Decisions (summary)
+
+- PM-66: six new seed situations with the exact content in 11.3.
+- PM-67: their personas are LLM-driven (`script: null`), like owner personas. No scripts are written (11.4).
+- PM-68: on S4, a situation in `LLM_SEED_SITUATION_IDS` is handled like an owner situation (11.5).
+- PM-69: seed situations that are missing by id are added in memory on every read. They are stored with the next normal write. Nothing is overwritten or deleted (11.6).
+- PM-70: acceptance criteria AC-55 to AC-61, the AC-5 amendment and the test vectors in 11.7.
+
+### 11.3 Situation data (PM-66)
+
+Rules that apply to all six situations:
+- Shape: `Situation` from spec 2.5, with `source: "seed"` and `createdAt: "2026-11-29T00:00:00.000Z"`. Seed order: `sit-early-checkin` first (unchanged), then 11.3.1 to 11.3.6 in that order.
+- Action `apologise`: `id`, `label`, `praise`, `miss` and `keywords` are exactly those of the seed action `apologise` (4.9, `apologiseKeywords`). Only `suggestedLine` differs, as given per situation.
+- Keyword lists follow 4.8 and 4.9: lower case, matched as whole normalised tokens, and both lists are checked against every turn. A nukta variant is the same keyword after normalisation, so it is listed once. Digits match in both scripts, because "२०४" normalises to "204". Known limits as in D-29: no negation handling, and some words can over-match (for example "kal" or "room is available").
+- Personas: `pushbacks` 1, 2, 3 and `interruptAfterSec` null, null, 20 for easy, medium and hard (2.5). `script: null`. `voice` uses the 4.2 "generated persona" rows (as `toPersona` in `personas.ts`): male pitch 0.75, rate 1.05; female pitch 1.3, rate 0.95; `prefer` "en-GB" if `englishOnly`, else "hi-IN". The description's `hinglishDeva` equals `hi` (2.5). `opening.deva` is null for English and set for Hindi and Hinglish. Every opening has fewer than 25 words (`MAX_OPENING_WORDS`). Each situation has, like the seed, one English-only easy persona, one Hindi medium persona and one Hinglish hard persona.
+- Pushback behaviour: as for owner personas. The LLM gets the persona's `description.en`, `difficulty` and `pushbacks` (5.1 rules 4 to 7), the D-34 guard applies, and the hard persona interrupts at 20 s (D-2). Without a working LLM, PM-29 applies.
+- Text lengths (word budget for AC-31): each `praise` is at most 8 words, each `miss` at most 12 and each `suggestedLine` at most 16.
+
+Ids (become IRREVERSIBLE once stored or used in a URL, as IR-2):
+
+| Situation id | Action ids (in order) | Banned id | Persona ids (easy, medium, hard) |
+|---|---|---|---|
+| sit-noise-complaint | apologise, talk_to_room, offer_room_change, call_back | adjust_kar_lijiye | p-nair, p-verma, p-rohit |
+| sit-room-not-as-booked | apologise, check_booking, offer_booked_room, give_wait_time | galti_nahi | p-david, p-joshi, p-malhotra |
+| sit-billing-dispute | apologise, check_register, remove_charge | dena_padega | p-rao, p-agarwal, p-chauhan |
+| sit-late-no-booking | apologise, ask_booking_id, offer_room_tonight, ask_id | kahin_aur | p-sophie, p-yadav, p-kapoor |
+| sit-refund-after-cancel | apologise, refund_timeline, share_reference | bank_se_poochiye | p-das, p-saxena, p-bansal |
+| sit-walkin-full | apologise, suggest_nearby, call_ahead, offer_tomorrow | kuch_nahi_kar_sakte | p-fernandes, p-mishra, p-vikram |
+
+None of these ids can collide with the random owner ids (`sit-` or `p-` + hex, AD-1, 5.4), because each one contains letters that are not hex.
+
+Persona fields (all `script: null`):
+
+| id | name | difficulty | language | englishOnly | gender | pushbacks | interruptAfterSec | voice.pitch | voice.rate | voice.prefer |
+|---|---|---|---|---|---|---|---|---|---|---|
+| p-nair | Ms. Nair | easy | en | true | female | 1 | null | 1.3 | 0.95 | en-GB |
+| p-verma | Mr. Verma | medium | hi | false | male | 2 | null | 0.75 | 1.05 | hi-IN |
+| p-rohit | Rohit | hard | hinglish | false | male | 3 | 20 | 0.75 | 1.05 | hi-IN |
+| p-david | David | easy | en | true | male | 1 | null | 0.75 | 1.05 | en-GB |
+| p-joshi | Mrs. Joshi | medium | hi | false | female | 2 | null | 1.3 | 0.95 | hi-IN |
+| p-malhotra | Mr. Malhotra | hard | hinglish | false | male | 3 | 20 | 0.75 | 1.05 | hi-IN |
+| p-rao | Mr. Rao | easy | en | true | male | 1 | null | 0.75 | 1.05 | en-GB |
+| p-agarwal | Mrs. Agarwal | medium | hi | false | female | 2 | null | 1.3 | 0.95 | hi-IN |
+| p-chauhan | Mr. Chauhan | hard | hinglish | false | male | 3 | 20 | 0.75 | 1.05 | hi-IN |
+| p-sophie | Sophie | easy | en | true | female | 1 | null | 1.3 | 0.95 | en-GB |
+| p-yadav | Mr. Yadav | medium | hi | false | male | 2 | null | 0.75 | 1.05 | hi-IN |
+| p-kapoor | Mrs. Kapoor | hard | hinglish | false | female | 3 | 20 | 1.3 | 0.95 | hi-IN |
+| p-das | Mr. Das | easy | en | true | male | 1 | null | 0.75 | 1.05 | en-GB |
+| p-saxena | Mrs. Saxena | medium | hi | false | female | 2 | null | 1.3 | 0.95 | hi-IN |
+| p-bansal | Mr. Bansal | hard | hinglish | false | male | 3 | 20 | 0.75 | 1.05 | hi-IN |
+| p-fernandes | Mr. Fernandes | easy | en | true | male | 1 | null | 0.75 | 1.05 | en-GB |
+| p-mishra | Mrs. Mishra | medium | hi | false | female | 2 | null | 1.3 | 0.95 | hi-IN |
+| p-vikram | Vikram | hard | hinglish | false | male | 3 | 20 | 0.75 | 1.05 | hi-IN |
+
+#### 11.3.1 `sit-noise-complaint`
+
+Title: hi "रात में शोर की शिकायत", hinglish "Raat mein noise complaint", hinglishDeva "रात में नॉइज़ कंप्लेंट", en "Noise complaint at night".
+
+Facts:
+
+| # | Hindi | Hinglish | Hinglish Devanagari | English |
+|---|---|---|---|---|
+| 1 | रात के 11 बजे हैं। कमरा 204 में पार्टी का शोर है। | Raat ke 11 baje hain. Room 204 mein party ka shor hai. | रात के ग्यारह बजे हैं। रूम दो सौ चार में पार्टी का शोर है। | It is 11 pm. There is a loud party in room 204. |
+| 2 | मेहमान कमरा 203 में हैं और सोना चाहते हैं। | Guest room 203 mein hain aur sona chahte hain. | गेस्ट रूम दो सौ तीन में हैं और सोना चाहते हैं। | The guest is in room 203 and wants to sleep. |
+| 3 | कमरा 108 खाली है और शांत है। | Room 108 khaali hai aur shaant hai. | रूम एक सौ आठ खाली है और शांत है। | Room 108 is free and quiet. |
+
+Briefing:
+- hinglish: Guest bagal ke room ke shor se pareshaan hain. Room 108 khaali hai. Taiyaar ho toh 'shuru karo' boliye.
+- hinglishDeva: गेस्ट बगल के रूम के शोर से परेशान हैं। रूम एक सौ आठ खाली है। तैयार हो तो 'शुरू करो' बोलिए।
+- hi: मेहमान बगल के कमरे के शोर से परेशान हैं। कमरा 108 खाली है। तैयार हों तो 'शुरू करो' बोलिए।
+- en: The guest is upset about noise from the next room. Room 108 is free. When you are ready, say 'shuru karo'.
+
+Keywords:
+- `talk_to_room` Roman: 204, room 204, unse baat, unko bolta, unko bolti, unhe bolta, unhe bolti, awaaz kam, aawaz kam, awaz kam, shor band, band karwata, band karwati, talk to them, speak to them, ask them
+- `talk_to_room` Devanagari: दो सौ चार, उनसे बात, उनको बोलता, उनको बोलती, उन्हें बोलता, उन्हें बोलती, आवाज कम, शोर बंद, बंद करवाता, बंद करवाती
+- `offer_room_change` Roman: 108, room 108, doosra room, dusra room, doosre room, dusre room, doosra kamra, dusra kamra, room change, shift kar, shift karwa, another room, different room, move you, quiet room
+- `offer_room_change` Devanagari: एक सौ आठ, दूसरा रूम, दूसरे रूम, दूसरा कमरा, दूसरे कमरे, रूम चेंज, शिफ्ट कर, शिफ्ट करवा
+- `call_back` Roman: 10 minute, 10 minutes, das minute, ten minutes, 5 minute, 5 minutes, paanch minute, five minutes, call back, callback, call karke, call karta, call karti, phone karke, phone karta, phone karti, call you back
+- `call_back` Devanagari: 10 मिनट, दस मिनट, 5 मिनट, पांच मिनट, कॉल बैक, कॉल करके, कॉल करता, कॉल करती, फोन करके, फोन करता, फोन करती
+- Banned `adjust_kar_lijiye` (phrase: adjust kar lijiye / एडजस्ट कर लीजिए) Roman: adjust kar lijiye, adjust kar lijie, adjust kar lo, adjust kar lena, adjust kijiye, adjust karo, thoda adjust, please adjust
+- Banned `adjust_kar_lijiye` Devanagari: एडजस्ट कर लीजिए, एडजस्ट कर लो, एडजस्ट कीजिए, एडजस्ट करो, थोड़ा एडजस्ट
+
+Strings:
+
+| Id | Field | Hinglish | Hinglish Devanagari | Hindi | English |
+|---|---|---|---|---|---|
+| apologise | suggestedLine | Sorry sir, shor se aapko pareshaani hui. | सॉरी सर, शोर से आपको परेशानी हुई। | माफ़ कीजिए, शोर से आपको परेशानी हुई। | I am sorry the noise has disturbed you. |
+| talk_to_room | label | Shor wale room se baat karna | शोर वाले रूम से बात करना | शोर वाले कमरे से बात करना | Speak to the noisy room |
+| talk_to_room | praise | Shor wale room se baat karna achha tha | शोर वाले रूम से बात करना अच्छा था | शोर वाले कमरे से बात करना अच्छा था | Speaking to the noisy room was good |
+| talk_to_room | miss | shor wale room se baat karne ko nahi kaha | शोर वाले रूम से बात करने को नहीं कहा | शोर वाले कमरे से बात करने को नहीं कहा | you did not offer to speak to the noisy room |
+| talk_to_room | suggestedLine | Sir, main abhi room 204 mein jaakar shor band karwata hoon. | सर, मैं अभी रूम दो सौ चार में जाकर शोर बंद करवाता हूँ। | मैं अभी कमरा 204 में जाकर शोर बंद करवाता हूँ। | I will go to room 204 right now and ask them to keep it down. |
+| offer_room_change | label | Doosra room offer karna | दूसरा रूम ऑफ़र करना | दूसरा कमरा देना | Offer another room |
+| offer_room_change | praise | Doosra room offer karna achha tha | दूसरा रूम ऑफ़र करना अच्छा था | दूसरा कमरा देना अच्छा था | Offering another room was good |
+| offer_room_change | miss | doosra room offer nahi kiya | दूसरा रूम ऑफ़र नहीं किया | दूसरा कमरा नहीं दिया | you did not offer another room |
+| offer_room_change | suggestedLine | Sir, chahein toh aapko room 108 mein shift kar dete hain, wahan shaanti hai. | सर, चाहें तो आपको रूम एक सौ आठ में शिफ़्ट कर देते हैं, वहाँ शांति है। | चाहें तो आपको कमरा 108 में भेज देते हैं, वहाँ शांति है। | If you like, we can move you to room 108, which is quiet. |
+| call_back | label | Call back ka time batana | कॉल बैक का टाइम बताना | वापस फ़ोन का समय बताना | Give a call-back time |
+| call_back | praise | Call back ka time achha bataya | कॉल बैक का टाइम अच्छा बताया | वापस फ़ोन का समय अच्छे से बताया | Giving a call-back time was good |
+| call_back | miss | call back ka time nahi bataya | कॉल बैक का टाइम नहीं बताया | वापस फ़ोन का समय नहीं बताया | you did not say when you would call back |
+| call_back | suggestedLine | Sir, main 10 minute mein aapko call karke batata hoon. | सर, मैं दस मिनट में आपको कॉल करके बताता हूँ। | मैं 10 मिनट में आपको फ़ोन करके बताता हूँ। | I will call you back in 10 minutes. |
+| adjust_kar_lijiye | miss | 'adjust kar lijiye' bola, isse guest aur naraz hota hai | 'एडजस्ट कर लीजिए' बोला, इससे गेस्ट और नाराज़ होता है | 'एडजस्ट कर लीजिए' बोला, इससे मेहमान और नाराज़ होते हैं | you asked the guest to 'adjust', which makes guests angrier |
+| adjust_kar_lijiye | suggestedLine | Sir, aap pareshaan na hon, main abhi kuch karta hoon. | सर, आप परेशान न हों, मैं अभी कुछ करता हूँ। | आप परेशान न हों, मैं अभी कुछ करता हूँ। | Please do not worry, I will sort this out right now. |
+
+Personas:
+
+| id | description hi (= hinglishDeva) | description hinglish | description en | opening roman | opening deva |
+|---|---|---|---|---|---|
+| p-nair | कोच्चि से इंजीनियर, सिर्फ़ अंग्रेज़ी | Kochi se engineer, sirf English | Engineer from Kochi, English only | Hi, this is room 203. There is a loud party next door and I can't sleep. Please do something. | null |
+| p-verma | नींद के लिए परेशान बुज़ुर्ग | Neend ke liye pareshaan buzurg | Elderly guest who cannot sleep | Hello, main kamra 203 se Verma bol raha hoon. Bagal mein bahut shor hai, neend nahi aa rahi. | हैलो, मैं कमरा दो सौ तीन से वर्मा बोल रहा हूँ। बगल में बहुत शोर है, नींद नहीं आ रही। |
+| p-rohit | सुबह की फ़्लाइट, बहुत चिढ़े हुए | Subah ki flight, bahut chidhe hue | Early flight tomorrow, very irritated | Room 203 se Rohit. Bagal mein party chal rahi hai, subah 6 baje ki flight hai. Abhi band karwao. | रूम दो सौ तीन से रोहित। बगल में पार्टी चल रही है, सुबह छह बजे की फ़्लाइट है। अभी बंद करवाओ। |
+
+#### 11.3.2 `sit-room-not-as-booked`
+
+Title: hi "बुक किया कमरा नहीं मिला", hinglish "Booking wala room nahi mila", hinglishDeva "बुकिंग वाला रूम नहीं मिला", en "Room not as booked".
+
+Facts:
+
+| # | Hindi | Hinglish | Hinglish Devanagari | English |
+|---|---|---|---|---|
+| 1 | मेहमान ने एसी डीलक्स कमरा बुक किया था, पर उन्हें नॉन-एसी कमरा मिला। | Guest ne AC deluxe room book kiya tha, par non-AC room mila. | गेस्ट ने एसी डीलक्स रूम बुक किया था, पर नॉन एसी रूम मिला। | The guest booked an AC deluxe room but was given a non-AC room. |
+| 2 | एसी डीलक्स कमरा 305 आधे घंटे में तैयार होगा। | AC deluxe room 305 aadhe ghante mein ready hoga. | एसी डीलक्स रूम तीन सौ पाँच आधे घंटे में रेडी होगा। | AC deluxe room 305 will be ready in 30 minutes. |
+
+Briefing:
+- hinglish: Guest ko booking wala AC room nahi mila. Room 305 aadhe ghante mein ready hoga. Taiyaar ho toh 'shuru karo' boliye.
+- hinglishDeva: गेस्ट को बुकिंग वाला एसी रूम नहीं मिला। रूम तीन सौ पाँच आधे घंटे में रेडी होगा। तैयार हो तो 'शुरू करो' बोलिए।
+- hi: मेहमान को बुक किया एसी कमरा नहीं मिला। कमरा 305 आधे घंटे में तैयार होगा। तैयार हों तो 'शुरू करो' बोलिए।
+- en: The guest did not get the AC room they booked. Room 305 will be ready in 30 minutes. When you are ready, say 'shuru karo'.
+
+Keywords:
+- `check_booking` Roman: booking check, booking dekh, booking dekhta, booking dekhti, check kar, check karta, check karti, check karke, let me check, check your booking, check the booking, booking details, confirmation
+- `check_booking` Devanagari: बुकिंग चेक, बुकिंग देख, बुकिंग देखता, बुकिंग देखती, चेक कर, चेक करता, चेक करती, चेक करके, जांच, कन्फर्मेशन
+- `offer_booked_room` Roman: 305, room 305, ac deluxe, a c deluxe, deluxe, booked room, wahi room, jo book kiya, the room you booked
+- `offer_booked_room` Devanagari: तीन सौ पांच, एसी डीलक्स, डीलक्स, वही रूम, वही कमरा, जो बुक किया
+- `give_wait_time` Roman: aadhe ghante, adhe ghante, aadha ghanta, adha ghanta, half an hour, half hour, 30 minute, 30 minutes, tees minute, thirty minute, thirty minutes
+- `give_wait_time` Devanagari: आधे घंटे, आधा घंटा, 30 मिनट, तीस मिनट, हाफ आवर
+- Banned `galti_nahi` (phrase: hamari galti nahi / हमारी गलती नहीं) Roman: hamari galti nahi, humari galti nahi, hamari galti nahin, humari galti nahin, hamari koi galti nahi, humari koi galti nahi, not our fault, not our mistake
+- Banned `galti_nahi` Devanagari: हमारी गलती नहीं, हमारी गलती नही, हमारी कोई गलती नहीं, हमारी कोई गलती नही
+
+Note: "ac room" is left out on purpose, because "non ac room" would match it.
+
+Strings:
+
+| Id | Field | Hinglish | Hinglish Devanagari | Hindi | English |
+|---|---|---|---|---|---|
+| apologise | suggestedLine | Sorry sir, aapko galat room de diya gaya. | सॉरी सर, आपको गलत रूम दे दिया गया। | माफ़ कीजिए, आपको गलत कमरा दे दिया गया। | I am sorry, you were given the wrong room. |
+| check_booking | label | Booking check karna | बुकिंग चेक करना | बुकिंग जाँचना | Check the booking |
+| check_booking | praise | Booking check karna achha tha | बुकिंग चेक करना अच्छा था | बुकिंग जाँचना अच्छा था | Checking the booking was good |
+| check_booking | miss | booking check nahi ki | बुकिंग चेक नहीं की | बुकिंग नहीं जाँची | you did not check the booking |
+| check_booking | suggestedLine | Sir, main abhi aapki booking check kar leta hoon. | सर, मैं अभी आपकी बुकिंग चेक कर लेता हूँ। | मैं अभी आपकी बुकिंग जाँच लेता हूँ। | Let me check your booking right now. |
+| offer_booked_room | label | Booking wala room dena | बुकिंग वाला रूम देना | बुक किया कमरा देना | Give the booked room |
+| offer_booked_room | praise | Booking wala room dena achha tha | बुकिंग वाला रूम देना अच्छा था | बुक किया कमरा देना अच्छा था | Offering the booked room was good |
+| offer_booked_room | miss | booking wala room offer nahi kiya | बुकिंग वाला रूम ऑफ़र नहीं किया | बुक किया कमरा नहीं दिया | you did not offer the room that was booked |
+| offer_booked_room | suggestedLine | Sir, aapka AC deluxe room 305 ready kiya ja raha hai. | सर, आपका एसी डीलक्स रूम तीन सौ पाँच रेडी किया जा रहा है। | आपका एसी डीलक्स कमरा 305 तैयार किया जा रहा है। | Your AC deluxe room, 305, is being made ready for you. |
+| give_wait_time | label | Wait ka time batana | वेट का टाइम बताना | इंतज़ार का समय बताना | Give the waiting time |
+| give_wait_time | praise | Wait ka time achha bataya | वेट का टाइम अच्छा बताया | इंतज़ार का समय अच्छे से बताया | You gave the waiting time clearly |
+| give_wait_time | miss | wait ka time nahi bataya | वेट का टाइम नहीं बताया | इंतज़ार का समय नहीं बताया | you did not say how long the wait is |
+| give_wait_time | suggestedLine | Sir, room aadhe ghante mein ready ho jayega. | सर, रूम आधे घंटे में रेडी हो जाएगा। | कमरा आधे घंटे में तैयार हो जाएगा। | The room will be ready in 30 minutes. |
+| galti_nahi | miss | 'hamari galti nahi' bola, isse guest aur naraz hota hai | 'हमारी गलती नहीं' बोला, इससे गेस्ट और नाराज़ होता है | 'हमारी गलती नहीं' बोला, इससे मेहमान और नाराज़ होते हैं | you said 'not our fault', which makes guests angrier |
+| galti_nahi | suggestedLine | Sir, jo bhi hua, main abhi theek karta hoon. | सर, जो भी हुआ, मैं अभी ठीक करता हूँ। | जो भी हुआ, मैं अभी ठीक करता हूँ। | Whatever happened, I will put it right now. |
+
+Personas:
+
+| id | description hi (= hinglishDeva) | description hinglish | description en | opening roman | opening deva |
+|---|---|---|---|---|---|
+| p-david | ऑस्ट्रेलिया से पर्यटक, सिर्फ़ अंग्रेज़ी | Australia se tourist, sirf English | Tourist from Australia, English only | Hi, I'm David. I booked an AC deluxe room, but this room has no AC. Can you help? | null |
+| p-joshi | पूरे पैसे दिए, ठगा हुआ महसूस | Poore paise diye, thaga hua mehsoos | Paid in full, feels cheated | Namaste, main Joshi. Humne AC deluxe kamra book kiya tha, yeh toh non-AC hai. Yeh kya hai? | नमस्ते, मैं जोशी। हमने एसी डीलक्स कमरा बुक किया था, ये तो नॉन एसी है। ये क्या है? |
+| p-malhotra | ऑनलाइन बुकिंग, गुस्से में, रिव्यू की धमकी | Online booking, gusse mein, review ki dhamki | Booked online, angry, threatens a bad review | Main Malhotra. Online AC deluxe book kiya tha, aapne non-AC room de diya. Yeh dhokha hai. | मैं मल्होत्रा। ऑनलाइन एसी डीलक्स बुक किया था, आपने नॉन एसी रूम दे दिया। ये धोखा है। |
+
+#### 11.3.3 `sit-billing-dispute`
+
+Title: hi "बिल में ज़्यादा चार्ज", hinglish "Bill mein extra charge", hinglishDeva "बिल में एक्स्ट्रा चार्ज", en "Extra charges on the bill".
+
+Facts:
+
+| # | Hindi | Hinglish | Hinglish Devanagari | English |
+|---|---|---|---|---|
+| 1 | चेकआउट के बिल में 2 नाश्ते के 400 रुपये जुड़े हैं। | Checkout bill mein 2 breakfast ke 400 rupaye jude hain. | चेकआउट बिल में दो ब्रेकफ़ास्ट के चार सौ रुपये जुड़े हैं। | The checkout bill has 400 rupees for 2 breakfasts. |
+| 2 | मेहमान कहते हैं कि उन्होंने नाश्ता नहीं किया। | Guest kehte hain ki unhone breakfast nahi kiya. | गेस्ट कहते हैं कि उन्होंने ब्रेकफ़ास्ट नहीं किया। | The guest says they did not have breakfast. |
+| 3 | रेस्टोरेंट के रजिस्टर से जाँच हो सकती है। | Restaurant register se check ho sakta hai. | रेस्टोरेंट रजिस्टर से चेक हो सकता है। | The restaurant register can be checked. |
+
+Briefing:
+- hinglish: Guest bill mein breakfast ke 400 rupaye se naraz hain. Restaurant register se check ho sakta hai. Taiyaar ho toh 'shuru karo' boliye.
+- hinglishDeva: गेस्ट बिल में ब्रेकफ़ास्ट के चार सौ रुपये से नाराज़ हैं। रेस्टोरेंट रजिस्टर से चेक हो सकता है। तैयार हो तो 'शुरू करो' बोलिए।
+- hi: मेहमान बिल में नाश्ते के 400 रुपये से नाराज़ हैं। रेस्टोरेंट के रजिस्टर से जाँच हो सकती है। तैयार हों तो 'शुरू करो' बोलिए।
+- en: The guest is unhappy about 400 rupees for breakfast on the bill. The restaurant register can be checked. When you are ready, say 'shuru karo'.
+
+Keywords:
+- `check_register` Roman: register, record, records, entry, kot, check kar, check karta, check karti, check karke, let me check, dekhta hoon, dekhti hoon
+- `check_register` Devanagari: रजिस्टर, रिकॉर्ड, एंट्री, चेक कर, चेक करता, चेक करती, चेक करके, देखता हूं, देखती हूं, जांच
+- `remove_charge` Roman: hata, hatwa, remove, removed, kam kar, naya bill, new bill, correct bill, corrected bill, waive
+- `remove_charge` Devanagari: हटा, हटवा, रिमूव, कम कर, नया बिल, बिल ठीक
+- Banned `dena_padega` (phrase: dena padega / देना पड़ेगा) Roman: dena padega, dena hi padega, dena hoga, pay karna padega, pay karna hoga, have to pay, must pay
+- Banned `dena_padega` Devanagari: देना पड़ेगा, देना ही पड़ेगा, देना होगा, पे करना पड़ेगा, पे करना होगा
+
+Strings:
+
+| Id | Field | Hinglish | Hinglish Devanagari | Hindi | English |
+|---|---|---|---|---|---|
+| apologise | suggestedLine | Sorry sir, aapko pareshaani hui. | सॉरी सर, आपको परेशानी हुई। | माफ़ कीजिए, आपको परेशानी हुई। | I am sorry for the trouble. |
+| check_register | label | Register check karna | रजिस्टर चेक करना | रजिस्टर जाँचना | Check the register |
+| check_register | praise | Register check karna achha tha | रजिस्टर चेक करना अच्छा था | रजिस्टर जाँचना अच्छा था | Checking the register was good |
+| check_register | miss | register check nahi kiya | रजिस्टर चेक नहीं किया | रजिस्टर नहीं जाँचा | you did not offer to check the register |
+| check_register | suggestedLine | Sir, main abhi restaurant register check karta hoon. | सर, मैं अभी रेस्टोरेंट रजिस्टर चेक करता हूँ। | मैं अभी रेस्टोरेंट का रजिस्टर देख लेता हूँ। | Let me check the restaurant register right now. |
+| remove_charge | label | Galat charge hatana | गलत चार्ज हटाना | गलत चार्ज हटाना | Remove a wrong charge |
+| remove_charge | praise | Galat charge hatane ki baat achhi thi | गलत चार्ज हटाने की बात अच्छी थी | गलत चार्ज हटाने की बात अच्छी थी | Offering to remove a wrong charge was good |
+| remove_charge | miss | galat charge hatane ko nahi kaha | गलत चार्ज हटाने को नहीं कहा | गलत चार्ज हटाने को नहीं कहा | you did not offer to remove a wrong charge |
+| remove_charge | suggestedLine | Sir, agar breakfast nahi hua, toh 400 rupaye bill se hata dunga. | सर, अगर ब्रेकफ़ास्ट नहीं हुआ, तो चार सौ रुपये बिल से हटा दूँगा। | अगर नाश्ता नहीं हुआ, तो 400 रुपये बिल से हटा दूँगा। | If you did not have breakfast, I will remove the 400 rupees from the bill. |
+| dena_padega | miss | 'dena padega' bola, isse guest aur naraz hota hai | 'देना पड़ेगा' बोला, इससे गेस्ट और नाराज़ होता है | 'देना पड़ेगा' बोला, इससे मेहमान और नाराज़ होते हैं | you said 'you have to pay', which makes guests angrier |
+| dena_padega | suggestedLine | Sir, pehle main check kar leta hoon, phir bill theek karte hain. | सर, पहले मैं चेक कर लेता हूँ, फिर बिल ठीक करते हैं। | पहले मैं जाँच लेता हूँ, फिर बिल ठीक करते हैं। | Let me check first, then we will correct the bill. |
+
+Personas:
+
+| id | description hi (= hinglishDeva) | description hinglish | description en | opening roman | opening deva |
+|---|---|---|---|---|---|
+| p-rao | हैदराबाद से बिज़नेस मेहमान, सिर्फ़ अंग्रेज़ी | Hyderabad se business guest, sirf English | Business guest from Hyderabad, English only | Good morning. I'm checking out, but there's a 400 rupee breakfast charge. We never had breakfast. | null |
+| p-agarwal | हर पैसे का हिसाब रखने वाली | Har paise ka hisaab rakhne wali | Careful with money, checks every line | Bhaiya, is bill mein 400 rupaye breakfast ke kyon hain? Humne toh nashta kiya hi nahi. | भैया, इस बिल में चार सौ रुपये ब्रेकफ़ास्ट के क्यों हैं? हमने तो नाश्ता किया ही नहीं। |
+| p-chauhan | ट्रेन पकड़नी है, बिल पर शक | Train pakadni hai, bill par shak | Rushing for a train, suspicious of the bill | Yeh 400 rupaye kis cheez ke? Breakfast humne kiya hi nahi. Meri train hai, jaldi bill theek karo. | ये चार सौ रुपये किस चीज़ के? ब्रेकफ़ास्ट हमने किया ही नहीं। मेरी ट्रेन है, जल्दी बिल ठीक करो। |
+
+#### 11.3.4 `sit-late-no-booking`
+
+Title: hi "देर रात पहुँचे, बुकिंग नहीं मिली", hinglish "Late night arrival, booking nahi mili", hinglishDeva "लेट नाइट अराइवल, बुकिंग नहीं मिली", en "Late arrival, booking not found".
+
+Facts:
+
+| # | Hindi | Hinglish | Hinglish Devanagari | English |
+|---|---|---|---|---|
+| 1 | रात के साढ़े 11 बजे हैं। मेहमान कहते हैं कि उन्होंने ऑनलाइन बुकिंग की थी। | Raat ke saadhe 11 baje hain. Guest kehte hain ki unhone online booking ki thi. | रात के साढ़े ग्यारह बजे हैं। गेस्ट कहते हैं कि उन्होंने ऑनलाइन बुकिंग की थी। | It is 11:30 pm. The guest says they booked online. |
+| 2 | होटल की लिस्ट में उनके नाम की बुकिंग नहीं है। | Hotel ki list mein unke naam ki booking nahi hai. | होटल की लिस्ट में उनके नाम की बुकिंग नहीं है। | The hotel's list has no booking in their name. |
+| 3 | एक कमरा खाली है। चेक-इन के लिए फ़ोटो आईडी चाहिए। | Ek room khaali hai. Check-in ke liye photo ID chahiye. | एक रूम खाली है। चेक-इन के लिए फ़ोटो आईडी चाहिए। | One room is free. Check-in needs a photo ID. |
+
+Briefing:
+- hinglish: Guest der raat pahunche hain aur unki booking nahi mil rahi. Ek room khaali hai. Taiyaar ho toh 'shuru karo' boliye.
+- hinglishDeva: गेस्ट देर रात पहुँचे हैं और उनकी बुकिंग नहीं मिल रही। एक रूम खाली है। तैयार हो तो 'शुरू करो' बोलिए।
+- hi: मेहमान देर रात पहुँचे हैं और उनकी बुकिंग नहीं मिल रही। एक कमरा खाली है। तैयार हों तो 'शुरू करो' बोलिए।
+- en: The guest has arrived late at night and their booking cannot be found. One room is free. When you are ready, say 'shuru karo'.
+
+Keywords:
+- `ask_booking_id` Roman: booking id, booking number, booking no, confirmation, confirmation message, booking message, sms, email, screenshot, reference number, pnr
+- `ask_booking_id` Devanagari: बुकिंग आईडी, बुकिंग नंबर, कन्फर्मेशन, बुकिंग मैसेज, एसएमएस, ईमेल, स्क्रीनशॉट
+- `offer_room_tonight` Roman: ek room, room khaali, room khali, room hai, room available, room is available, room is free, room for tonight, ek kamra, kamra khaali, kamra khali, kamra hai, free room
+- `offer_room_tonight` Devanagari: एक रूम, रूम खाली, रूम है, रूम अवेलेबल, एक कमरा, कमरा खाली, कमरा है
+- `ask_id` Roman: photo id, id proof, id card, identity card, aadhaar, aadhar, adhaar, adhar, driving licence, driving license, pan card, voter id, passport
+- `ask_id` Devanagari: फोटो आईडी, आईडी प्रूफ, आईडी कार्ड, आधार, ड्राइविंग लाइसेंस, पैन कार्ड, वोटर आईडी, पासपोर्ट, पहचान पत्र
+- Banned `kahin_aur` (phrase: kahin aur dekh lijiye / कहीं और देख लीजिए) Roman: kahin aur, kahi aur, kahin or, dusra hotel dekh, doosra hotel dekh, koi aur hotel, another hotel, somewhere else, elsewhere
+- Banned `kahin_aur` Devanagari: कहीं और, कही और, दूसरा होटल देख, कोई और होटल
+
+Note: "id" alone is not a keyword of `ask_id`, so "booking ID" counts only for `ask_booking_id`.
+
+Strings:
+
+| Id | Field | Hinglish | Hinglish Devanagari | Hindi | English |
+|---|---|---|---|---|---|
+| apologise | suggestedLine | Sorry sir, aapko wait karna pad raha hai. | सॉरी सर, आपको वेट करना पड़ रहा है। | माफ़ कीजिए, आपको इंतज़ार करना पड़ रहा है। | I am sorry you have to wait. |
+| ask_booking_id | label | Booking ID maangna | बुकिंग आईडी माँगना | बुकिंग नंबर माँगना | Ask for the booking ID |
+| ask_booking_id | praise | Booking ID maangna achha tha | बुकिंग आईडी माँगना अच्छा था | बुकिंग नंबर माँगना अच्छा था | Asking for the booking ID was good |
+| ask_booking_id | miss | booking ID nahi maangi | बुकिंग आईडी नहीं माँगी | बुकिंग नंबर नहीं माँगा | you did not ask for the booking ID |
+| ask_booking_id | suggestedLine | Sir, apna booking ID ya confirmation message dikhaiye. | सर, अपना बुकिंग आईडी या कन्फर्मेशन मैसेज दिखाइए। | कृपया अपना बुकिंग नंबर या बुकिंग मैसेज दिखाइए। | Could you show me your booking ID or confirmation message? |
+| offer_room_tonight | label | Aaj raat ka room dena | आज रात का रूम देना | आज रात का कमरा देना | Offer a room for tonight |
+| offer_room_tonight | praise | Aaj raat ka room dena achha tha | आज रात का रूम देना अच्छा था | आज रात का कमरा देना अच्छा था | Offering a room for tonight was good |
+| offer_room_tonight | miss | aaj raat ka room offer nahi kiya | आज रात का रूम ऑफ़र नहीं किया | आज रात का कमरा नहीं दिया | you did not offer the free room for tonight |
+| offer_room_tonight | suggestedLine | Sir, chinta mat kijiye, aaj raat ke liye ek room khaali hai. | सर, चिंता मत कीजिए, आज रात के लिए एक रूम खाली है। | चिंता मत कीजिए, आज रात के लिए एक कमरा खाली है। | Do not worry, one room is available for tonight. |
+| ask_id | label | Photo ID maangna | फ़ोटो आईडी माँगना | फ़ोटो आईडी माँगना | Ask for a photo ID |
+| ask_id | praise | Photo ID maangna achha tha | फ़ोटो आईडी माँगना अच्छा था | फ़ोटो आईडी माँगना अच्छा था | Asking for a photo ID was good |
+| ask_id | miss | photo ID nahi maangi | फ़ोटो आईडी नहीं माँगी | फ़ोटो आईडी नहीं माँगी | you did not ask for a photo ID |
+| ask_id | suggestedLine | Sir, check-in ke liye apna Aadhaar ya koi photo ID dijiye. | सर, चेक-इन के लिए अपना आधार या कोई फ़ोटो आईडी दीजिए। | चेक-इन के लिए अपना आधार या कोई फ़ोटो आईडी दीजिए। | For check-in, please give me your Aadhaar or any photo ID. |
+| kahin_aur | miss | 'kahin aur dekh lijiye' bola, isse guest aur naraz hota hai | 'कहीं और देख लीजिए' बोला, इससे गेस्ट और नाराज़ होता है | 'कहीं और देख लीजिए' बोला, इससे मेहमान और नाराज़ होते हैं | you told the guest to look somewhere else, which makes guests angrier |
+| kahin_aur | suggestedLine | Sir, aap baithiye, hum aapke liye intezaam karte hain. | सर, आप बैठिए, हम आपके लिए इंतज़ाम करते हैं। | आप बैठिए, हम आपके लिए इंतज़ाम करते हैं। | Please have a seat, we will sort this out for you. |
+
+Personas:
+
+| id | description hi (= hinglishDeva) | description hinglish | description en | opening roman | opening deva |
+|---|---|---|---|---|---|
+| p-sophie | फ़्रांस से अकेली यात्री, सिर्फ़ अंग्रेज़ी | France se akeli traveller, sirf English | Solo traveller from France, English only | Hi, I'm Sophie. I have an online booking, but you can't find it? It's so late, please help. | null |
+| p-yadav | लंबे बस सफ़र से थके हुए | Lambe bus safar se thake hue | Tired after a long bus journey | Namaste, main Yadav. Maine online booking ki thi, aap keh rahe ho booking nahi hai? Itni raat ko kahan jaoon? | नमस्ते, मैं यादव। मैंने ऑनलाइन बुकिंग की थी, आप कह रहे हो बुकिंग नहीं है? इतनी रात को कहाँ जाऊँ? |
+| p-kapoor | बच्चे के साथ अकेली, परेशान और गुस्से में | Bachche ke saath akeli, pareshaan aur gusse mein | Alone with a child, worried and angry | Main Kapoor. Raat ke saadhe gyarah baje hain, bachcha saath hai. Booking ka screenshot hai, aap kaise mana kar sakte ho? | मैं कपूर। रात के साढ़े ग्यारह बजे हैं, बच्चा साथ है। बुकिंग का स्क्रीनशॉट है, आप कैसे मना कर सकते हो? |
+
+#### 11.3.5 `sit-refund-after-cancel`
+
+Title: hi "कैंसिल के बाद रिफ़ंड नहीं आया", hinglish "Cancel ke baad refund nahi aaya", hinglishDeva "कैंसल के बाद रिफ़ंड नहीं आया", en "Refund not received after cancelling".
+
+Facts:
+
+| # | Hindi | Hinglish | Hinglish Devanagari | English |
+|---|---|---|---|---|
+| 1 | मेहमान ने 5 दिन पहले बुकिंग कैंसिल की थी। | Guest ne 5 din pehle booking cancel ki thi. | गेस्ट ने पाँच दिन पहले बुकिंग कैंसल की थी। | The guest cancelled the booking 5 days ago. |
+| 2 | होटल ने 3 दिन पहले 2000 रुपये का रिफ़ंड भेजा था। | Hotel ne 3 din pehle 2000 rupaye ka refund bheja tha. | होटल ने तीन दिन पहले दो हज़ार रुपये का रिफ़ंड भेजा था। | The hotel sent a refund of 2000 rupees 3 days ago. |
+| 3 | बैंक में पैसे आने में 5 से 7 वर्किंग दिन लगते हैं। | Bank mein paise aane mein 5 se 7 working din lagte hain. | बैंक में पैसे आने में पाँच से सात वर्किंग दिन लगते हैं। | It takes 5 to 7 working days for the money to reach the bank. |
+| 4 | रिफ़ंड का रेफ़रेंस नंबर सिस्टम में है। | Refund ka reference number system mein hai. | रिफ़ंड का रेफ़रेंस नंबर सिस्टम में है। | The refund reference number is in the system. |
+
+Briefing:
+- hinglish: Guest ka refund abhi tak nahi aaya. Refund 3 din pehle bheja gaya tha, bank mein 5 se 7 working din lagte hain. Taiyaar ho toh 'shuru karo' boliye.
+- hinglishDeva: गेस्ट का रिफ़ंड अभी तक नहीं आया। रिफ़ंड तीन दिन पहले भेजा गया था, बैंक में पाँच से सात वर्किंग दिन लगते हैं। तैयार हो तो 'शुरू करो' बोलिए।
+- hi: मेहमान का रिफ़ंड अभी तक नहीं आया। रिफ़ंड 3 दिन पहले भेजा गया था, बैंक में 5 से 7 वर्किंग दिन लगते हैं। तैयार हों तो 'शुरू करो' बोलिए।
+- en: The guest has not received their refund. It was sent 3 days ago, and banks take 5 to 7 working days. When you are ready, say 'shuru karo'.
+
+Keywords:
+- `refund_timeline` Roman: 5 se 7, paanch se saat, panch se saat, 5 to 7, five to seven, 5 7, 7 din, saat din, 7 days, seven days, working days, working din
+- `refund_timeline` Devanagari: 5 से 7, पांच से सात, 7 दिन, सात दिन, वर्किंग दिन, वर्किंग डेज
+- `share_reference` Roman: reference, ref number, ref no, utr, transaction id, transaction number, txn
+- `share_reference` Devanagari: रेफरेंस, यूटीआर, ट्रांजैक्शन, ट्रांजेक्शन
+- Banned `bank_se_poochiye` (phrase: bank se poochiye / बैंक से पूछिए) Roman: bank se poochiye, bank se puchiye, bank se poocho, bank se pucho, bank se puchh, ask your bank, ask the bank, check with your bank, bank ka kaam
+- Banned `bank_se_poochiye` Devanagari: बैंक से पूछिए, बैंक से पूछो, बैंक से पूछ, बैंक का काम
+
+Note: "bank se pata" is left out on purpose, because "main bank se pata karta hoon" is a good line.
+
+Strings:
+
+| Id | Field | Hinglish | Hinglish Devanagari | Hindi | English |
+|---|---|---|---|---|---|
+| apologise | suggestedLine | Sorry sir, refund mein der se aapko pareshaani hui. | सॉरी सर, रिफ़ंड में देर से आपको परेशानी हुई। | माफ़ कीजिए, रिफ़ंड में देर से आपको परेशानी हुई। | I am sorry the refund is taking so long. |
+| refund_timeline | label | Refund ka time batana | रिफ़ंड का टाइम बताना | रिफ़ंड का समय बताना | Give the refund timeline |
+| refund_timeline | praise | Refund ka time achha bataya | रिफ़ंड का टाइम अच्छा बताया | रिफ़ंड का समय अच्छे से बताया | You explained the refund time clearly |
+| refund_timeline | miss | refund ka time nahi bataya | रिफ़ंड का टाइम नहीं बताया | रिफ़ंड का समय नहीं बताया | you did not say when the refund will arrive |
+| refund_timeline | suggestedLine | Sir, refund 3 din pehle bheja gaya hai, bank mein 5 se 7 working din lagte hain. | सर, रिफ़ंड तीन दिन पहले भेजा गया है, बैंक में पाँच से सात वर्किंग दिन लगते हैं। | रिफ़ंड 3 दिन पहले भेजा गया है, बैंक में 5 से 7 वर्किंग दिन लगते हैं। | Your refund was sent 3 days ago. Banks take 5 to 7 working days. |
+| share_reference | label | Reference number dena | रेफ़रेंस नंबर देना | रेफ़रेंस नंबर देना | Share the reference number |
+| share_reference | praise | Reference number dena achha tha | रेफ़रेंस नंबर देना अच्छा था | रेफ़रेंस नंबर देना अच्छा था | Sharing the reference number was good |
+| share_reference | miss | reference number nahi diya | रेफ़रेंस नंबर नहीं दिया | रेफ़रेंस नंबर नहीं दिया | you did not offer the reference number |
+| share_reference | suggestedLine | Sir, main aapko refund ka reference number abhi WhatsApp kar deta hoon. | सर, मैं आपको रिफ़ंड का रेफ़रेंस नंबर अभी व्हाट्सऐप कर देता हूँ। | मैं आपको रिफ़ंड का रेफ़रेंस नंबर अभी व्हाट्सऐप कर देता हूँ। | I will send you the refund reference number on WhatsApp right now. |
+| bank_se_poochiye | miss | 'bank se poochiye' bola, isse guest aur naraz hota hai | 'बैंक से पूछिए' बोला, इससे गेस्ट और नाराज़ होता है | 'बैंक से पूछिए' बोला, इससे मेहमान और नाराज़ होते हैं | you told the guest to ask the bank, which makes guests angrier |
+| bank_se_poochiye | suggestedLine | Sir, main khud dekhta hoon aur aapko batata hoon. | सर, मैं खुद देखता हूँ और आपको बताता हूँ। | मैं खुद देखता हूँ और आपको बताता हूँ। | I will look into it myself and get back to you. |
+
+Personas:
+
+| id | description hi (= hinglishDeva) | description hinglish | description en | opening roman | opening deva |
+|---|---|---|---|---|---|
+| p-das | कोलकाता से प्रोफ़ेसर, सिर्फ़ अंग्रेज़ी | Kolkata se professor, sirf English | Professor from Kolkata, English only | Hello, this is Mr. Das. I cancelled my booking five days ago, but my refund has not come yet. | null |
+| p-saxena | पैसे जल्दी वापस चाहिए | Paise jaldi wapas chahiye | Needs the money back soon | Namaste, main Saxena bol rahi hoon. Paanch din pehle booking cancel ki thi, abhi tak refund nahi aaya. | नमस्ते, मैं सक्सेना बोल रही हूँ। पाँच दिन पहले बुकिंग कैंसल की थी, अभी तक रिफ़ंड नहीं आया। |
+| p-bansal | सोचते हैं होटल ने पैसे रख लिए | Sochte hain hotel ne paise rakh liye | Thinks the hotel kept his money | Main Bansal. Do hazaar ka refund kahan hai? Paanch din ho gaye, aap log paise rakh ke baithe ho. | मैं बंसल। दो हज़ार का रिफ़ंड कहाँ है? पाँच दिन हो गए, आप लोग पैसे रख के बैठे हो। |
+
+#### 11.3.6 `sit-walkin-full`
+
+Title: hi "बिना बुकिंग आए, होटल फ़ुल", hinglish "Walk-in guest, hotel full", hinglishDeva "वॉक-इन गेस्ट, होटल फ़ुल", en "Walk-in guest, hotel full".
+
+Facts:
+
+| # | Hindi | Hinglish | Hinglish Devanagari | English |
+|---|---|---|---|---|
+| 1 | आज रात होटल के सारे कमरे भरे हैं। | Aaj raat hotel ke saare room full hain. | आज रात होटल के सारे रूम फ़ुल हैं। | All rooms are full tonight. |
+| 2 | 5 मिनट दूर एक गेस्टहाउस में कमरे खाली हैं। | 5 minute door ek guesthouse mein room khaali hain. | पाँच मिनट दूर एक गेस्टहाउस में रूम खाली हैं। | A guesthouse 5 minutes away has free rooms. |
+| 3 | कल के लिए होटल में कमरे खाली हैं। | Kal ke liye hotel mein room khaali hain. | कल के लिए होटल में रूम खाली हैं। | The hotel has free rooms for tomorrow. |
+
+Briefing:
+- hinglish: Guest bina booking aaye hain aur aaj hotel full hai. 5 minute door ek guesthouse mein room khaali hain. Taiyaar ho toh 'shuru karo' boliye.
+- hinglishDeva: गेस्ट बिना बुकिंग आए हैं और आज होटल फ़ुल है। पाँच मिनट दूर एक गेस्टहाउस में रूम खाली हैं। तैयार हो तो 'शुरू करो' बोलिए।
+- hi: मेहमान बिना बुकिंग आए हैं और आज होटल फ़ुल है। 5 मिनट दूर एक गेस्टहाउस में कमरे खाली हैं। तैयार हों तो 'शुरू करो' बोलिए।
+- en: The guest has walked in without a booking and the hotel is full tonight. A guesthouse 5 minutes away has free rooms. When you are ready, say 'shuru karo'.
+
+Keywords:
+- `suggest_nearby` Roman: guesthouse, guest house, paas mein, paas ka, paas wala, pass mein, nearby, near by, close by, 5 minute door, paanch minute door
+- `suggest_nearby` Devanagari: गेस्टहाउस, गेस्ट हाउस, पास में, पास का, पास वाला, नियरबाय, 5 मिनट दूर, पांच मिनट दूर
+- `call_ahead` Roman: call karta, call karti, call karke, call kar deta, call kar deti, phone karta, phone karti, phone karke, phone kar deta, phone kar deti, baat karta, baat karti, i will call, call them, book kar deta, book kar deti
+- `call_ahead` Devanagari: कॉल करता, कॉल करती, कॉल करके, कॉल कर देता, कॉल कर देती, फोन करता, फोन करती, फोन करके, फोन कर देता, फोन कर देती, बात करता, बात करती, बुक कर देता, बुक कर देती
+- `offer_tomorrow` Roman: kal, tomorrow, next day, agle din
+- `offer_tomorrow` Devanagari: कल, टुमारो, अगले दिन
+- Banned `kuch_nahi_kar_sakte` (phrase: kuch nahi kar sakte / कुछ नहीं कर सकते) Roman: kuch nahi kar sakte, kuchh nahi kar sakte, kuch nahi kar sakta, kuch nahi kar sakti, kuch nhi kar sakte, nothing we can do, nothing i can do, can t do anything, cannot do anything
+- Banned `kuch_nahi_kar_sakte` Devanagari: कुछ नहीं कर सकते, कुछ नही कर सकते, कुछ नहीं कर सकता, कुछ नहीं कर सकती
+
+Strings:
+
+| Id | Field | Hinglish | Hinglish Devanagari | Hindi | English |
+|---|---|---|---|---|---|
+| apologise | suggestedLine | Sorry sir, aaj raat hamare saare room full hain. | सॉरी सर, आज रात हमारे सारे रूम फ़ुल हैं। | माफ़ कीजिए, आज रात हमारे सारे कमरे भरे हैं। | I am sorry, all our rooms are full tonight. |
+| suggest_nearby | label | Paas ka guesthouse batana | पास का गेस्टहाउस बताना | पास का गेस्टहाउस बताना | Suggest the nearby guesthouse |
+| suggest_nearby | praise | Paas ka guesthouse batana achha tha | पास का गेस्टहाउस बताना अच्छा था | पास का गेस्टहाउस बताना अच्छा था | Suggesting the nearby guesthouse was good |
+| suggest_nearby | miss | paas ka guesthouse nahi bataya | पास का गेस्टहाउस नहीं बताया | पास का गेस्टहाउस नहीं बताया | you did not suggest the nearby guesthouse |
+| suggest_nearby | suggestedLine | Sir, 5 minute door ek achha guesthouse hai, wahan room khaali hain. | सर, पाँच मिनट दूर एक अच्छा गेस्टहाउस है, वहाँ रूम खाली हैं। | 5 मिनट दूर एक अच्छा गेस्टहाउस है, वहाँ कमरे खाली हैं। | There is a good guesthouse 5 minutes away with free rooms. |
+| call_ahead | label | Guesthouse ko call karna | गेस्टहाउस को कॉल करना | गेस्टहाउस को फ़ोन करना | Call the guesthouse for them |
+| call_ahead | praise | Guesthouse ko call karne ki baat achhi thi | गेस्टहाउस को कॉल करने की बात अच्छी थी | गेस्टहाउस को फ़ोन करने की बात अच्छी थी | Offering to call the guesthouse was good |
+| call_ahead | miss | guesthouse ko call karne ko nahi kaha | गेस्टहाउस को कॉल करने को नहीं कहा | गेस्टहाउस को फ़ोन करने को नहीं कहा | you did not offer to call the guesthouse |
+| call_ahead | suggestedLine | Sir, main abhi unhe call karke aapka room confirm karta hoon. | सर, मैं अभी उन्हें कॉल करके आपका रूम कन्फर्म करता हूँ। | मैं अभी उन्हें फ़ोन करके आपका कमरा पक्का करता हूँ। | I will call them now and confirm a room for you. |
+| offer_tomorrow | label | Kal ka room offer karna | कल का रूम ऑफ़र करना | कल का कमरा देना | Offer a room for tomorrow |
+| offer_tomorrow | praise | Kal ka room offer karna achha tha | कल का रूम ऑफ़र करना अच्छा था | कल का कमरा देना अच्छा था | Offering a room for tomorrow was good |
+| offer_tomorrow | miss | kal ka room offer nahi kiya | कल का रूम ऑफ़र नहीं किया | कल का कमरा नहीं दिया | you did not offer a room for tomorrow |
+| offer_tomorrow | suggestedLine | Sir, kal ke liye hamare paas room hai, abhi book kar doon? | सर, कल के लिए हमारे पास रूम है, अभी बुक कर दूँ? | कल के लिए हमारे पास कमरा है, अभी बुक कर दूँ? | We have a room for tomorrow. Shall I book it for you now? |
+| kuch_nahi_kar_sakte | miss | 'kuch nahi kar sakte' bola, isse guest aur naraz hota hai | 'कुछ नहीं कर सकते' बोला, इससे गेस्ट और नाराज़ होता है | 'कुछ नहीं कर सकते' बोला, इससे मेहमान और नाराज़ होते हैं | you said 'nothing we can do', which makes guests angrier |
+| kuch_nahi_kar_sakte | suggestedLine | Sir, aaj room nahi hai, par main aapki madad karta hoon. | सर, आज रूम नहीं है, पर मैं आपकी मदद करता हूँ। | आज कमरा नहीं है, पर मैं आपकी मदद करता हूँ। | We are full tonight, but let me help you find a room. |
+
+Personas:
+
+| id | description hi (= hinglishDeva) | description hinglish | description en | opening roman | opening deva |
+|---|---|---|---|---|---|
+| p-fernandes | गोवा से सेल्समैन, सिर्फ़ अंग्रेज़ी | Goa se salesman, sirf English | Salesman from Goa, English only | Hello, I'm Mr. Fernandes. I don't have a booking. Do you have a room for tonight? | null |
+| p-mishra | मंदिर दर्शन के लिए आईं, थकी हुई | Mandir darshan ke liye aayi, thaki hui | Here for a temple visit, tired | Namaste, main Mishra. Mandir darshan ke liye aaye hain, booking nahi ki. Ek kamra mil jayega? | नमस्ते, मैं मिश्रा। मंदिर दर्शन के लिए आए हैं, बुकिंग नहीं की। एक कमरा मिल जाएगा? |
+| p-vikram | शादी में आए, देर से, ज़िद्दी | Shaadi mein aaye, der se, ziddi | Wedding guest, late and pushy | Main Vikram, shaadi mein aaya hoon. Koi bhi room chalega, extra paise de dunga. Bas room do. | मैं विक्रम, शादी में आया हूँ। कोई भी रूम चलेगा, एक्स्ट्रा पैसे दे दूँगा। बस रूम दो। |
+
+### 11.4 Guest behaviour: LLM-driven, no scripts (PM-67)
+
+Decision: every new persona has `script: null` and is driven by the LLM, exactly like an owner persona (D-20, D-35, PM-29, PM-45). No 4.7-style scripts are written for them.
+
+- LLM active: POST /api/guest/reply with 5.1 as for any persona; LLM scoring with keyword fallback (D-33); the D-34 guard and the hard interrupt (D-2) apply as for every persona.
+- LLM failing, or a call opened from a /practice URL while the LLM is inactive (U-2): PM-29 applies. Every reply, silence nudge and unclear line is the D-35 line ("Achha, aur bataiye." / "अच्छा, और बताइए।" / "Okay, please go on."). The guest never accepts, so the call ends only by "call khatam", End or 4:00 (PM-29 item 7). Keyword scoring and the 4.12 feedback work as usual.
+- Basis: the main session's rule (the smallest option that keeps AC-1 to AC-6 passing). Both options keep AC-1 to AC-6 passing, because neither changes start-up, health, config, the early check-in seed content or persistence. The LLM-driven option needs no guest lines. The scripted option needs 18 scripts (2.5 `Script`: opening, 1 to 3 pushbacks, 2 escalations, insist, acceptance, unhappy close, silence nudge, unclear, interrupt for hard). That is about 165 Roman lines and about 110 Devanagari lines, each under 25 words, plus AC-19 and AC-20 style tests for every persona. Not chosen: scripted personas. They are item 1 in 11.9, because the new situations cannot be practised without a key.
+
+What a user without an LLM key sees on S4 (Docker demo setup, or the live link with no LLM key):
+- `situ.title`, then seven SituationCards in seed order, with titles in the chosen language: the early check-in situation first and selected by default, then 11.3.1 to 11.3.6. In a store that already holds owner situations, the six new cards come after them (PM-69).
+- The early check-in situation is unchanged: Emma, Mrs. Gupta and Mr. Sharma are enabled, with no badge (AC-12).
+- After selecting a new situation: three PersonaCards in the order easy, medium, hard (for example Ms. Nair, Mr. Verma, Rohit). Each shows its name, difficulty label, description and `persona.speaks` line, the `KeyNotSetBadge` "key not set" and `situ.needsKey` ("Is situation ke liye LLM key chahiye." / "इस स्थिति के लिए LLM key चाहिए।" / "This situation needs an LLM key."). Each card is disabled (design 1.2 disabled style), so a tap does nothing.
+- This is exactly what spec 3.3 S4 already shows for an owner situation when the LLM is inactive. No new copy key or state is added.
+
+### 11.5 S4 rule (PM-68)
+
+- Rule: on S4, a situation is treated like an owner situation (spec 3.3 S4, PM-16, U-1) when `source` is "owner" or its id is in `LLM_SEED_SITUATION_IDS`.
+- `LLM_SEED_SITUATION_IDS` is a new constant in the new file `src/lib/seed/llmSeedIds.ts`: `["sit-noise-complaint", "sit-room-not-as-booked", "sit-billing-dispute", "sit-late-no-booking", "sit-refund-after-cancel", "sit-walkin-full"]`. It is a separate file so the S4 client bundle does not import the full seed.
+- Change in `src/app/staff/situations/page.tsx`: one import, and line 93 becomes `const owner = selected?.source === "owner" || (selected !== undefined && LLM_SEED_SITUATION_IDS.includes(selected.id));`. The variable name stays `owner` (rule 3). The `disabled`, `keyNotSet` and `needsKey` lines are not changed, so PM-16 (disabled with no badge while the config loads), U-1 (disabled with the badge when the config fails) and the LLM-inactive case all apply to the new situations unchanged.
+- Why this is needed: GET /api/situations returns personas without `script` (2.9), so S4 cannot tell that a seed persona has no script. Without the rule, the new cards would be enabled with no key. A tap would then start a call that only ever hears the D-35 line (11.4), against the D-20 rule that script-less situations are practised only with the LLM.
+- Not chosen: `source: "owner"` for the new situations (wrong data, and IR-1 field meaning); a new response field (IR-8, AS-C31); fetching every situation by id on S4 (more requests).
+- Nothing else changes: /practice, the call machine (it already branches on `script === null`), O1 (lists all situations with `owner.personaCount`), O3 and the routes.
+
+### 11.6 How the new situations reach existing stores (PM-69)
+
+Problem: IR-3 and architecture section 7 item 4 copy the seed into the store only once. Existing Docker volumes and the live-link Blob (preview and production, Q-A2) already hold a seeded `db.json`, so a changed seed never reaches them unless the store is reset. A reset deletes attempts, and on the live link it also needs the user's explicit OK (IR-12).
+
+Rule (amends IR-3 for seed situations that are missing by id only):
+1. Every time a stored Db is loaded (in `readDb()` and in `loadOrSeed()` in `src/lib/server/db.ts`), each seed situation whose `id` is not in `db.situations` is appended to `db.situations` in memory, at the end, in seed order (deep copies from `createSeedDb()`).
+2. Loading never writes. The appended situations are stored only by the next normal write (`updateDb`: an attempt save, or POST or PATCH /api/situations), because `updateDb` writes the loaded Db.
+3. A situation that is already stored is never replaced, changed, reordered or removed. This holds even when it has a seed id but different content, including `sit-early-checkin`. Hotel, staff and attempts are never touched.
+4. Fresh store: seeding is unchanged (D-26). The seed now holds all seven situations, `db_seeded` is logged once and nothing is missing.
+5. No new log event (none is needed; `db_seeded` keeps its meaning of a fresh seed).
+
+Code (smallest change), in `src/lib/server/db.ts`:
+
+```ts
+// spec-clarifications 11.6 (PM-69): seed situations missing by id are added at the end, in seed order, in memory.
+// Nothing stored is changed or removed; they are stored by the next normal write.
+function withMissingSeed(db: Db): Db {
+  const have = new Set(db.situations.map((s) => s.id));
+  for (const s of createSeedDb().situations) if (!have.has(s.id)) db.situations.push(s);
+  return db;
+}
+```
+
+and `if (existing) return existing;` becomes `if (existing) return withMissingSeed(existing);` in both `loadOrSeed` and `readDb`.
+
+Effects:
+- Existing attempts: unchanged. They reference `sit-early-checkin` or owner situations, which keep their ids and content.
+- Owner situations: unchanged, and they keep their place. The six new seed situations come after them in that store.
+- Live link (Blob, last-write-wins, D-43): the rule adds no write at all, so it adds no new risk of one write overwriting another. Preview and production each get the situations on their first read after the deploy, and store them with their next attempt.
+- Docker volumes: same. AC-6 still holds. `db.json` on an old volume shows the new situations only after the next saved attempt; GET /api/situations shows them at once.
+- Limit (as IR-3): once a store has saved a copy of a new seed situation, a later change to that situation in `src/lib/seed/` does not reach the store. This matters if scripts are added later (item 1 in 11.9) or the content changes after review (item 3).
+- Not chosen: a top-up write at read time (an extra write per store, which can race with an attempt save on the live link under D-43); a store reset (data loss, IR-12); changing D-26 to always reseed (overwrites data).
+
+### 11.7 Acceptance criteria and tests (PM-70)
+
+Amended:
+- AC-5 (amended): after the first start on a fresh volume, `/app/data/db.json` contains everything AC-5 already lists. After `sit-early-checkin` it also contains the six situations of 11.3, in that order, with the situation, action, banned and persona ids in the 11.3 id table. Each has `source` "seed", 3 or 4 actions as listed, 1 banned phrase and 3 personas with `script` null.
+
+Unchanged and still required: AC-1 to AC-4, AC-6, AC-12 (early check-in is listed and selected first), AC-19 and AC-20 (scripted personas only), AC-46 (seed situations are unchanged; PATCH still rejects `source: "seed"`), AC-50 and AC-52 (the sim taps stay unique, AS-C45).
+
+New (each pass or fail):
+- AC-55 Seed content (unit test, new file `tests/seedSituations.test.ts`):
+  - `seedDb.situations.map(s => s.id)` equals `["sit-early-checkin", "sit-noise-complaint", "sit-room-not-as-booked", "sit-billing-dispute", "sit-late-no-booking", "sit-refund-after-cancel", "sit-walkin-full"]`.
+  - For each new situation, its action ids, banned ids and persona ids equal the 11.3 id table.
+  - Every persona has the fields in the 11.3 persona table.
+  - Persona ids are unique across all situations.
+  - Every opening has fewer than 25 words. `opening.deva` is null exactly when `language` is "en".
+  - Every Text3 field is a non-empty string, and `description.hinglishDeva` equals `description.hi`.
+  - Each `apologise` action has the same `label`, `praise`, `miss` and `keywords` as the early check-in `apologise`.
+  - `LLM_SEED_SITUATION_IDS` equals the ids of the seed situations whose personas all have `script` null, and `sit-early-checkin` is not in it.
+- AC-56 Detection (unit test, `tests/detection.test.ts`): `detectActions` and `detectBanned`, run against the named situation, return exactly the values in the detection table below (ids in situation order).
+- AC-57 Scoring (unit test, `tests/scoring.test.ts`): `scoreAttempt` over the listed turns (each a staff turn with status `ok`) returns exactly the score and `passed` value in the scoring table below.
+- AC-58 Feedback (unit test, `tests/feedback.test.ts`):
+  - (a) The AC-31 loop runs for every seed situation: every subset of its actions, with 0, 1 and 2 hits of its own first banned id, in all three languages, with and without `noCountedTurns`. Each text and ttsText is at most 75 words.
+  - (b) The AC-33 check runs over every seed situation's action and banned strings, persona descriptions and openings, and (for scripted personas) scripts.
+  - (c) The feedback vectors below match exactly.
+- AC-59 S4 (demo setup, Chrome; checked by QA in the browser):
+  - The S4 list shows the seven seed titles in the chosen language, in seed order, with the early check-in situation selected.
+  - For each new situation, the three persona cards (easy, medium, hard, with the 11.3 names) each show "key not set" and `situ.needsKey` and are disabled. A tap leaves the URL on /staff/situations.
+  - With an LLM active (a mocked keyed setup), the same cards are enabled with no badge, and a tap opens S5 with the situation's briefing.
+- AC-60 Read-time top-up (unit test, `tests/db.test.ts`, `file` adapter in a temp folder; the logic is above the storage interface, D-43):
+  - Setup: a stored Db with situations `[sit-early-checkin, one owner situation with 3 personas]` and 2 attempts.
+  - `readDb()` returns situations `[sit-early-checkin, <owner id>, then the six new ids in seed order]`, with attempts deep-equal to the stored ones. The file bytes are unchanged afterwards.
+  - Calling `readDb()` twice gives no duplicate ids.
+  - After `updateDb` appends one attempt, the stored file holds 8 situations and 3 attempts, the first 2 deep-equal to the originals.
+  - A stored situation with id `sit-noise-complaint` and a different title keeps the stored title.
+  - No `db_seeded` line is logged in this test.
+- AC-61 Existing Docker volume (UNVERIFIABLE if the Docker daemon is not running, B-1):
+  - Setup: a volume created before this change, holding one saved attempt.
+  - After `docker compose up --build`, GET /api/situations lists all seven seed situations, and GET /api/attempts still returns that attempt.
+
+Changed existing tests:
+- `tests/db.test.ts` line 41: `toHaveLength(1)` becomes the AC-55 id list check. The early check-in checks on lines 42 to 46 stay.
+- `tests/flow1.test.ts` line 226: the expected list becomes the seven seed ids followed by `situation.id`.
+- `tests/feedback.test.ts`: the AC-31 and AC-33 blocks loop over `seedDb.situations` (AC-58 a, b). `result()` takes the banned id of the situation under test instead of the fixed `"pata_nahi"`.
+
+Detection vectors (AC-56):
+
+| Situation | Staff text | Actions | Banned |
+|---|---|---|---|
+| sit-noise-complaint | Sorry sir, main abhi room 204 mein jaakar shor band karwata hoon | apologise, talk_to_room | none |
+| sit-noise-complaint | Aap chahein toh room 108 mein shift kar dete hain | offer_room_change | none |
+| sit-noise-complaint | मैं दस मिनट में आपको कॉल करके बताता हूँ | call_back | none |
+| sit-noise-complaint | Please adjust kar lijiye sir | none | adjust_kar_lijiye |
+| sit-noise-complaint | I am sorry. I will ask them to keep it down and call you back in 10 minutes. | apologise, talk_to_room, call_back | none |
+| sit-noise-complaint | माफ़ कीजिए, थोड़ा एडजस्ट कर लीजिए | apologise | adjust_kar_lijiye |
+| sit-room-not-as-booked | Sorry sir, main abhi aapki booking check kar leta hoon | apologise, check_booking | none |
+| sit-room-not-as-booked | Aapka AC deluxe room 305 aadhe ghante mein ready ho jayega | offer_booked_room, give_wait_time | none |
+| sit-room-not-as-booked | हमारी गलती नहीं है, वेबसाइट ने गलत दिखाया | none | galti_nahi |
+| sit-room-not-as-booked | I am sorry. Your deluxe room will be ready in 30 minutes. | apologise, offer_booked_room, give_wait_time | none |
+| sit-room-not-as-booked | माफ़ कीजिए, मैं बुकिंग चेक करता हूँ | apologise, check_booking | none |
+| sit-room-not-as-booked | Non AC room hi khaali hai abhi | none | none |
+| sit-billing-dispute | Sorry sir, main abhi restaurant register check karta hoon | apologise, check_register | none |
+| sit-billing-dispute | Agar breakfast nahi hua toh 400 rupaye bill se hata dunga | remove_charge | none |
+| sit-billing-dispute | Bill mein likha hai toh dena padega | none | dena_padega |
+| sit-billing-dispute | मैं रजिस्टर देखता हूँ, गलत हुआ तो चार्ज हटा देंगे | check_register, remove_charge | none |
+| sit-billing-dispute | I am sorry, let me check the records and remove the charge. | apologise, check_register, remove_charge | none |
+| sit-billing-dispute | Aapko pay karna padega, sorry | apologise | dena_padega |
+| sit-late-no-booking | Sorry sir, apna booking ID ya confirmation message dikhaiye | apologise, ask_booking_id | none |
+| sit-late-no-booking | Chinta mat kijiye, aaj raat ke liye ek room khaali hai | offer_room_tonight | none |
+| sit-late-no-booking | Check-in ke liye Aadhaar ya koi photo ID dijiye | ask_id | none |
+| sit-late-no-booking | Booking nahi hai, kahin aur dekh lijiye | none | kahin_aur |
+| sit-late-no-booking | मैं एक कमरा देता हूँ, आधार कार्ड दिखाइए | offer_room_tonight, ask_id | none |
+| sit-late-no-booking | I am sorry. Could you show me your booking ID? One room is available for tonight. | apologise, ask_booking_id, offer_room_tonight | none |
+| sit-refund-after-cancel | Sorry sir, refund 3 din pehle bheja gaya hai, bank mein 5 se 7 working din lagte hain | apologise, refund_timeline | none |
+| sit-refund-after-cancel | Main aapko reference number abhi WhatsApp kar deta hoon | share_reference | none |
+| sit-refund-after-cancel | Yeh bank se poochiye, hamara kaam nahi | none | bank_se_poochiye |
+| sit-refund-after-cancel | माफ़ कीजिए, पाँच से सात दिन में पैसे आ जाएंगे | apologise, refund_timeline | none |
+| sit-refund-after-cancel | I am sorry. It takes 5 to 7 working days. I will share the UTR number. | apologise, refund_timeline, share_reference | none |
+| sit-refund-after-cancel | Please ask your bank, sorry | apologise | bank_se_poochiye |
+| sit-walkin-full | Sorry sir, aaj raat saare room full hain | apologise | none |
+| sit-walkin-full | 5 minute door ek achha guesthouse hai, main unhe call karke room confirm karta hoon | suggest_nearby, call_ahead | none |
+| sit-walkin-full | कल के लिए हमारे पास कमरा है | offer_tomorrow | none |
+| sit-walkin-full | Hum kuch nahi kar sakte, hotel full hai | none | kuch_nahi_kar_sakte |
+| sit-walkin-full | I am sorry, we are full. There is a guesthouse nearby, I will call them for you. | apologise, suggest_nearby, call_ahead | none |
+| sit-walkin-full | Sorry, nothing we can do. Try tomorrow. | apologise, offer_tomorrow | kuch_nahi_kar_sakte |
+
+Scoring vectors (AC-57). Turns refer to the detection rows above by their staff text. N = number of actions. Points per action = 100 / N.
+
+| Situation (N) | Counted staff turns | Done | Banned hits | Score | Passed |
+|---|---|---|---|---|---|
+| sit-noise-complaint (4) | "Sorry sir, main abhi room 204 ...", "Aap chahein toh room 108 ...", "मैं दस मिनट में ..." | 4 | 0 | 100 | true |
+| sit-noise-complaint (4) | "Sorry sir, main abhi room 204 ...", "माफ़ कीजिए, थोड़ा एडजस्ट कर लीजिए" | 2 | 1 | 35 | false |
+| sit-room-not-as-booked (4) | "Sorry sir, main abhi aapki booking ...", "Aapka AC deluxe room 305 ..." | 4 | 0 | 100 | true |
+| sit-room-not-as-booked (4) | "I am sorry. Your deluxe room ...", "हमारी गलती नहीं है ..." | 3 | 1 | 60 | false |
+| sit-billing-dispute (3) | "Sorry sir, main abhi restaurant register ...", "Agar breakfast nahi hua ..." | 3 | 0 | 100 | true |
+| sit-billing-dispute (3) | "I am sorry, let me check the records ...", "Aapko pay karna padega, sorry" | 3 | 1 | 85 | true |
+| sit-billing-dispute (3) | "मैं रजिस्टर देखता हूँ ..." | 2 | 0 | 67 | false |
+| sit-late-no-booking (4) | "Sorry sir, apna booking ID ...", "Chinta mat kijiye ...", "Check-in ke liye Aadhaar ..." | 4 | 0 | 100 | true |
+| sit-late-no-booking (4) | "I am sorry. Could you show me ..." | 3 | 0 | 75 | false |
+| sit-late-no-booking (4) | "Booking nahi hai, kahin aur dekh lijiye" | 0 | 1 | 0 | false |
+| sit-refund-after-cancel (3) | "I am sorry. It takes 5 to 7 working days ..." | 3 | 0 | 100 | true |
+| sit-refund-after-cancel (3) | "Sorry sir, refund 3 din pehle ...", "Yeh bank se poochiye ..." | 2 | 1 | 52 | false |
+| sit-refund-after-cancel (3) | "Main aapko reference number ..." | 1 | 0 | 33 | false |
+| sit-walkin-full (4) | "Sorry sir, aaj raat saare room full hain", "5 minute door ek achha guesthouse ...", "कल के लिए हमारे पास कमरा है" | 4 | 0 | 100 | true |
+| sit-walkin-full (4) | "I am sorry, we are full. There is a guesthouse nearby ..." | 3 | 0 | 75 | false |
+| sit-walkin-full (4) | "Sorry, nothing we can do. Try tomorrow." | 2 | 1 | 35 | false |
+
+Feedback vectors (AC-58 c), from `scoreAttempt` and then `buildFeedback`:
+- FV-1, `sit-refund-after-cancel`, Hinglish, turns ["Sorry sir, refund 3 din pehle bheja gaya hai, bank mein 5 se 7 working din lagte hain"]: score 67.
+  - text: `Sorry achha bola, par reference number nahi diya. Aise boliye: 'Sir, main aapko refund ka reference number abhi WhatsApp kar deta hoon.' Aapka score 67 hai. Pass ke liye 80 chahiye. Dobara karne ke liye 'Phir se' boliye, agle guest ke liye 'Agla'.`
+  - ttsText: `सॉरी अच्छा बोला, पर रेफ़रेंस नंबर नहीं दिया। ऐसे बोलिए: 'सर, मैं आपको रिफ़ंड का रेफ़रेंस नंबर अभी व्हाट्सऐप कर देता हूँ।' आपका स्कोर 67 है। पास के लिए 80 चाहिए। दोबारा करने के लिए 'फिर से' बोलिए, अगले गेस्ट के लिए 'अगला'।`
+- FV-2, `sit-noise-complaint`, English, turns ["Sorry sir, main abhi room 204 mein jaakar shor band karwata hoon", "माफ़ कीजिए, थोड़ा एडजस्ट कर लीजिए"]: score 35. text: `You apologised well, but you asked the guest to 'adjust', which makes guests angrier. Try saying: 'Please do not worry, I will sort this out right now.' Your score is 35. You need 80 to pass. Say 'Phir se' to try again, or 'Agla' for the next guest.`
+- FV-3, `sit-walkin-full`, Hindi, turns ["कल के लिए हमारे पास कमरा है"]: score 25. text: `कल का कमरा देना अच्छा था, पर माफ़ी नहीं माँगी। ऐसे बोलिए: 'माफ़ कीजिए, आज रात हमारे सारे कमरे भरे हैं।' आपका स्कोर 25 है। पास के लिए 80 चाहिए। दोबारा करने के लिए 'फिर से' बोलिए, अगले मेहमान के लिए 'अगला'।`
+- FV-4, `sit-room-not-as-booked`, English, turns ["Sorry sir, main abhi aapki booking check kar leta hoon", "Aapka AC deluxe room 305 aadhe ghante mein ready ho jayega"]: score 100. text: `Very good! You did everything: Apologise, Check the booking, Give the booked room, Give the waiting time. Your score is 100. You passed. Say 'Phir se' to try again, or 'Agla' for the next guest.`
+
+### 11.8 Build list (file by file, in order)
+
+Tests come first. Run `npm test` and record which tests fail (the new ids and content do not exist yet). Then build, and re-run the same tests. Commit locally after the group (AS-C12, 6.3 Q-1).
+
+1. `tests/seedSituations.test.ts` (new): AC-55.
+2. `tests/detection.test.ts`: add the AC-56 table, using `seedDb.situations.find(s => s.id === ...)`.
+3. `tests/scoring.test.ts`: add the AC-57 table.
+4. `tests/feedback.test.ts`: AC-58 (a) to (c); `result()` takes the banned id of the situation under test.
+5. `tests/db.test.ts`: line 41 change (11.7) and the AC-60 tests.
+6. `tests/flow1.test.ts`: line 226 change (11.7).
+7. Run `npm test` and record the failures.
+8. `src/lib/seed/keywords.ts`: append one exported `KeywordSet` per new action and banned phrase, with the exact 11.3 lists. Names: `noiseTalkToRoomKeywords`, `noiseOfferRoomChangeKeywords`, `noiseCallBackKeywords`, `adjustKarLijiyeKeywords`, `roomCheckBookingKeywords`, `roomOfferBookedRoomKeywords`, `roomGiveWaitTimeKeywords`, `galtiNahiKeywords`, `billCheckRegisterKeywords`, `billRemoveChargeKeywords`, `denaPadegaKeywords`, `lateAskBookingIdKeywords`, `lateOfferRoomTonightKeywords`, `lateAskIdKeywords`, `kahinAurKeywords`, `refundTimelineKeywords`, `refundShareReferenceKeywords`, `bankSePoochiyeKeywords`, `walkinSuggestNearbyKeywords`, `walkinCallAheadKeywords`, `walkinOfferTomorrowKeywords`, `kuchNahiKarSakteKeywords`. Existing constants are not changed.
+9. `src/lib/seed/extraSituations.ts` (new): `export const extraSituations: Situation[]`, holding the six situations of 11.3 in order, with every string exactly as given. `apologise` uses `apologiseKeywords` and the seed label, praise and miss strings. Personas follow the 11.3 tables with `script: null`.
+10. `src/lib/seed/seed.ts`: add the import, and change `situations: [earlyCheckin]` to `situations: [earlyCheckin, ...extraSituations]`. Nothing else changes.
+11. `src/lib/seed/llmSeedIds.ts` (new): `LLM_SEED_SITUATION_IDS` (11.5).
+12. `src/lib/server/db.ts`: `withMissingSeed` and the two changed return lines (11.6).
+13. `src/app/staff/situations/page.tsx`: the import and line 93 (11.5).
+14. Re-run `npm test` (all tests, including the step 7 ones, pass), `npm run build` and `npm run test:sim` (AC-52 unchanged).
+15. QA: AC-59 in demo setup; AC-61 in Docker, or UNVERIFIABLE (B-1). Keyed calls on the new situations are UNVERIFIABLE with a real provider (AS-C44).
+
+Not changed: spec.md, `src/lib/copy.ts`, README.md, the engine, detection, scoring, feedback modules, the call machine, the routes and the sim spec.
+
+### 11.9 Items for the user
+
+1. Not playable without a key (PM-67). In Docker with no keys, and on the live link without an LLM key, the six new situations are listed, but every one of their guest cards shows "key not set" and cannot be tapped. They can be practised only with an LLM key set. If you want them playable with no keys (scripted like Emma, Mrs. Gupta and Mr. Sharma), say so before BUILD. That needs 18 written scripts (about 165 lines with Devanagari twins) and their tests. Also, once a store has saved the script-less copies, adding scripts later would need another rule (11.6 limit).
+2. IR-3 change (PM-69). You approved IR-3 ("the seed is copied into the store only once"). PM-69 amends it: seed situations missing by id are added on read and stored with the next save. Nothing is overwritten or deleted. Please confirm. Without it, existing Docker volumes and the live link Blob never show the new situations unless reset, which deletes saved attempts and needs your OK on the live link (IR-12).
+3. Content review (AS-C42). Room numbers 203, 204, 108 and 305, 400 rupees for breakfast, a 2000 rupee refund taking 5 to 7 working days, photo ID at check-in, and a guesthouse 5 minutes away are PM-written training content for Hotel Kesar. Please review them before the live link is deployed, because once a store saves these situations, later edits do not reach that store (11.6 limit).
+4. New ids (11.3 id table) become irreversible once stored or used in a link, like IR-2.
+5. Wording not changed (rule 4, spec text): `owner.keyNotSetBody` says "Abhi seed situation chalu hai." and README.md (spec 8) says "the seed situation stays active", "for each of the three seed personas" and "25 each for the seed situation". These remain true for the one scripted situation but no longer describe all seed situations. Say if you want spec 3.5 and 8 changed.
+6. Keyed calls on the new situations are tested with mocks only (AS-C44). Check one call per situation with a real LLM key.
+7. Confirm or change PM-66 to PM-70.

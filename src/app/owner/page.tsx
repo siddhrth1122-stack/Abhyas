@@ -52,12 +52,12 @@ export default function OwnerPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4">
-      <header className="flex items-start justify-between gap-4">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+      <header className="flex items-start justify-between gap-4 lg:col-span-2">
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <Link href="/" className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+      <Link href="/" className="flex min-h-12 items-center self-start text-base text-slate-900 underline lg:col-span-2">
         {t("common.back", lang)}
       </Link>
       {cfg.status === "error" ? (
@@ -66,14 +66,14 @@ export default function OwnerPage() {
           <BigButton label={t("common.retry", lang)} onClick={cfg.retry} />
         </Banner>
       ) : null}
-      <div className="flex justify-end">
+      <div className="flex justify-end lg:col-span-2">
         <LanguageSwitch value={lang} />
       </div>
-      <h1 className="text-2xl font-semibold">{t("owner.title", lang)}</h1>
-      <h2 className="text-xl font-semibold">{t("owner.situations", lang)}</h2>
-      {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+      <h1 className="text-2xl font-semibold lg:col-span-2">{t("owner.title", lang)}</h1>
+      <h2 className="text-xl font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
+      {load.status === "loading" ? <p className="text-base lg:col-start-1">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" ? (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-2 lg:col-start-1">
           {load.situations.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3 text-base">
               <span>{s.title[lang]}</span>
@@ -82,6 +82,7 @@ export default function OwnerPage() {
           ))}
         </ul>
       ) : null}
+      <div className="contents lg:flex lg:flex-col lg:gap-4">
       <BigButton
         label={t("owner.new", lang)}
         onClick={onNew}
@@ -92,6 +93,7 @@ export default function OwnerPage() {
       <Link href="/owner/dashboard" className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
         {t("owner.dashboard", lang)}
       </Link>
+      </div>
       {load.status === "error" ? (
         <FullScreenNotice
           notice={{ kind: "error", message: "error.load", onRetry: fetchSituations }}

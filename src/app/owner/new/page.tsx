@@ -423,7 +423,7 @@ export default function NewSituationPage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4" data-voice-state={vs}>
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state={vs}>
       <header className="flex items-start justify-between gap-4">
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />

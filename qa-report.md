@@ -1,5 +1,34 @@
 # QA report
 
+## Scoped QA: guest subset (AC-A1..A8) and wide layout (AC-B1..B6)
+
+HEAD 6bccc28, Node 24, 2026-11-30. FAIL: none. Headless Chromium, `npm run build` + `next start` (port 3456, sim speech, file storage, scratch config deleted afterwards). Main session already ran tsc, `npm test` 349/349 and `npm run test:sim` 11/11.
+
+Runs: `playwright test sim/layout.spec.ts`: 4/4 pass (1280x800 and 390x844, staff flow plus owner screens). Screenshots in test-results/layout/ (20 PNGs, gitignored). A scratch browser script (deleted) drove the owner picker at both viewports: 2/2 pass.
+
+| AC | Status | Evidence |
+|---|---|---|
+| A1 | PASS | Picker shows: 3 checkboxes checked, button text = owner.keepAll (Hinglish), at 1280 and 390. |
+| A2 | PASS | 1 or 2 checked: button = owner.keepSelected. None checked: button disabled, forced click sent 0 PATCH requests. |
+| A3 | PASS | Easy+Medium: 1 PATCH, personas [easy, medium], 200, owner.saved shown, GET saved situation has [easy, medium]. |
+| A4 | PASS (cited) | Not re-run by me; covered by main session's `npm test` 349/349 (tests/personaSubset.test.ts). |
+| A5 | PASS (cited) | Not re-run; main session's npm test and test:sim pass. |
+| A6 | PASS (cited) | Not re-run; part of main session's npm test 349/349. |
+| A7 | PASS (cited) | Main session test:sim 11/11 includes it; my scratch script repeated the same flow and passed. |
+| A8 | PASS (cited) | Main session npm test and test:sim pass. |
+| B1 | UNVERIFIABLE | Not checked: `git diff` of added classes was outside this scoped run. |
+| B2 | PASS | layout.spec.ts asserts scrollWidth <= innerWidth on all 10 screens at both viewports; picker page also checked at both (no overflow). |
+| B3 | PASS | 1280: main is 1120 px (staff-situations, owner, dashboard, scorecard) or 720 px (home, staff, language, briefing, call, owner-new), centred within 1 px. 390: main is x=0, width 390 on every screen. |
+| B4 | PASS | 20 screenshots saved (home, staff, staff-language, staff-situations, owner, owner-dashboard, owner-new, briefing, call, scorecard, each at both sizes). Call and scorecard reached via sim steps. Owner picker not part of the spec's screen list; I screenshotted it to /tmp only. |
+| B5 | PASS | At 1280, guest list is right of the situation list, owner actions right of the situation list, scorecard row 2 right of row 1. |
+| B6 | PASS (cited) | Main session's npm test and test:sim pass; sim/sim.spec.ts changes are only the A7 test. |
+
+Notes: phone stays single column with no horizontal scroll (B2/B3 at 390). I did not view the screenshots by eye; checks are numeric.
+
+---
+
+# QA report (previous scope)
+
 Build: branch ready-for-live, Node 24. Date 2026-11-29.
 
 ## Summary

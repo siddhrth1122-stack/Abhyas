@@ -38,6 +38,12 @@ describe("copy table", () => {
     hinglish: "Rokne ke liye dabaiye",
     en: "Tap to stop",
   } as never);
+  // Amendment decided in spec-clarifications.md section 17 (PM-89): one new key, owner.keepSelected.
+  spec.set("owner.keepSelected", {
+    hinglish: "Chune hue rakho",
+    hi: "चुने हुए रखो",
+    en: "Keep selected",
+  } as never);
 
   it("has exactly the spec 3.5 keys", () => {
     expect(spec.size).toBeGreaterThan(100);

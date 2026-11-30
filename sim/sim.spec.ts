@@ -479,3 +479,50 @@ test("O2 mic guard after the owner prompt", async ({ page }) => {
   expect(rec.t - Math.max(...ends)).toBeGreaterThanOrEqual(2000);
   expect((await simState(page)).overlaps).toBe(0);
 });
+
+// AC-A7 (spec-clarifications.md 17.1, PM-87): keep Easy and Medium only. The sim server has no LLM, so the two
+// LLM routes (extract, personas) are mocked with a seed situation's data; POST and PATCH /api/situations are real.
+test("AC-A7 owner keeps Easy and Medium only", async ({ page }) => {
+  await page.route("**/api/config", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, features: { ...body.features, ownerFlow: true } } });
+  });
+  const seed = (await (await page.request.get("/api/situations/sit-early-checkin")).json()).situation;
+  const { id: _id, personas: seedPersonas, source: _source, createdAt: _createdAt, ...draft } = seed;
+  const personas = (seedPersonas as Record<string, unknown>[]).map((p) => {
+    const { id: _pid, script: _s, pushbacks: _pb, interruptAfterSec: _i, voice: _v, ...rest } = p;
+    return rest;
+  });
+  expect(personas.map((p) => p.difficulty).sort()).toEqual(["easy", "hard", "medium"]);
+  await page.route("**/api/owner/extract", (route) =>
+    route.fulfill({ json: { draft, readBack: { text: "Theek hai?", tts: "ठीक है?" }, changes: [], unclear: false } }),
+  );
+  await page.route("**/api/owner/personas", (route) => route.fulfill({ json: { personas } }));
+
+  await page.goto("/owner/new");
+  await waitVs(page, "listening");
+  await say(page, "Early check-in, kamra taiyaar nahi");
+  await waitNotListening(page, 20_000);
+  await waitVs(page, "listening");
+  await say(page, "haan");
+
+  const confirm = page.getByTestId("persona-keep-confirm").getByRole("button");
+  await expect(confirm).toHaveText(t("owner.keepAll", "hinglish"), { timeout: 20_000 });
+  for (const d of ["easy", "medium", "hard"]) await expect(page.getByTestId(`persona-keep-${d}`)).toBeChecked();
+  await page.getByTestId("persona-keep-hard").uncheck();
+  await expect(confirm).toHaveText(t("owner.keepSelected", "hinglish"));
+
+  const patchReq = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/api/situations/"));
+  const patchRes = page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes("/api/situations/"));
+  await confirm.click();
+  const body = (await patchReq).postDataJSON() as { personas: { difficulty: string; name: string }[] };
+  expect(body.personas.map((p) => p.difficulty)).toEqual(["easy", "medium"]);
+  const res = await patchRes;
+  expect(res.status()).toBe(200);
+  await expect(page.getByText(t("owner.saved", "hinglish"))).toBeVisible({ timeout: 10_000 });
+
+  const id = decodeURIComponent(new URL(res.url()).pathname.split("/").pop()!);
+  const saved = (await (await page.request.get(`/api/situations/${encodeURIComponent(id)}`)).json()).situation;
+  expect(saved.personas.map((p: { difficulty: string }) => p.difficulty)).toEqual(["easy", "medium"]);
+});

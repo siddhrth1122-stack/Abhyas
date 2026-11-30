@@ -125,6 +125,7 @@ export const COPY = {
   "owner.personasPrompt": { hinglish: "Teen guest taiyaar hain. 'Teeno rakho' boliye ya ek ka naam boliye.", hi: "तीन मेहमान तैयार हैं। 'तीनों रखो' बोलिए या एक का नाम बोलिए।", en: "Three guests are ready. Say 'Teeno rakho' or say one name.", hinglishDeva: "तीन गेस्ट तैयार हैं। 'तीनों रखो' बोलिए या एक का नाम बोलिए।" },
   "owner.keepAll": { hinglish: "Teeno rakho", hi: "तीनों रखो", en: "Keep all three" },
   "owner.keepOne": { hinglish: "Sirf yeh rakho", hi: "सिर्फ़ यह रखो", en: "Keep only this one" },
+  "owner.keepSelected": { hinglish: "Chune hue rakho", hi: "चुने हुए रखो", en: "Keep selected" },
   "owner.saved": { hinglish: "Situation save ho gayi. Staff ab practice kar sakte hain.", hi: "स्थिति सेव हो गई। स्टाफ़ अब अभ्यास कर सकते हैं।", en: "Situation saved. Staff can practise it now.", hinglishDeva: "सिचुएशन सेव हो गई। स्टाफ़ अब प्रैक्टिस कर सकते हैं।" },
   "owner.backHome": { hinglish: "Owner home par jaayein", hi: "Owner होम पर जाएँ", en: "Back to owner home" },
   "owner.error": { hinglish: "Abhi kaam nahi hua. Dobara koshish karein.", hi: "अभी काम नहीं हुआ। दोबारा कोशिश करें।", en: "That did not work. Please try again." },

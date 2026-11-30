@@ -1,6 +1,7 @@
 import "server-only";
 import type { TtsProvider, TtsRole } from "../../../types";
 import { ProviderError } from "../../timeout";
+import { logRejection } from "../stt/common";
 
 // Sarvam TTS adapter (spec 2.6). Default model `bulbul:v2` and the default speakers are the spec 2.8 values.
 // Endpoint, header, request and response shape are from general knowledge of the Sarvam API: not checked
@@ -25,6 +26,7 @@ export function createSarvamTts(opts: { apiKey: string; model: string; speakers:
         }),
         signal,
       });
+      if (!res.ok) await logRejection(res, "sarvam");
       if (!res.ok) throw new ProviderError("http_status", `Sarvam returned HTTP ${res.status}.`, res.status);
       let body: unknown;
       try {

@@ -10,7 +10,7 @@ export function audioFile(audio: Buffer, mime: string): File {
 }
 
 export async function readJson(res: Response, provider: string): Promise<unknown> {
-  if (!res.ok) throw new ProviderError("http_status", `${provider} returned HTTP ${res.status}.`);
+  if (!res.ok) throw new ProviderError("http_status", `${provider} returned HTTP ${res.status}.`, res.status);
   try {
     return await res.json();
   } catch {

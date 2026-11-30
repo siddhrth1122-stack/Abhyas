@@ -34,7 +34,6 @@ import { cancel as cancelSpeech, onNoHindiVoice, setPremiumTts, speak, type Spee
 const ORDER: Difficulty[] = ["easy", "medium", "hard"];
 const HEADPHONES_KEY = "abhyaas.headphones";
 const COMMAND_WINDOW_MS = 30000; // D-40
-const MIC_GUARD_MS = 2000; // D-17, spec-clarifications.md 14.3 (U-6, PM-76)
 const ENDED_MS = 1500; // 4.4
 
 type Phase = "briefing" | "call" | "result";
@@ -139,7 +138,7 @@ function useCommandVoice(recLang: RecognizerLang, allowed: Command[], onCommand:
       setVs("speaking");
       void speak(line, role, lang).then(() => {
         if (my !== token.current) return;
-        timer.current = setTimeout(() => my === token.current && listen(), MIC_GUARD_MS);
+        setVs("idle"); // spec-clarifications.md 15.4 PM-84: the mic stays closed after app or coach speech
       });
     },
     [listen],
@@ -320,7 +319,7 @@ function Briefing({ header, lang, situation, persona, banner, onBack, onStart }:
     setNotice(n);
     if (!n) {
       setReady(true);
-      voice.listen();
+      voice.setVs("idle"); // PM-84
     }
   }
 
@@ -482,7 +481,6 @@ function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHin
       <CallHeader name={persona.name} difficulty={persona.difficulty} callMs={callMsAt(state, now || performance.now())} lang={lang} />
       <div className="flex flex-col gap-2" data-testid="banners">
         {state.bannerUnclear ? <Banner>{t("call.bannerUnclear", lang)}</Banner> : null}
-        {state.pushToTalk ? <Banner>{t("call.pttNotice", lang)}</Banner> : null}
         {noHindi ? <Banner>{t("voice.noHindi", lang)}</Banner> : null}
       </div>
       <div className="flex-1">
@@ -498,10 +496,10 @@ function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHin
         <span className="text-sm text-slate-600">{t("call.endHint", lang)}</span>
         {state.pushToTalk ? (
           <PushToTalkButton
-            label={t("call.pttButton", lang)}
-            disabled={state.name !== "listening"}
-            onDown={() => send({ type: "PTT_DOWN" })}
-            onUp={() => send({ type: "PTT_UP" })}
+            label={t(state.pttHeld ? "call.pttStop" : "call.pttButton", lang)}
+            disabled={state.name !== "listening" || state.micGuard || (!state.pttHeld && state.currentTurn.firstResultAt !== null)}
+            recording={state.pttHeld}
+            onToggle={() => send({ type: state.pttHeld ? "PTT_UP" : "PTT_DOWN" })}
           />
         ) : null}
         <BigButton label={t("call.end", lang)} onClick={end} disabled={isEnded} />
@@ -554,7 +552,7 @@ function ResultScreen({
   async function retry() {
     const n = await voiceCheck(retry);
     setNotice(n);
-    if (!n) voice.listen();
+    if (!n) voice.setVs("idle"); // PM-84
   }
 
   useEffect(() => {
@@ -631,7 +629,7 @@ function ResultScreen({
       <div className="flex items-center gap-4">
         <MicIndicator on={voice.micOn} lang={lang} />
       </div>
-      <span className="text-base text-slate-600">{t("result.voiceHint", lang)}</span>
+      {voice.vs === "listening" ? <span className="text-base text-slate-600">{t("result.voiceHint", lang)}</span> : null}
       <BigButton label={t("result.retry", lang)} onClick={() => tap("retry")} />
       <BigButton label={t("result.next", lang)} onClick={() => tap("next")} />
       {saved !== null ? <ShareButton staffName={staffName} situation={situation} persona={persona} result={saved.result} lang={lang} /> : null}

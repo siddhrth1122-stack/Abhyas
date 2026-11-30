@@ -391,3 +391,8 @@ Inputs: review.md BLOCKING B-1; spec-clarifications.md section 9 (PM-58 to PM-61
 
 - Tests first: before the change 13 unit tests failed (AC-66, AC-67, AC-68 x2, AC-69 x2, AC-70 undo-in-guard, AC-71, AC-72 a-d, anthropic log test) and all 8 sim tests failed (gap about 306 ms; SIM-5 nudge 7,845 ms; SIM-6 `overlaps` = 2 with both quirks, reproducing C-3). After the change: `npm test` 321 pass, `tsc --noEmit` clean, `npm run build` passes, `npm run test:sim` 8 pass.
 - Not run here: AC-77 Docker-build check that `window.__abhyaasSim` is undefined (AC-52). Real-device check (14.7 item 2) still needed.
+
+## G20
+
+- Question: `tests/copy.test.ts` checks `src/lib/copy.ts` against the spec.md 3.5 table. The 15.6 copy changes (new key `call.pttStop`, `call.pttButton` English "Tap to talk") make its two tests fail ("has exactly the spec 3.5 keys", "matches every spec 3.5 string"). spec.md may not be edited and `tests/copy.test.ts` is not in the 15.8 build list, so neither was changed. Should spec.md 3.5 be amended (15.7 says "3.5 copy: 15.6"), or should copy.test.ts carry the 15.6 exceptions?
+- AC-89 is a diff check, not a test file: checked by `git diff` at commit time (see report).

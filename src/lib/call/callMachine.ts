@@ -14,7 +14,7 @@ import { isUnclear, type UnclearRule } from "./unclear";
 export type CallStateName = "idle" | "listening" | "thinking" | "speaking" | "unclear" | "paused" | "ended" | "error";
 export type EndReason = Attempt["endReason"];
 export type SpeakWhy = "opening" | "reply" | "nudge" | "unclear" | "closing";
-export type TimerEvent = "TURN_END_TIMER" | "SPEECH_END_EMPTY" | "HARD_INTERRUPT" | "SILENCE_TICK" | "CALL_TIMER" | "MIC_GUARD";
+export type TimerEvent = "TURN_END_TIMER" | "SPEECH_END_EMPTY" | "HARD_INTERRUPT" | "SILENCE_TICK" | "CALL_TIMER" | "MIC_GUARD" | "PTT_LIMIT";
 
 export const TIMINGS = {
   turnEndMs: 1200,
@@ -24,6 +24,7 @@ export const TIMINGS = {
   emptySpeechMinMs: 1000,
   pushToTalkAfter: 3,
   callLimitMs: 240000,
+  pttMaxMs: 90000, // spec-clarifications.md 15.3 PM-83: push-to-talk recording limit
 } as const;
 
 export type CurrentTurn = {
@@ -116,13 +117,13 @@ export type CallEffect =
 
 export type Step = { state: CallState; effects: CallEffect[] };
 
-const ALL_TIMERS: TimerEvent[] = ["TURN_END_TIMER", "SPEECH_END_EMPTY", "HARD_INTERRUPT", "SILENCE_TICK", "CALL_TIMER", "MIC_GUARD"];
+const ALL_TIMERS: TimerEvent[] = ["TURN_END_TIMER", "SPEECH_END_EMPTY", "HARD_INTERRUPT", "SILENCE_TICK", "CALL_TIMER", "MIC_GUARD", "PTT_LIMIT"];
 
 function emptyTurn(startedAt: number | null): CurrentTurn {
   return { startedAt, firstResultAt: null, lastResultAt: null, speechStartAt: null, speechEndAt: null, text: "", confidence: null };
 }
 
-export function createCallState(opts: { callId: string; persona: Persona; situation: Situation; headphones: boolean }): CallState {
+export function createCallState(opts: { callId: string; persona: Persona; situation: Situation; headphones: boolean; pushToTalk?: boolean }): CallState {
   return {
     name: "idle",
     callId: opts.callId,
@@ -139,7 +140,7 @@ export function createCallState(opts: { callId: string; persona: Persona; situat
     silentSince: null,
     nudged: false,
     unclearStreak: 0,
-    pushToTalk: false,
+    pushToTalk: opts.pushToTalk ?? false, // PM-79
     pttHeld: false,
     recRunning: false,
     micGuard: false,
@@ -260,6 +261,7 @@ class Draft {
     this.stopRec();
     s.micGuard = false; // PM-76: every speak clears the guard
     this.clearTimer("MIC_GUARD");
+    this.clearTimer("PTT_LIMIT");
     if (s.headphones && !s.pushToTalk) {
       this.resetTurn();
       this.startRec();
@@ -316,6 +318,7 @@ class Draft {
     const ct = s.currentTurn;
     this.stopRec();
     s.pttHeld = false; // review B-1: the hold ends with the turn (also on the Hard interrupt path)
+    this.clearTimer("PTT_LIMIT");
     this.clearTimer("TURN_END_TIMER");
     this.clearTimer("SPEECH_END_EMPTY");
     this.clearTimer("HARD_INTERRUPT");
@@ -529,6 +532,7 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
           s.micGuard = false;
           s.currentTurn.startedAt = now;
           if (!s.pushToTalk || s.pttHeld) d.startRec();
+          if (s.pushToTalk && s.pttHeld) d.setTimer("PTT_LIMIT", TIMINGS.pttMaxMs);
         }
       } else if (s.micGuard && (ev.type === "STT_RESULT" || ev.type === "REC_SPEECH_START" || ev.type === "REC_SPEECH_END")) {
         // PM-76: stray input in the guard is ignored.
@@ -577,10 +581,13 @@ export function callReducer(state: CallState, ev: CallEvent): Step {
           s.pttHeld = true;
           d.clearTimer("TURN_END_TIMER");
           d.startRec();
+          d.setTimer("PTT_LIMIT", TIMINGS.pttMaxMs);
         }
-      } else if (ev.type === "PTT_UP") {
+      } else if (ev.type === "PTT_UP" || ev.type === "PTT_LIMIT") {
+        // PM-83: PTT_LIMIT runs the PTT_UP branch exactly (stop and send).
         if (s.pushToTalk && s.pttHeld) {
           s.pttHeld = false;
+          d.clearTimer("PTT_LIMIT");
           d.stopRec();
           const wait = ct.lastResultAt === null ? 0 : ct.lastResultAt + TIMINGS.turnEndMs - now;
           if (wait <= 0) d.finaliseTurn(false);

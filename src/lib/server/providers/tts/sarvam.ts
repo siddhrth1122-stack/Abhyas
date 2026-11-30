@@ -25,7 +25,7 @@ export function createSarvamTts(opts: { apiKey: string; model: string; speakers:
         }),
         signal,
       });
-      if (!res.ok) throw new ProviderError("http_status", `Sarvam returned HTTP ${res.status}.`);
+      if (!res.ok) throw new ProviderError("http_status", `Sarvam returned HTTP ${res.status}.`, res.status);
       let body: unknown;
       try {
         body = await res.json();

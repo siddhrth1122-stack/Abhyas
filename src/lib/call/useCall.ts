@@ -257,11 +257,13 @@ export function useCall(opts: {
       const s = stateRef.current;
       switch (effect.type) {
         case "startRecognizer":
+          logEvent("dbg_rec_start", {}); // temporary timing diagnostic
           // PM-36: a push-to-talk press while the turn already has a result continues the same turn.
           recRef.current?.start(optsRef.current.recLang, { keepTurn: s.pushToTalk && s.currentTurn.firstResultAt !== null });
           recorder.current?.start(s.pushToTalk && s.currentTurn.firstResultAt !== null);
           break;
         case "stopRecognizer":
+          logEvent("dbg_rec_stop", {}); // temporary timing diagnostic
           recRef.current?.stop();
           recorder.current?.pause();
           break;
@@ -270,8 +272,14 @@ export function useCall(opts: {
           const v = s.persona.voice;
           void speak(effect.line, { pitch: v.pitch, rate: v.rate }, v.prefer, {
             ttsRole: ttsRoleFor(s.persona),
-            onStart: (ttsSource) => dispatch({ type: "SPEECH_STARTED", now: performance.now(), speakId: id, ttsSource }),
-          }).then(() => dispatch({ type: "SPEECH_DONE", now: performance.now(), speakId: id }));
+            onStart: (ttsSource) => {
+              logEvent("dbg_speak_start", { speakId: id }); // temporary timing diagnostic
+              dispatch({ type: "SPEECH_STARTED", now: performance.now(), speakId: id, ttsSource });
+            },
+          }).then(() => {
+            logEvent("dbg_speak_done", { speakId: id }); // temporary timing diagnostic
+            dispatch({ type: "SPEECH_DONE", now: performance.now(), speakId: id });
+          });
           break;
         }
         case "cancelSpeech":

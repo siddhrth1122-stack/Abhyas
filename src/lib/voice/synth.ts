@@ -272,6 +272,7 @@ export async function speak(
       if (i >= parts.length) {
         // PM-75: resolve only when the browser has really finished (cancel() still resolves it at once).
         const finish = () => {
+          logEvent("dbg_speak_resolve", { parts: parts.length, speaking: synth().speaking, pending: synth().pending }); // temporary timing diagnostic
           pending = null;
           resolve();
         };
@@ -293,8 +294,15 @@ export async function speak(
       u.pitch = params.pitch;
       u.rate = params.rate;
       if (i === 0) u.onstart = () => gen === generation && opts.onStart?.("browser");
-      u.onend = () => next();
-      u.onerror = () => next();
+      const idx = i;
+      u.onend = () => {
+        logEvent("dbg_utt", { i: idx, kind: "end", speaking: synth().speaking, pending: synth().pending }); // temporary timing diagnostic
+        next();
+      };
+      u.onerror = (e) => {
+        logEvent("dbg_utt", { i: idx, kind: "error", code: String((e as { error?: string } | undefined)?.error ?? ""), speaking: synth().speaking, pending: synth().pending }); // temporary timing diagnostic
+        next();
+      };
       i++;
       synth().speak(u);
     };

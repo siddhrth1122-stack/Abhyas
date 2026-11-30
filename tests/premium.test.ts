@@ -103,6 +103,17 @@ describe("POST /api/stt", () => {
     expect(events("provider_fallback")).toHaveLength(0);
   });
 
+  it("forwards the audio type without codec parameters (live: Sarvam rejects audio/webm;codecs=opus)", async () => {
+    vi.stubEnv("STT_PROVIDER", "sarvam");
+    vi.stubEnv("SARVAM_API_KEY", "test-key");
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ transcript: "ok" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await sttPost(sttRequest({ type: "audio/webm;codecs=opus" }));
+    expect(res.status).toBe(200);
+    const sent = (fetchMock.mock.calls[0][1] as RequestInit).body as FormData;
+    expect((sent.get("file") as File).type).toBe("audio/webm");
+  });
+
   it("times out at 8 s with 504 and reason timeout", async () => {
     // Only timers are faked: multipart parsing needs the real setImmediate.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

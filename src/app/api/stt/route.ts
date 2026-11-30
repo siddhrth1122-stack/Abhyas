@@ -27,7 +27,8 @@ export async function POST(request: Request) {
   const audio = form.get("audio");
   const lang = Lang.safeParse(form.get("lang"));
   if (!(audio instanceof Blob) || audio.size === 0 || audio.size > 1_000_000 || !lang.success) return error(400, "bad_request", "Invalid STT request.");
-  const mime = audio.type.toLowerCase();
+  // Without parameters: Sarvam rejects "audio/webm;codecs=opus" but accepts the same bytes as "audio/webm".
+  const mime = audio.type.toLowerCase().split(";")[0].trim();
   if (!/^(audio|video)\/(webm|ogg)\b/.test(mime)) return error(400, "bad_request", "Audio must be webm or ogg.");
 
   const stt = getSttProvider();

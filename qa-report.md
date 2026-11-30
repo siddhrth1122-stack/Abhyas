@@ -151,3 +151,27 @@ Runs: `npm test` 25 files, 321 tests, all pass. `npx tsc --noEmit` exit 0 (tsbui
 | C-2 (headphones on), C-3, C-4 on real Chrome; 2 s enough on the user's speaker | UNVERIFIABLE | Needs a real microphone and speaker (14.4, 14.7 items 1 and 2) |
 
 No FAIL. No BLOCKED. Flags: none built beyond the spec; HEAD moved to 2a3f7b7 (doc-only) after the task named d1e18c1.
+
+## Re-check: click-to-talk (G20)
+
+Scope: branch ready-for-live at d0e4bfa, spec-clarifications.md section 15 only. Source and tests not edited.
+Runs: `npm test` 26 files, 339 tests pass. `npx tsc --noEmit` no errors (tsconfig.tsbuildinfo restored). `npm run build` succeeds. `npm run test:sim` 10 of 10 pass (4.2 min), including SIM-1 to SIM-5, the two SIM-6 quirks, AC-85/87, AC-88 and O2. `grep -rn dbg_ src` gives 0 hits.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| AC-78 mic never opens by itself | PASS | tests/callMachine.test.ts:767 and :800 pass |
+| AC-79 toggle timing | PASS | callMachine.test.ts:814 passes |
+| AC-80 empty recording, not sent, no push_to_talk_on | PASS | callMachine.test.ts:835 passes |
+| AC-81 90 s limit stops and sends; Hard persona | PASS (machine only) | callMachine.test.ts:861, :883, :894 pass. The 90 s limit is not run in the browser sim. |
+| AC-82 PTT in speaking changes nothing | PASS | callMachine.test.ts:917 passes |
+| AC-83 every rec_start follows a staff click or Space (S5, S6, S7) | PASS | sim helper at sim/sim.spec.ts:98 is used by the passing SIM runs |
+| AC-84 idle after briefing and coach, no voiceHint | PASS | sim/sim.spec.ts:215-251, passing |
+| AC-85 button states | PASS | sim test at :389 passes |
+| AC-87 Space (one toggle, End not triggered, repeat ignored) | PASS | same sim test passes |
+| AC-88 no pttNotice after 3 empty turns | PASS | sim test at :446 passes |
+| AC-86 provider_fallback httpStatus and errorType, no message text or audio | PASS | tests/providerFallback.test.ts passes in npm test |
+| AC-89 diff check | PASS | useCall.ts:155 has audioBitsPerSecond: 64000. recognizer.ts and owner/new/page.tsx have no change since d1e18c1. synth.ts differs from the debug commit 2912615 only by removing dbg_ lines, and is equal to d1e18c1. |
+| PM-79 to PM-86 | PASS (code paths covered by the tests above) | |
+| Real microphone, real speaker, real Sarvam calls, echo on a laptop | UNVERIFIABLE | Not possible here |
+
+Flags: no FAIL, no BLOCKED. Nothing built beyond the spec found. The 90 s limit and the very short recording are verified in the machine tests only, not in the browser sim.

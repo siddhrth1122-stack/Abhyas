@@ -196,3 +196,25 @@ No BLOCKING items: no change beyond section 15 apart from the requested dbg_ rem
 ### Verdict
 
 **APPROVED**, with NON-BLOCKING items N-G20-1 to N-G20-3 open (N-G20-1 needs a PM decision).
+
+## Review: guest subset and wide layout (G22, G23)
+
+Scope: `git diff 66ff3c7..HEAD` (source and tests only), checked against spec-clarifications.md section 17 (PM-87 to PM-94, AC-A1 to AC-A8, AC-B1 to AC-B6). Nothing was built or run.
+
+Checked and found correct:
+- PM-87: there is one native checkbox per card inside a `min-h-12` label, with testids `persona-keep-{difficulty}`. All three start checked. The per-card `owner.keepOne` buttons are gone and the key stays in copy.ts. The label is `owner.keepAll` when 3 are kept and `owner.keepSelected` otherwise. The button is disabled when `disabled` is true or nothing is kept. `onKeep(kept)` gets the result of `keptPersonas`, which returns easy, medium, hard order with at most one per difficulty. The header comment changed only where it describes the buttons.
+- PM-88/PM-90: src/app/owner/new/page.tsx changed only on its `<main>` class line (Developer B, line 426). The `onKeep` contract, the voice commands and the PATCH call are unchanged. src/app/api and commands.ts are not in the diff.
+- PM-89: `owner.keepSelected` has the exact text and no `hinglishDeva`. The copy.test amendment sits next to `call.pttStop`.
+- PM-91/92/93: every added class has the `lg:` prefix except the documented exceptions (`lg:bg-slate-100!` on body, and the `contents lg:flex lg:flex-col lg:gap-4` wrappers in staff/situations and owner). No existing class was removed or changed. On a phone, `display: contents` makes the wrapped children direct flex items of `<main>` again, with the same `gap-4`, so the phone layout does not change. Widths are correct: 1120 px for situations, owner, dashboard and the scorecard screen (practice:614), and 720 px for the rest. The call screen gets `lg:bg-white` only. The dashboard table is already `w-full`/`min-w-full`. No `data-testid` or `data-voice-state` was removed: the 5 removed `data-voice-state` lines are re-added unchanged. No copy or behaviour changed.
+- Tests would fail without the change. personaSubset.test fails because the module is missing. copy.test fails because its key set must match exactly. AC-A7 needs the new testids. layout.spec expects a 1120/720 px container where the old one is 480 px, and expects two columns.
+
+Issues:
+- NON-BLOCKING N-G22-1, `src/components/OwnerPersonaPicker.tsx:50`. `data-testid="persona-keep-confirm"` is on a wrapper `<div>`, not on the BigButton as PM-87.4 says. The reason is that BigButton has no testid prop. The sim test works around it with `.getByRole("button")` (sim/sim.spec.ts:510), but a check like `getByTestId("persona-keep-confirm")` with `toBeDisabled()` would fail. Suggested fix: ask the PM whether this is acceptable, or add an optional `testId` prop to BigButton (that file is outside the build list).
+- NON-BLOCKING N-G22-2, `sim/sim.spec.ts:479-528`. No test covers the "none checked" part of AC-A2 (button disabled, no PATCH sent). The code does it (`OwnerPersonaPicker.tsx:54`), but nothing checks it automatically. Suggested fix: add an uncheck-all step that asserts the button is disabled and no PATCH is sent.
+- NON-BLOCKING N-G22-3, `src/components/OwnerPersonaPicker.tsx:36-41`. The checkboxes stay clickable while `disabled` is true (during the save). Clicking one cannot change what was sent, so this is cosmetic. PM-87 does not say what should happen. Suggested fix: none unless the PM wants `disabled` passed to the inputs.
+
+No BLOCKING items. Nothing changed beyond section 17 and the documented exceptions. There are no secrets, auth, database or migration changes.
+
+### Verdict
+
+**APPROVED**, with NON-BLOCKING items N-G22-1 to N-G22-3 open.

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Abhyaas pitch deck</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #111827; }
+.slide { width: 1280px; height: 720px; padding: 56px 72px; page-break-after: always; position: relative; background: #ffffff; overflow: hidden; }
+.slide:last-child { page-break-after: auto; }
+h1 { font-size: 54px; margin: 0 0 14px; letter-spacing: -0.5px; }
+h2 { font-size: 40px; margin: 0 0 22px; letter-spacing: -0.3px; }
+h3 { font-size: 24px; margin: 18px 0 6px; color: #1e3a8a; }
+p, li { font-size: 22px; line-height: 1.42; margin: 6px 0; }
+ul { margin: 6px 0 6px 22px; padding: 0; }
+.tag { font-size: 18px; color: #4b5563; margin-top: 8px; }
+.bar { position: absolute; left: 0; top: 0; width: 14px; height: 100%; background: #1e3a8a; }
+.title { background: #0f172a; color: #f8fafc; } .title .bar { background: #38bdf8; } .title .tag { color: #cbd5e1; }
+.title h1 { font-size: 78px; } .title p { font-size: 30px; max-width: 980px; }
+table { border-collapse: collapse; width: 100%; font-size: 17px; }
+th, td { border: 1px solid #d1d5db; padding: 8px 10px; text-align: left; vertical-align: top; line-height: 1.3; }
+th { background: #eff6ff; }
+.small { font-size: 17px; color: #4b5563; }
+.cols { display: flex; gap: 40px; } .cols > div { flex: 1; }
+.num { position: absolute; right: 40px; bottom: 24px; font-size: 16px; color: #6b7280; }
+</style></head><body>
+
+<section class="slide title"><div class="bar"></div>
+<h1>Abhyaas (अभ्यास)</h1>
+<p>Spoken practice for hotel front-desk staff. Staff talk to an AI guest that pushes back like a real one, then hear spoken feedback and see a scorecard. Owners create new practice situations by speaking.</p>
+<p class="tag">Round 2 entry, India Runs on Voice (Scaler and Wispr Flow). Theme: Livelihoods and small business.</p>
+<p class="tag">Live: https://abhyaas-sidprak.vercel.app &nbsp;|&nbsp; Code: https://github.com/siddhrth1122-stack/Abhyas</p>
+</section>
+
+<section class="slide"><div class="bar"></div>
+<h2>1. Problem and solution</h2>
+<div class="cols"><div>
+<h3>The problem</h3>
+<p>Small hotels, guesthouses and homestays in tier-2 and tier-3 Indian cities train new front-desk staff by having them watch the owner for a few days. Then they are put in front of real guests.</p>
+<p>There is no trainer and no time, so every mistake happens live: a booking lost on a badly handled call, an argument over early check-in, a one-star review on Google or MakeMyTrip.</p>
+<p>Staff know the rules, but have never practised saying them under pressure.</p>
+</div><div>
+<h3>What Abhyaas does</h3>
+<ul>
+<li>Staff talk to an AI guest in Hindi, Hinglish or English. The guest pushes back, at three levels: easy, medium, hard.</li>
+<li>A coach speaks feedback and a scorecard shows what the staff member did and missed: required actions, and banned phrases such as "pata nahi".</li>
+<li>Accent, pronunciation and grammar are never scored or commented on.</li>
+<li>Owners speak a rule or a situation once, check a read-back, and a new practice situation with three guests is ready.</li>
+<li>An owner dashboard shows who practised what, and a scorecard can be shared on WhatsApp.</li>
+</ul></div></div>
+<div class="num">2</div></section>
+
+<section class="slide"><div class="bar"></div>
+<h2>2. Who it is for, and how many</h2>
+<div class="cols"><div>
+<h3>Users</h3>
+<ul>
+<li><b>Primary:</b> front-desk staff at small hotels, guesthouses and homestays, often in a first job, on budget Android phones, in noisy lobbies. They speak Hindi, Hinglish or Indian English with regional accents.</li>
+<li><b>Secondary:</b> owners and managers, who are busy and used to briefing staff out loud.</li>
+</ul>
+<h3>Our entry point</h3>
+<p>One owner and their own few staff. No setup beyond opening a link and tapping the microphone.</p>
+</div><div>
+<h3>How many could there be</h3>
+<p>Public data counts mostly the organised end of the market:</p>
+<ul>
+<li>About 192,000 chain-affiliated hotel rooms in India (Horwath HTL, June 2024).</li>
+<li>About 612,000 rooms in organised budget hotels (GlobalData, 2023).</li>
+</ul>
+<p>We found no reliable public count of independent small hotels, guesthouses and homestays, which is where our users are.</p>
+<p class="small"><b>Illustrative sizing (an assumption, not a measured figure):</b> if 100,000 such small properties each have 3 to 5 people who work the front desk, that is 300,000 to 500,000 staff, before counting staff turnover, which keeps retraining a recurring need.</p>
+</div></div>
+<div class="num">3</div></section>
+
+<section class="slide"><div class="bar"></div>
+<h2>3. What is built: a working prototype</h2>
+<div class="cols"><div>
+<h3>Staff practice call</h3>
+<ul>
+<li>Start screen, staff and language choice, then a guest and a situation.</li>
+<li>Seven default situations: early check-in, night noise complaint, room not as booked, billing dispute, late arrival with no booking, refund after cancellation, walk-in when full.</li>
+<li>Voice call with captions, tap-to-talk, undo of a wrong caption, and a scorecard with spoken coach feedback.</li>
+</ul>
+<h3>Owner</h3>
+<ul>
+<li>Speak a new situation, hear it read back, correct it by voice, and save it with three guests.</li>
+<li>Dashboard of best score, pass and attempts per staff member and situation.</li>
+</ul></div><div>
+<h3>Built to run anywhere</h3>
+<ul>
+<li>One command starts it with Docker: <b>docker compose up --build</b>, on port 3000, with no keys and no .env file. Features that need a key show "key not set".</li>
+<li>A live link on Vercel for phones and judges.</li>
+<li>Next.js and TypeScript, with automated tests for the call logic, scoring, detection, storage and API routes, plus simulated-user tests that run whole calls in a browser.</li>
+</ul>
+<h3>Where AI is used</h3>
+<ul>
+<li>Claude (Anthropic) plays the guest, checks the scoring, and turns an owner's spoken description into a situation.</li>
+</ul></div></div>
+<div class="num">4</div></section>
+
+<section class="slide"><div class="bar"></div>
+<h2>4. What it depends on, and what if it gets costly or stops</h2>
+<table>
+<tr><th style="width:21%">Dependency</th><th style="width:25%">Used for</th><th>If it gets costly or stops working</th></tr>
+<tr><td>Claude (Anthropic API)</td><td>AI guest replies, scoring check, owner situation creation</td><td>Each request has a time limit and a size cap. If a call fails, that turn falls back to the built-in scripted guest, keyword scoring and template feedback, and the call continues. Spending limits can be set at the provider.</td></tr>
+<tr><td>Browser speech (Chrome)</td><td>Listening and speaking by default; free, no key</td><td>Needs Chrome and an internet connection for recognition. A tap-to-talk button works in noisy rooms.</td></tr>
+<tr><td>Sarvam AI (optional)</td><td>Indian-language speech-to-text and text-to-speech</td><td>If it fails or costs too much, that turn uses browser speech. Setting the provider back to "browser" stops all spend.</td></tr>
+<tr><td>Vercel hosting and Blob storage</td><td>The live link and its data</td><td>The same app runs anywhere with one Docker command and keeps data in a local volume.</td></tr>
+<tr><td>Wispr Flow</td><td>A speech-to-text adapter slot is built</td><td>Not active in this prototype, because no API access was available. It does not affect the product.</td></tr>
+</table>
+<p class="small">The whole app also starts and works with no keys at all: browser voice, a scripted guest for the original situation, keyword scoring and template feedback.</p>
+<div class="num">5</div></section>
+
+<section class="slide"><div class="bar"></div>
+<h2>5. Launch plan</h2>
+<div class="cols"><div>
+<h3>First 4 weeks: prove it with real staff</h3>
+<ul>
+<li>Pilot with 5 to 10 guesthouses and homestays in one tier-2 city, reached through the owners we can talk to directly and local hotel owner groups.</li>
+<li>Each owner records their own house rules by voice, so the practice matches their property.</li>
+<li>Measure: practice calls per staff member, scores over time, and whether owners keep using the dashboard.</li>
+</ul>
+<h3>Months 2 to 3: spread owner to owner</h3>
+<ul>
+<li>WhatsApp is how these owners already talk. Scorecards and the owner summary are shared there, and each happy owner invites the next.</li>
+</ul></div><div>
+<h3>Then: partners and more languages</h3>
+<ul>
+<li>Work with hotel associations, travel-agent networks and local tourism bodies that already train small properties.</li>
+<li>Add more regional languages and more situations, as owners ask for them.</li>
+<li>Simple pricing per property, set well below the cost of one lost booking.</li>
+</ul>
+<h3>How it grows safely</h3>
+<ul>
+<li>Usage cost is controlled with provider spending limits and automatic fallback to free browser voice, so growth cannot surprise us with a bill that stops the service.</li>
+</ul></div></div>
+<div class="num">6</div></section>
+
+<section class="slide"><div class="bar"></div>
+<h2>Try it</h2>
+<p><b>Live link:</b> https://abhyaas-sidprak.vercel.app</p>
+<p><b>Code:</b> https://github.com/siddhrth1122-stack/Abhyas</p>
+<p><b>Run it yourself:</b> git clone, then <b>docker compose up --build</b>, then open http://localhost:3000 in Chrome. No keys needed.</p>
+<h3>A quick path</h3>
+<ul>
+<li>Tap Staff, choose Ravi, a language, then "Early check-in" with guest Emma. Tap the talk button and speak to her.</li>
+<li>Tap Owner, then "Nayi situation", and describe a rule by voice.</li>
+</ul>
+<div class="num">7</div></section>
+</body></html>

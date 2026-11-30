@@ -170,3 +170,29 @@ No BLOCKING items: no change beyond section 14 apart from the anthropic.ts log c
 ### Verdict
 
 **APPROVED**, with NON-BLOCKING items N-1 to N-4 open (N-1 needs a PM decision).
+
+## Review: click-to-talk (G20)
+
+Scope: `git diff 98af96c..d0e4bfa` (source and tests only), checked against spec-clarifications.md section 15 (PM-79 to PM-86, AC-78 to AC-89). Nothing was built or run.
+
+Checked and found correct:
+- PM-79: `createCallState` takes an optional `pushToTalk` (default false); `useCall.ts:224` passes `true`. No path in the machine starts the recogniser in push-to-talk mode without PTT_DOWN (TAP_GUEST_BUBBLE, TAP_UNDO, TAP_RESUME and `speak` all check `!s.pushToTalk`).
+- PM-80/81: a click sends PTT_DOWN or PTT_UP depending on `pttHeld`. The disabled rule at `page.tsx:500` matches PM-81 exactly. The button has `aria-pressed`, the red recording style and the `call.pttStop` label. The `call.pttNotice` banner line is deleted and the key is kept.
+- PM-82: the Space listener is on `window` in the capture phase, calls preventDefault on keydown and keyup, ignores `e.repeat` and form fields, and is removed on unmount. It reads `latest` through a ref, so there is no stale closure.
+- PM-83: `pttMaxMs` is 90000. PTT_LIMIT is set on PTT_DOWN and on MIC_GUARD while `pttHeld`. It is cleared by PTT_UP, `finaliseTurn`, `speak`, `end` and the error path (it is in ALL_TIMERS), and it runs the PTT_UP branch. The recorder uses `audioBitsPerSecond: 64000` (720,000 bytes for 90 s, under the 1,000,000 byte cap). An empty recording gives `unclear_turn` with rule `empty` and no requestReply. The silence counter skips recording time (`callMachine.ts:390`). No timer leak was found.
+- PM-84: `say` goes to `idle` after speech, `MIC_GUARD_MS` is deleted, both mic-error retries go to `idle`, and `result.voiceHint` is shown only while `listening`. The token guard prevents a late `.then` from acting.
+- dbg_ logging: it is removed from `useCall.ts`. `src/lib/voice/synth.ts` is byte-identical to its state before commit 2912615 (the diagnostics commit), and nothing else in src, sim or tests still contains `dbg_`.
+- PM-86: `httpStatus` and `errorType` follow the mapping in 15.5. Only the status number and enum values are logged, never message text, keys or audio. Other callers are unchanged.
+- Copy: `call.pttStop` is added and `call.pttButton` English is now "Tap to talk", as in 15.6. The amended copy test applies exactly these two changes, so it would fail without them.
+- Tests: AC-78 to AC-82 would fail without the change: the first assertion `pushToTalk === true` fails, and PTT_LIMIT does not exist. AC-86 (a) to (f), AC-83 to AC-85, AC-87 and AC-88 are covered in the sim. The AC-73 upper bound is removed.
+
+Issues:
+- NON-BLOCKING N-G20-1, `src/lib/call/callMachine.ts:300-312` (end) and `:416-426` (error path), shown at `src/app/practice/page.tsx:499-501`. `pttHeld` is not reset when the call ends or errors during a recording. Reproduction: build a state with `pushToTalk: true`, open the call, send PTT_DOWN, then TAP_END (or let CALL_TIMER fire at 4:00, or send MIC_DENIED). The state is `ended` or `error` with `pttHeld === true`, so the disabled button keeps the red style, `aria-pressed="true"` and "Tap to stop". PM-81 lists `ended` and `error` as "off" with the `call.pttButton` label, but it also defines "recording" as "`pttHeld` true", so the two rows overlap. Suggested fix: ask the PM which row applies. If it is "off", set `s.pttHeld = false` in `end()` and in the MIC_DENIED/FATAL_ERROR branch.
+- NON-BLOCKING N-G20-2, `src/app/practice/page.tsx:145`. `say` no longer uses `listen`, but `[listen]` is still in its dependency array. react-hooks/exhaustive-deps may warn about an unnecessary dependency. Suggested fix: change it to `[]` if lint reports it (not run here).
+- NON-BLOCKING N-G20-3, AC-89. No automated check exists. I checked it by hand instead: `useCall.ts:155` has `audioBitsPerSecond: 64000`, and `src/app/owner/new/page.tsx` and `src/lib/voice/recognizer.ts` are unchanged in the diff. `synth.ts` differs from 98af96c only by the requested dbg_ removal, which restores its earlier content. No fix is needed beyond noting this.
+
+No BLOCKING items: no change beyond section 15 apart from the requested dbg_ removal, no secrets, no auth, database or migration changes.
+
+### Verdict
+
+**APPROVED**, with NON-BLOCKING items N-G20-1 to N-G20-3 open (N-G20-1 needs a PM decision).

@@ -1675,3 +1675,105 @@ Found by calling the live deployment with the user's real Sarvam key (not a PM d
 - Speech-to-text: `saarika:v2.5` works live. A Hindi sentence sent as webm audio came back correctly transcribed.
 - The temporary logging of provider error messages (used to find the above) was removed again, so D-24 holds: only `httpStatus` and `errorType` are logged.
 - Vercel settings used: STT_PROVIDER=sarvam, TTS_PROVIDER=sarvam, TTS_MODEL=bulbul:v3, SARVAM_TTS_SPEAKERS as above. The model and speaker names can still be changed there without code.
+
+---
+
+## 17. PM decision: persona subset and wide-screen layout
+
+Source: the user tested the live app on 30 November 2026 and asked for two changes. A is a bug fix (the owner cannot keep two of the three guests). B is a layout change for wide screens. They touch different files, so two developers can build them in parallel (17.3).
+
+### 17.1 Change A: keep any 1 to 3 guests (PM-87 to PM-90)
+
+**Assumptions**
+- A1. Today `OwnerPersonaPicker` (src/components/OwnerPersonaPicker.tsx) calls `onKeep([p])` from the per-card `owner.keepOne` button and `onKeep(personas)` from the `owner.keepAll` BigButton. `keep(kept)` in src/app/owner/new/page.tsx sends `PATCH /api/situations/:id` with `{ personas: kept }`.
+- A2. AD-3 (architecture.md) already accepts 1 to 3 personas with at most one per difficulty, so neither the route nor its validation changes.
+- A3. The `onKeep(kept: PersonaDraft[])` prop contract stays the same, so src/app/owner/new/page.tsx needs no change for A.
+- A4. tests/copy.test.ts reads the copy table from spec.md (read-only) and adds amendments in code (as for `call.pttStop`, 15.6). A new key is added the same way.
+
+**PM-87 Picker UI (amends spec line 944 "personas choose" and design O2).**
+1. Each of the three cards gets one checkbox (a native `<input type="checkbox">` with at least a 48 px tap target), labelled by the card's existing name and difficulty text (no new copy). `data-testid="persona-keep-easy"`, `"persona-keep-medium"`, `"persona-keep-hard"` (by `p.difficulty`).
+2. All three are checked when the picker first shows.
+3. The per-card `owner.keepOne` buttons are removed. The key `owner.keepOne` stays in src/lib/copy.ts (no cleanup; copy.test still requires it).
+4. There is one confirm BigButton below the cards, `data-testid="persona-keep-confirm"`. Its label is `owner.keepAll` when all three are checked, and the new key `owner.keepSelected` when one or two are checked.
+5. If no card is checked, the confirm button is disabled. It is also disabled while `disabled` is true (as today).
+6. Pressing confirm calls `onKeep(kept)`. `kept` is the checked personas in the order easy, medium, hard.
+7. The subset mapping is a pure exported function `keptPersonas(personas: PersonaDraft[], checked: Set<"easy" | "medium" | "hard">): PersonaDraft[]` in a new file src/lib/personaSubset.ts. It returns the personas whose difficulty is in `checked`, in the order easy, medium, hard, with at most one per difficulty.
+
+**PM-88 Voice (spec 4.10, 4.13): no change.** "Teeno rakho" (`keepAll`) still saves all three at once. `pickEasy`, `pickMedium`, `pickHard` and a spoken guest name still save only that one guest at once. Voice ignores the checkboxes. `owner.personasPrompt` is unchanged. Speaking a subset (for example "Easy aur Medium") is out of scope (see Items for the user).
+
+**PM-89 New copy key (flagged; the user must approve the text).**
+
+| Key | Hinglish | Hindi | English |
+|---|---|---|---|
+| owner.keepSelected | Chune hue rakho | चुने हुए रखो | Keep selected |
+
+No `hinglishDeva` value (same as `owner.keepAll`). Add the key to src/lib/copy.ts and add it as an amendment in tests/copy.test.ts, next to `call.pttStop`.
+
+**PM-90 API.** No change to `PATCH /api/situations/:id`. The body is still `{ personas: kept }` with 1 to 3 entries.
+
+**Acceptance criteria (A)**
+- AC-A1 When the picker shows, all three checkboxes are checked and the confirm button reads `owner.keepAll` in the selected language.
+- AC-A2 When exactly one or two are checked, the confirm button reads `owner.keepSelected`. When none is checked, the confirm button is disabled and pressing it sends no PATCH.
+- AC-A3 With Easy and Medium checked and Hard unchecked, pressing confirm sends one PATCH whose body `personas` has exactly two entries, difficulties `easy` and `medium`. The saved situation then has exactly those two personas, and the app shows `owner.saved`.
+- AC-A4 The subsets {easy, hard} and {medium, hard} also save exactly those two guests (unit test).
+- AC-A5 Saying "Teeno rakho" still saves all three. Saying a single-guest command still saves only that guest (existing tests in tests/commands.test.ts and the owner sim tests pass unchanged).
+- AC-A6 Unit test tests/personaSubset.test.ts covers `keptPersonas` for all 7 non-empty subsets (each result has the right difficulties in order easy, medium, hard) and the empty set (returns []).
+- AC-A7 New sim test in sim/sim.spec.ts: run the owner new-situation flow to the picker (route mocks as in the existing owner sim test, including `features.ownerFlow: true`). Uncheck `persona-keep-hard`, click `persona-keep-confirm`. Then check that the PATCH request body has exactly the easy and medium personas, the response is 200, and the saved situation in the store has exactly 2 personas (easy, medium).
+- AC-A8 `npm test` and `npm run test:sim` pass, including tests/copy.test.ts with the new key.
+
+### 17.2 Change B: wide-screen layout, CSS only (PM-91 to PM-94)
+
+**Assumptions**
+- B1. Every screen's outer container uses `mx-auto flex max-w-[480px] flex-col gap-4 p-4` (13 places, listed in 17.3 B). Each `<header>` is inside that container, so a wider container makes the header wider.
+- B2. "Large screen" means Tailwind `lg` (min-width 1024 px). Only `lg:` classes are added, so every screen below 1024 px, including 390 px, stays the same.
+- B3. No behaviour, copy key, `data-testid` or `data-voice-state` changes. No existing class is removed.
+
+**PM-91 Widths.** From `lg`, list and table screens get `lg:max-w-[1120px] lg:p-8`: staff situation picker, owner home, dashboard, scorecard. Single-column screens get `lg:max-w-[720px] lg:p-8`: home, staff, staff language, owner new situation, briefing, the call screen, practice loading/error states, FullScreenNotice, PausedOverlay. The call screen's chat column is therefore 720 px wide and centred.
+
+**PM-92 Background.** src/app/layout.tsx: `<body>` gets `lg:bg-slate-100`. From `lg`, each screen container except the call screen (which keeps `min-h-screen`) gets `lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm`, so the content sits on a white panel over a light grey page. The call screen container gets `lg:bg-white` only.
+
+**PM-93 Two columns (lg only).** Classes go on existing elements where possible (for example `lg:grid lg:grid-cols-2 lg:gap-6` on the container, with `lg:col-span-2` on the header and any full-width child). A wrapper `<div>` that has only a `className` is allowed only where the two blocks are not siblings.
+- src/app/staff/situations/page.tsx: situation list on the left, guest list on the right.
+- src/app/owner/page.tsx: situation list on the left, actions on the right.
+- src/app/owner/dashboard/page.tsx: one column; the table is full width of the 1120 px container (`lg:w-full` on the table, if it is not already).
+- src/components/Scorecard.tsx: the container of the ScoreRow items gets `lg:grid lg:grid-cols-2 lg:gap-3`.
+
+**PM-94 Header.** The header spans the full width of the widened container (via B1). It is not moved out of `<main>`.
+
+**Acceptance criteria (B)**
+- AC-B1 In each changed file, every added class has the `lg:` prefix and no existing class is removed or changed (checked with `git diff`).
+- AC-B2 At 1280x800 and 390x844, `document.documentElement.scrollWidth <= window.innerWidth` on every screen in AC-B4.
+- AC-B3 At 1280x800, the main container is 1120 px wide (list/table screens) or 720 px wide (single-column screens), and horizontally centred (left and right gaps differ by at most 1 px). At 390x844 the container's bounding box is the same as before the change.
+- AC-B4 New file sim/layout.spec.ts saves a screenshot at 1280x800 and at 390x844 for: /, /staff, /staff/language, /staff/situations, /owner, /owner/dashboard, /owner/new, /practice (briefing). Owner routes use the same `features.ownerFlow: true` mock as the existing owner sim test. The call screen and scorecard are included if they can be reached with the existing sim steps; otherwise they are captured by hand and listed in the build report. Screenshots go to test-results/layout/ for the user to review.
+- AC-B5 At 1280x800 the staff situation picker and owner home show two columns (the second block's left edge is to the right of the first block's right edge), and scorecard rows are in two columns.
+- AC-B6 `npm test` and `npm run test:sim` pass with no change to sim/sim.spec.ts for B.
+
+### 17.3 Build lists (parallel)
+
+**Developer A (persona subset), in order:**
+1. src/lib/personaSubset.ts (new): `keptPersonas` (PM-87.7).
+2. tests/personaSubset.test.ts (new): AC-A6.
+3. src/lib/copy.ts: add `owner.keepSelected` (PM-89).
+4. tests/copy.test.ts: add the `owner.keepSelected` amendment next to `call.pttStop`.
+5. src/components/OwnerPersonaPicker.tsx: checkboxes, default all checked, remove per-card keepOne buttons, one confirm button with dynamic label, uses `keptPersonas` (PM-87). Update its header comment only where it describes the buttons.
+6. sim/sim.spec.ts: add the Easy plus Medium test (AC-A7).
+Not touched: src/app/owner/new/page.tsx, src/app/api/situations/**, src/lib/detection/commands.ts.
+
+**Developer B (wide-screen layout), in order:**
+1. src/app/layout.tsx: `<body className="lg:bg-slate-100">`.
+2. src/components/FullScreenNotice.tsx (line 30) and src/components/PausedOverlay.tsx (line 9): 720 px classes.
+3. src/app/page.tsx (31), src/app/staff/page.tsx (32), src/app/staff/language/page.tsx (33): 720 px plus panel.
+4. src/app/staff/situations/page.tsx (67): 1120 px, panel, two columns.
+5. src/app/owner/page.tsx (55): 1120 px, panel, two columns.
+6. src/app/owner/dashboard/page.tsx (32): 1120 px, panel, full-width table.
+7. src/app/owner/new/page.tsx (426): 720 px plus panel (class change only on that line).
+8. src/app/practice/page.tsx (210, 338, 476, 614): 720 px for 210, 338 and 476 (476 is the call screen: no panel or margin, `lg:bg-white` only); 1120 px plus panel for 614 if it is the scorecard screen, otherwise 720 px.
+9. src/components/Scorecard.tsx: two-column rows.
+10. sim/layout.spec.ts (new): AC-B2 to AC-B5.
+
+### 17.4 Items for the user
+1. Approve or change the text of the new key `owner.keepSelected`: "Chune hue rakho" / "चुने हुए रखो" / "Keep selected".
+2. Voice keeps working as today: all three, or one guest. Do you also want to say a pair out loud (for example "Easy aur Medium rakho")? That would be a separate change to spec 4.10.
+3. The per-card "Sirf yeh rakho" buttons are replaced by checkboxes. Confirm that this is acceptable.
+4. Header: it spans the widened content panel, not the full browser width. Say if you want it edge to edge (that needs markup changes, not only CSS).
+5. Widths chosen: 1120 px for list and table screens, 720 px for the others, from 1024 px screen width. Review the screenshots in test-results/layout/.

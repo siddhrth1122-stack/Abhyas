@@ -1520,3 +1520,146 @@ Not changed: `src/lib/call/useCall.ts`, `src/lib/voice/recognizer.ts`, `src/lib/
 4. Cutting the guest by a tap (or "Yeh nahi bola" during speech) still opens the mic at once. Say if you want the 2 s there too.
 5. In push-to-talk, a press within 2 s after the guest stops starts recording when the 2 s end; a press and release inside the 2 s is ignored.
 6. Confirm or change PM-75 to PM-78, including the 15 s cap.
+
+## 15. PM decision: push-to-talk default and Sarvam voice
+
+Made on 30 November 2026 at the user's request (passed on by the main session). The user tested the live staff call twice: even with the 2 s guard (section 14), the app's own speech is picked up by the open mic on a laptop with built-in speakers. User decisions: U-7 the staff mic never opens by itself; after the guest or app has spoken it stays closed and the staff speaks only through a push-to-talk control. U-8 the control is click-to-talk (toggle), not hold: the first click starts recording and opens the mic, the second click stops recording and ends the turn, the audio then goes to speech-to-text automatically and the call continues with the transcript, with no confirmation step; a keyboard key (Space) is the same toggle on laptops. U-9 Sarvam is used for speech-to-text and text-to-speech (`STT_PROVIDER=sarvam`, `TTS_PROVIDER=sarvam`, `SARVAM_API_KEY`); the user adds these in Vercel. spec.md and the code are not edited by this section. New PM decisions PM-79 to PM-86 are proposals until the user confirms them (as AS-C6). BUILD uses them.
+
+### 15.1 Assumptions
+
+- AS-C55: AS-C1, AS-C2, AS-C4, AS-C12, AS-C22, AS-C23 and AS-C51 apply unchanged. Sections 4 to 14 of this file take precedence over spec.md where they differ; this section takes precedence over section 14 where they differ.
+- AS-C56: Sources read (grep and partial reads only): spec.md 3.3 S5 to S7, 3.5 rows `briefing.*`, `call.*`, `result.*`, `common.micOn`, `mic.on`, `mic.off`, 4.3, 4.4, 4.5, 4.10, D-14 to D-18, AC-24, AC-26, AC-28, 2.8 Sarvam rows, 2.10 `provider_fallback`; this file at PM-12, PM-36, PM-41, PM-47, G5-Q11 and section 14. Code: `src/lib/call/callMachine.ts` (createCallState, speak, finaliseTurn, the speaking, listening, paused cases), `src/components/PushToTalkButton.tsx`, `src/lib/call/useCall.ts` (premiumTranscript, TurnRecorder, the effect runner), `src/app/practice/page.tsx` (useCommandVoice, S5 begin and retry, S6 banners and button, S7 retry and hint), `src/lib/server/providers/stt/sarvam.ts`, `stt/common.ts`, `tts/sarvam.ts`, `src/app/api/stt/route.ts`, `src/app/api/tts/route.ts`, `src/lib/server/timeout.ts`, the Sarvam lines of `src/lib/server/config.ts`. Nothing was run; the live app was not opened.
+- AS-C57: The main session gave no CHECK or WRITE mode; it asked for an append to this file, as for sections 4 to 14. That is the only file written.
+- AS-C58: The Sarvam docs host is blocked here (B-4). Every Sarvam request detail in 15.4 comes from the existing adapter code and general knowledge and is unverified.
+- AS-C59: The echo the user reports cannot be reproduced on real hardware here. The reproduction for this change is AC-83 in the sim (a `rec_start` with no staff click), which fails on the current code (rule 5).
+- AS-C60: The owner flow (O2) is not named by the user. It is out of scope and unchanged (item 6 in 15.9).
+
+### 15.2 What the code does today (relevant facts)
+
+- The machine already has a full push-to-talk mode: when `pushToTalk` is true, no path starts the recogniser except PTT_DOWN (and MIC_GUARD while `pttHeld`). `speak()` never starts it during speech in this mode, even with headphones on. TAP_GUEST_BUBBLE, TAP_UNDO and TAP_RESUME do not start it.
+- `createCallState` sets `pushToTalk: false`; it becomes true only after 3 unclear turns. The S6 page shows `call.pttNotice` whenever `state.pushToTalk` is true, and the button is disabled when the state is not `listening`.
+- The TurnRecorder (premium STT) records only between `startRecognizer` and `stopRecognizer`, so in push-to-talk it records only while the mic is on. Audio is posted to /api/stt only in the `requestReply` effect, that is only for a clear turn; unclear turns are never sent.
+- S5 and S7 (`useCommandVoice.say`) open the recogniser `MIC_GUARD_MS` after every app or coach line, for 30 s. Their N3 and N4 retry also opens it.
+- `provider_fallback` logs `kind`, `provider`, `reason`, `ms`. `reason` `http_status` also covers network errors; the HTTP status itself is not logged.
+
+### 15.3 Decisions: S6 call (push-to-talk)
+
+PM-79 Push-to-talk from the start (amends D-15, 3.3 S6, AC-28). Every S6 call starts with `pushToTalk = true`. Smallest change: `createCallState` gets an optional `pushToTalk?: boolean` (default `false`, so the existing open-mic machine tests stay valid), and `useCall` passes `pushToTalk: true`. The open-mic paths stay in the machine but are not reachable from the app (rule 3, no cleanup).
+
+PM-80 Click toggle (U-8; amends 3.3 S6 push-to-talk line, 4.3 PTT rows). The machine events keep their names (rule 3): the first click sends PTT_DOWN, the second sends PTT_UP. `pttHeld` now means "recording". The machine logic of both rows is unchanged: PTT_DOWN starts the recogniser (and the recorder); PTT_UP stops them and the turn ends 1,200 ms after the last result, or at once if there is none. A click on the button picks the event from `state.pttHeld` (false: PTT_DOWN, true: PTT_UP).
+
+PM-81 Button states (the `PushToTalkButton`, shown for the whole call in place of the open mic):
+
+| State | When | Label | Look |
+|---|---|---|---|
+| ready | `listening`, `micGuard` false, not recording, no pending turn end | `call.pttButton` | as today (slate-900), enabled, `aria-pressed="false"` |
+| recording | `pttHeld` true | `call.pttStop` (new key, 15.6) | `bg-red-600`, enabled, `aria-pressed="true"`; MicIndicator "Mic chalu" (follows `recRunning`, as today) |
+| sending | `listening` with `pttHeld` false and `currentTurn.firstResultAt` set (the up-to-1,200 ms turn-end wait), or `thinking` (premium STT and reply) | `call.pttButton` | disabled (opacity-50, as today); status line `call.thinking` in `thinking` |
+| off | any other state: `speaking`, `unclear`, the 2 s guard (`micGuard` true), `paused`, `ended`, `error` | `call.pttButton` | disabled |
+
+Disabled rule for the page: `state.name !== "listening" || state.micGuard || (!state.pttHeld && state.currentTurn.firstResultAt !== null)`. A press on a disabled button does nothing. The PM-36 continuation (a new press within 1.2 s continues the turn) is no longer reachable from the UI; its code stays.
+
+PM-82 Keyboard (laptops). While the button is on screen, a `keydown` listener on `window` (capture phase) for `e.code === "Space"`: calls `preventDefault()` always (so Space never activates a focused button such as End or Peeche, and never double-toggles a focused push-to-talk button), ignores `e.repeat`, ignores events whose target is an `input`, `textarea`, `select` or content-editable element, and toggles exactly as a click when the button is enabled. A `keyup` listener for Space only calls `preventDefault()`. The listener lives in `PushToTalkButton.tsx` and is removed on unmount.
+
+PM-83 Rules around the toggle:
+- Click while the app or guest is speaking: ignored (button disabled, Space ignored). Basis: U-7; the guest's own audio must not be recorded. Cutting in stays the existing rule: tap the guest bubble (TAP_GUEST_BUBBLE: speech cancelled, state `listening` at once, no guard); the staff then clicks the button. Two actions to cut in (item 3 in 15.9).
+- Empty or very short recording: a recording with no browser speech result between the two clicks is an empty turn (4.5 rule 1, as G5-Q11): `unclear_turn` with rule `empty`, banner `call.bannerUnclear`, the persona's unclear line, `unclearStreak += 1`, and no POST /api/stt (unclear turns never reach `requestReply`). No new duration threshold is added. A recording with a result is judged by the existing 4.5 rules only.
+- Recording limit: new timing `TIMINGS.pttMaxMs = 90000` (the value reused from 4.4 "Owner description ends at 90,000 ms", the longest single-utterance limit in the spec). New timer event `PTT_LIMIT`, set whenever the machine starts the recogniser with `pushToTalk` on (PTT_DOWN in `listening`, MIC_GUARD with `pttHeld`), cleared by PTT_UP, `finaliseTurn`, `speak` and `end` (add it to `ALL_TIMERS`). PTT_LIMIT in `listening` with `pttHeld` true runs the PTT_UP branch exactly: stop and send. No log event is added. To keep 90 s of audio under the PM-63 cap of 1,000,000 bytes, the TurnRecorder's `MediaRecorder` is created with `audioBitsPerSecond: 64000` (90 s x 8,000 bytes/s = 720,000 bytes plus container overhead). Whether every browser honours this bitrate is unverified; an over-cap upload still gets 400 from /api/stt and the browser transcript is kept (existing). A Hard persona's 20 s interruption still ends the turn first (unchanged).
+- 3-unclear switch: no effect. The machine's `!s.pushToTalk` check already skips it, so `push_to_talk_on` is never logged. `call.pttNotice` ("Too much noise...") is not shown: the page's banner line `{state.pushToTalk ? <Banner>{t("call.pttNotice", lang)}</Banner> : null}` is deleted. The copy key stays in `copy.ts` (rule 3). Supersedes PM-41.
+- 2 s guard: kept (U-6 is the user's decision). With push-to-talk it only keeps the button disabled ("off") for 2,000 ms after a line really ends, so the staff cannot start recording during the speaker's audio tail (C-3, C-4). The PM-77 rule for PTT_DOWN in the guard stays but is unreachable from the UI. Whether to shorten it is item 4 in 15.9.
+- Headphones toggle: no code change. In push-to-talk mode it no longer opens the mic during speech (AC-26 is not reachable in the app); its only effect on S6 is that there is no 2 s guard after a line. Its hint `briefing.headphonesHint` ("you can talk over the guest") is then not accurate (item 2 in 15.9).
+- Silence nudge and 20 s rule (D-14, PM-77): unchanged. The counter runs in `listening` while not recording, guard excluded: the nudge comes 8,000 ms after the button becomes ready (10,000 ms after the line ends) if the staff does not click, and the call pauses after 20,000 ms counted. TAP_RESUME returns to `listening` with the mic closed.
+- "Yeh nahi bola" (TAP_UNDO), TAP_RESUME and the cut: return to `listening` with the mic closed; the staff clicks to speak (D-16 "opens the mic" becomes "the button is ready").
+- Hard interruption, the 4:00 limit, the end command and turn saving: unchanged. A recording in progress at 4:00 is dropped with the call (G5-Q7).
+- Attempt field `pushToTalkUsed` is true for every new attempt (item 7 in 15.9).
+
+### 15.4 Decisions: S5 briefing and S7 result (PM-84)
+
+- After any app or coach line ends (briefing, coach feedback, every replay of PM-12), the screen goes to `idle` and the mic stays closed. Change in `useCommandVoice.say`: the `setTimeout(... listen(), MIC_GUARD_MS)` line becomes `setVs("idle")`. `MIC_GUARD_MS` in `src/app/practice/page.tsx` is then unused and its line is deleted (only so the build stays lint-clean).
+- N3 and N4 retry on S5 (`retry`, `voice.listen()`) and on S7 (`retry`, `voice.listen()`) go to `idle` instead (`voice.setVs("idle")`).
+- S5 uses the existing buttons: `BigButton` `briefing.start` (always shown) starts the call; status `briefing.micOff` ("Mic is off. Tap Start or turn the mic on.") is the existing idle text; the existing `common.micOn` button opens the mic for 30 s for "shuru karo", only on that tap.
+- S7 uses the existing buttons `result.retry` ("Phir se"), `result.next` ("Agla"), `result.home` and the `common.micOn` button (30 s window for "phir se" or "agla", only on that tap). `result.voiceHint` ("Say 'Phir se'...") is shown only while the voice state is `listening` (one condition), because it is wrong while the mic is off.
+- No keyboard shortcut is added on S5 or S7 (the buttons are focusable and Enter or Space already work on a focused button).
+
+### 15.5 Decisions: Sarvam (PM-85, PM-86)
+
+PM-85 Request flow and settings (no adapter logic change except logging):
+- Audio: with `STT_PROVIDER=sarvam` and the key set, `features.premiumStt` is true and the TurnRecorder records only between the two clicks (pause on stop, resume not used from the UI), with `audioBitsPerSecond: 64000` (PM-83). At turn end of a clear turn, `requestReply` posts the webm or ogg blob and `lang` to POST /api/stt (existing); the route forwards to Sarvam with an 8,000 ms server timeout and the client aborts at 9,000 ms (existing). Live captions and the turn timing still come from the browser recogniser; the Sarvam text replaces the caption text for that turn.
+- Language mapping (existing D-4, no change): UI language `hi` and `hinglish` send `hi-IN`; `en`, or an English-only persona, sends `en-IN`. The Sarvam STT field `language_code` and the TTS field `target_language_code` get that value. For `hi-IN` the TTS text is the line's Devanagari form when it has one, else the Roman text (existing `ttsRequestFor`).
+- TTS voices (existing 2.8 default, PM-47): role `app` = `anushka`, `coach` = `vidya`, `guest_male` = `abhilash`, `guest_female` = `manisha`, `guest_en` = `arya`. A guest's role: English-only persona `guest_en`, else by gender (`ttsRoleFor`). `SARVAM_TTS_SPEAKERS` entries replace a role's default.
+- Failure (existing, no change): /api/tts error, 409 or over 9 s: the same line in browser voice. /api/stt error or over 9 s: the browser transcript is kept. The call always continues (AC-45).
+- Configurable in Vercel without code changes (existing variables): `STT_MODEL` (default `saarika:v2.5`), `TTS_MODEL` (default `bulbul:v2`), `SARVAM_TTS_SPEAKERS` (`role:speaker` list). Language codes (`hi-IN`, `en-IN`) are fixed in code; no existing variable covers them and no new one is added (item 9 in 15.9). After changing a variable in Vercel the project must be redeployed for it to apply.
+
+UNVERIFIABLE here (Sarvam docs host blocked): the endpoints `https://api.sarvam.ai/speech-to-text` and `/text-to-speech`; the header `api-subscription-key`; the STT multipart fields `file`, `model`, `language_code` and response field `transcript`; whether Sarvam accepts webm or ogg Opus audio; any maximum audio length per request; whether `hi-IN` returns Devanagari or Roman text for Hinglish speech; the TTS JSON fields `text`, `target_language_code`, `speaker`, `model`, the response `audios[0]` (base64 WAV) and any text-length limit; whether `saarika:v2.5` and `bulbul:v2` are current; whether the five speaker names are valid for the chosen TTS model and in lower case; the shape of Sarvam's error body. A wrong model or speaker name can be fixed in Vercel. A wrong endpoint, header, field name, audio format or language code needs a code change.
+
+PM-86 Diagnosable failures (amends 2.10 `provider_fallback`; kinds `stt` and `tts` only). Two fields are added: `httpStatus` (number, or `null` when no HTTP response arrived) and `errorType`, one of `http` (provider answered with a non-2xx status), `network` (fetch failed, no response), `timeout` (over 8,000 ms), `invalid_json` (2xx but not JSON, or the expected field missing), `guard`. Never logged: the provider's message or body text, the transcript, the line text, the audio. Change: `ProviderError` gets an optional third constructor argument `httpStatus?: number`; `readJson` in `stt/common.ts` and the `!res.ok` throw in `tts/sarvam.ts` pass `res.status`; `logProviderFallback` gets an optional fifth argument `err?: unknown` and, when given, adds the two fields (TimeoutError: `null`, `timeout`; ProviderError with `httpStatus`: that status, `http`; other ProviderError: `null`, its `reason`; any other error: `null`, `network`); the stt and tts routes pass `err`. Other callers are unchanged. Sarvam's own error code is not logged, because its field name cannot be checked (item 10 in 15.9).
+
+How to read a rejected call (general HTTP meaning, not checked against Sarvam): `401` or `403`: key wrong, or not set for the deployed environment. `400` or `422`: a request value was rejected (model, speaker, language code, audio format or length, text length); try the `STT_MODEL`, `TTS_MODEL` or `SARVAM_TTS_SPEAKERS` values first. `429`: rate limit or credits. `5xx`: Sarvam side. `network`: no connection from Vercel. `timeout`: over 8 s.
+
+### 15.6 Copy
+
+- New key (unavoidable: the recording state needs a "click again to stop" label, and no existing key says this). FLAGGED for the user: `call.pttStop` | Hinglish `Rokne ke liye dabaiye` | Hindi `रोकने के लिए दबाइए` | English `Tap to stop`.
+- Changed text of an existing key (the English text says "Hold", which is wrong for a toggle). FLAGGED: `call.pttButton` English `Hold to talk` becomes `Tap to talk`. Hinglish `Dabaa kar boliye` and Hindi `दबाकर बोलिए` ("press and speak") stay.
+- Not shown any more: `call.pttNotice` (key kept). No other copy changes.
+
+### 15.7 Spec text amended by this section
+
+- D-15 last sentence: push-to-talk is on from the call start; 3 unclear turns in a row change nothing. D-16: "opens the mic" becomes "returns to listening; the mic opens on the next click". D-17: the recogniser runs on S6 only between the two clicks, on S5 and S7 only after a `common.micOn` tap; the headphones toggle only removes the S6 2 s guard. AC-26 is not reachable in the app.
+- AC-28: the button is shown from the call start; after 3 unclear turns no `push_to_talk_on` is logged and no `call.pttNotice` is shown. PM-41 superseded. Spec 6 Noise row: "after 3 in a row, banner `call.pttNotice` and the push-to-talk button" is removed.
+- 3.3 S5: after the briefing the state is `idle` (`briefing.micOff`); `listening` only after a `common.micOn` tap. 3.3 S6 push-to-talk line: shown for the whole call, click toggle, states as PM-81, Space as PM-82. 3.3 S7: after coach speech the state is `idle`; `result.voiceHint` only in `listening`. PM-12 step 4: when the replay ends the state is `idle` (no 30 s window).
+- 4.3: PTT_DOWN and PTT_UP rows are the first and second click; new row "listening | PTT_LIMIT (90,000 ms after recording started) | pttHeld | listening | as PTT_UP"; TAP_GUEST_BUBBLE "start recogniser at once" does not apply in push-to-talk; the H-on STT_RESULT row is not reachable.
+- 4.4: "Push-to-talk switch | 3 unclear turns in a row" becomes "Push-to-talk | on from the call start"; new row "Push-to-talk recording limit | 90,000 ms, then stop and send"; "Briefing and scorecard command listening | 30,000 ms" applies only after a `common.micOn` tap. 4.10: start, retry and next are heard only in that window.
+- 4.15 (line "push-to-talk (pointer down and up)"): the sim clicks the push-to-talk button before and after every staff `say`. Section 14 AC-73: the upper bound of 3,000 ms is removed; AC-77 is superseded for the files listed in 15.8.
+- 2.10 `provider_fallback` data: add `httpStatus`, `errorType` (kinds stt and tts).
+- 3.5 copy: 15.6.
+
+### 15.8 Acceptance criteria, tests and build list
+
+Fake-clock machine tests, `tests/callMachine.test.ts`, new state built with `pushToTalk: true`, headphones off unless stated, S = time of SPEECH_DONE:
+- AC-78 Mic never opens by itself: across the opening, two replies, a silence nudge, an unclear line, TAP_GUEST_BUBBLE in `speaking`, TAP_UNDO and TAP_RESUME, with no PTT_DOWN sent, no `startRecognizer` effect is emitted up to 60,000 ms. Same with headphones on (no `startRecognizer` during any `speaking`).
+- AC-79 Toggle: PTT_DOWN at S + 2,000 gives `startRecognizer` at S + 2,000; STT_RESULT at S + 3,000; PTT_UP at S + 4,000 gives `stopRecognizer` at S + 4,000; `turn_end` at S + 4,200 and not at S + 4,199; then `requestReply`.
+- AC-80 Empty recording: PTT_DOWN at S + 2,000, PTT_UP at S + 2,500 with no result: `unclear_turn` with rule `empty` at S + 2,500, no `requestReply`. Three such turns in a row: `pushToTalk` still true, no `push_to_talk_on` logged.
+- AC-81 Limit: PTT_DOWN at T with results every 1,000 ms and no PTT_UP: `stopRecognizer` at T + 90,000 and not before; `turn_end` 1,200 ms after the last result. With no result at all: `unclear_turn` at T + 90,000. A Hard persona: `interrupted` turn at first result + 20,000 (unchanged) and no PTT_LIMIT effect after it.
+- AC-82 Speaking: PTT_DOWN and PTT_UP in `speaking` change nothing (state `speaking`, no `cancelSpeech`, no `startRecognizer`, `pttHeld` false).
+
+Provider log unit test, new file `tests/providerFallback.test.ts` (stubbed `fetch`, captured log lines):
+- AC-86 Sarvam STT and TTS through the /api/stt and /api/tts route handlers: (a) Sarvam answers 401: one `provider_fallback` line with `kind`, `provider` "sarvam", `reason` "http_status", `httpStatus` 401, `errorType` "http"; route answers 502. (b) fetch rejects: `httpStatus` null, `errorType` "network". (c) no answer within 8,000 ms (fake timers): `timeout`, null, 504. (d) 200 with a non-JSON body: `invalid_json`, null. (e) In every case the line has no key other than `kind`, `provider`, `reason`, `ms`, `httpStatus`, `errorType` (plus the logger's own fields), and contains neither the stubbed error body text nor the request text. (f) STT form field `language_code` is `hi-IN` for `lang=hi-IN` and `en-IN` for `lang=en-IN`.
+
+Sim tests, `sim/sim.spec.ts` (`npm run test:sim`, demo mode). Helper `staffSay(text)`: wait until `[data-testid="ptt"]` is enabled, click it, wait for `rec_start`, `say(text)`, click it again. All S6 staff turns in SIM-1 to SIM-6 use it. S5 is passed by a click on `briefing.start`; S7 by `result.retry` or `result.next`. SIM-1 keeps voice-command coverage with one `common.micOn` click and "shuru karo" on S5 and one `common.micOn` click and "agla" on S7.
+- AC-83 (reproduction for rule 5): every `rec_start` on S5, S6 and S7 is within 500 ms after a test click on `ptt` or `common.micOn`, or a test Space press. Expected before the change: fails on the first `rec_start` after the briefing.
+- AC-84 After the briefing ends and after the coach feedback ends, `data-voice-state` becomes `idle` within 500 ms and no `rec_start` follows for 5,000 ms; `result.voiceHint` text is not on the page while `idle`.
+- AC-85 Button states: before the click `ptt` has `aria-pressed="false"` and the `call.pttButton` text; after it `aria-pressed="true"` and the `call.pttStop` text; after the second click it is disabled until the guest reply starts; it is disabled while `data-voice-state` is `speaking` and for at least 2,000 ms after the guest's last `utt_end` (headphones off).
+- AC-87 Space: with focus on the `ptt` button, one Space press gives exactly one `rec_start`, a second Space press gives `rec_end`; with focus on the End button a Space press does not end the call; holding Space (auto-repeat) gives one toggle.
+- AC-88 Call banners: after 3 empty turns in a row (three click pairs with no `say`), `call.pttNotice` text is not on the page and the call continues.
+- AC-89 Diff check: `MediaRecorder` in `useCall.ts` is created with `audioBitsPerSecond: 64000`; `src/app/owner/new/page.tsx`, `src/lib/voice/recognizer.ts` and `src/lib/voice/synth.ts` are unchanged.
+
+UNVERIFIABLE here: the echo fix on the user's laptop, the Sarvam request details (15.5), the real recorded file sizes. Item 1 in 15.9.
+
+Build list (file by file, in order):
+1. `sim/sim.spec.ts`: `staffSay` helper, the S5 and S7 clicks, AC-83 to AC-85, AC-87, AC-88; AC-73 upper bound removed.
+2. `tests/callMachine.test.ts`: AC-78 to AC-82 (existing tests unchanged).
+3. `tests/providerFallback.test.ts` (new): AC-86.
+4. Run `npm test` and `npm run test:sim`; record the failures (rule 5). Expected: AC-78, AC-80 to AC-88 fail (AC-79 and AC-82 may already pass).
+5. `src/lib/call/callMachine.ts`: `pushToTalk?` option; `pttMaxMs: 90000`; `PTT_LIMIT` timer (PM-83).
+6. `src/lib/call/useCall.ts`: pass `pushToTalk: true`; `audioBitsPerSecond: 64000`.
+7. `src/components/PushToTalkButton.tsx`: `onClick` toggle in place of pointer down and up; props `recording` and `onToggle`; `aria-pressed`; red recording style; Space listener (PM-82).
+8. `src/lib/copy.ts`: `call.pttStop`; `call.pttButton` English text (15.6).
+9. `src/app/practice/page.tsx`: S6 button props and disabled rule (PM-81), `call.pttNotice` banner line deleted; `useCommandVoice.say` to `idle`, `MIC_GUARD_MS` line deleted, both retries to `idle`, `result.voiceHint` only in `listening` (PM-84).
+10. `src/lib/server/timeout.ts`, `src/lib/server/providers/stt/common.ts`, `src/lib/server/providers/tts/sarvam.ts`, `src/app/api/stt/route.ts`, `src/app/api/tts/route.ts`: PM-86.
+11. Re-run `npm test`, `npm run test:sim`, `npm run build` (all pass). Commit locally (AS-C12).
+
+Not changed: `src/app/owner/new/page.tsx`, `src/lib/voice/recognizer.ts`, `src/lib/voice/synth.ts`, `src/lib/voice/simFeed.ts`, `src/lib/server/providers/stt/sarvam.ts`, `src/lib/server/config.ts`, spec.md, README.md.
+
+### 15.9 Items for the user
+
+1. Real-device check: after the deploy, please make one call on the laptop with built-in speakers and confirm the app's speech is no longer picked up. Also confirm in /api/config (or the badge) that speech-to-text and text-to-speech show Sarvam as active; Vercel needs a redeploy after you add `STT_PROVIDER=sarvam`, `TTS_PROVIDER=sarvam` and `SARVAM_API_KEY`.
+2. Headphones toggle: with push-to-talk it only removes the 2 s wait; its hint "When on, you can talk over the guest" is no longer true. Keep it as is, hide it, or make a click while the guest speaks cut the guest when it is on?
+3. Cutting in: a click while the guest speaks is ignored; to cut in, tap the guest bubble, then click the button. Is that acceptable?
+4. The 2 s wait (U-6) now only greys out the button for 2 s after the app speaks. Keep 2 s, or shorten it?
+5. Please confirm the new copy `call.pttStop` ("Rokne ke liye dabaiye" / "रोकने के लिए दबाइए" / "Tap to stop") and the English change "Hold to talk" to "Tap to talk".
+6. The owner flow (O2) still opens the mic by itself after each prompt. Should push-to-talk apply there too?
+7. Every new attempt will record `pushToTalkUsed: true`. Is that acceptable for any report that uses it?
+8. Speech the browser recogniser does not hear at all counts as an unclear (empty) turn and is not sent to Sarvam, even if Sarvam might have understood it. Sending such recordings anyway is a larger change. Is the current rule acceptable?
+9. Recording limit 90 s (then stop and send): confirm. Sarvam may have a shorter per-request audio limit (not checkable here); if so, long turns fall back to the browser transcript and the log shows `httpStatus` 400 or similar.
+10. If Sarvam rejects calls: the log line `provider_fallback` now shows `httpStatus` and `errorType`. Model names (`STT_MODEL`, `TTS_MODEL`) and speakers (`SARVAM_TTS_SPEAKERS`) can be changed in Vercel. Language codes (`hi-IN`, `en-IN`), the endpoint, field names and the audio format cannot; those need a code change.
+11. Confirm or change PM-79 to PM-86.

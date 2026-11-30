@@ -751,3 +751,179 @@ describe("PM-61 errors after the call ended", () => {
     });
   }
 });
+
+// spec-clarifications.md 15.8: push-to-talk from the call start (PM-79 to PM-83).
+describe("AC-78 to AC-82 push-to-talk from the start", () => {
+  const ptt = (p: Persona, headphones = false) => {
+    const h = new Harness(p, headphones);
+    h.state = createCallState({ callId: "c1", persona: p, situation, headphones, pushToTalk: true } as Parameters<typeof createCallState>[0]);
+    return h;
+  };
+  const starts = (h: Harness) => h.effects.filter((l) => l.effect.type === "startRecognizer");
+  const effectsOf = (h: Harness, type: CallEffect["type"]) => h.effects.filter((l) => l.effect.type === type);
+  const down = (h: Harness) => h.dispatch({ type: "PTT_DOWN", now: h.now });
+  const up = (h: Harness) => h.dispatch({ type: "PTT_UP", now: h.now });
+
+  it("AC-78 the mic never opens by itself (headphones off)", () => {
+    const h = ptt(persona("p-gupta"));
+    h.open();
+    expect(h.state.pushToTalk).toBe(true);
+    // reply 1
+    h.staffTurn("namaste ma'am main abhi check karta hoon");
+    // reply 2, cut by a tap on the guest bubble
+    h.result("sorry ma'am main abhi room change karta hoon");
+    h.advance(1200);
+    expect(h.state.name).toBe("speaking");
+    h.dispatch({ type: "TAP_GUEST_BUBBLE", now: h.now });
+    expect(h.state.name).toBe("listening");
+    // undo the last turn
+    h.dispatch({ type: "TAP_UNDO", now: h.now });
+    expect(h.state.name).toBe("listening");
+    // unclear line
+    h.result("kuch kuch", 0.4);
+    h.advance(1200);
+    h.speechDone();
+    h.advance(TIMINGS.micGuardMs);
+    // silence nudge, then pause, then resume
+    h.advance(TIMINGS.nudgeMs);
+    expect(h.logs("silence_nudge")).toHaveLength(1);
+    h.speechDone();
+    h.advance(TIMINGS.micGuardMs);
+    h.advance(TIMINGS.pauseMs);
+    expect(h.state.name).toBe("paused");
+    h.dispatch({ type: "TAP_RESUME", now: h.now });
+    expect(h.state.name).toBe("listening");
+    if (h.now < 60000) h.advance(60000 - h.now);
+    expect(starts(h)).toHaveLength(0);
+  });
+
+  it("AC-78 headphones on: no startRecognizer during any speaking", () => {
+    const h = ptt(persona("p-gupta"), true);
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    h.result("namaste ma'am main abhi check karta hoon");
+    h.advance(1200);
+    h.speechDone();
+    h.result("sorry ma'am main abhi room change karta hoon");
+    h.advance(1200);
+    h.dispatch({ type: "TAP_GUEST_BUBBLE", now: h.now });
+    h.advance(60000 - h.now);
+    expect(starts(h)).toHaveLength(0);
+  });
+
+  it("AC-79 toggle: PTT_DOWN starts, PTT_UP stops, turn ends 1,200 ms after the last result", () => {
+    const h = ptt(persona("p-gupta"));
+    h.autoReply = false;
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    const S = h.now;
+    h.advance(2000);
+    down(h);
+    expect(starts(h).map((l) => l.at)).toEqual([S + 2000]);
+    h.advance(1000);
+    h.result("namaste ma'am main abhi check karta hoon");
+    h.advance(1000);
+    up(h);
+    expect(effectsOf(h, "stopRecognizer").at(-1)!.at).toBe(S + 4000);
+    h.advance(199);
+    expect(h.logs("turn_end")).toHaveLength(0);
+    h.advance(1);
+    expect(h.logs("turn_end").map((l) => l.at)).toEqual([S + 4200]);
+    expect(effectsOf(h, "requestReply")).toHaveLength(1);
+  });
+
+  it("AC-80 empty recording is an unclear turn; three in a row keep push-to-talk and log nothing new", () => {
+    const h = ptt(persona("p-gupta"));
+    h.dispatch({ type: "CALL_START", now: h.now });
+    h.speechDone();
+    const S = h.now;
+    h.advance(2000);
+    down(h);
+    h.advance(500);
+    up(h);
+    const u = h.logs("unclear_turn");
+    expect(u.map((l) => l.at)).toEqual([S + 2500]);
+    expect((u[0].effect as { data: Record<string, unknown> }).data.rule).toBe("empty");
+    expect(effectsOf(h, "requestReply")).toHaveLength(0);
+    for (let k = 0; k < 2; k++) {
+      h.speechDone();
+      h.advance(TIMINGS.micGuardMs);
+      down(h);
+      h.advance(500);
+      up(h);
+    }
+    expect(h.logs("unclear_turn")).toHaveLength(3);
+    expect(h.state.pushToTalk).toBe(true);
+    expect(h.logs("push_to_talk_on")).toHaveLength(0);
+    expect(effectsOf(h, "requestReply")).toHaveLength(0);
+  });
+
+  it("AC-81 recording limit: stop at T + 90,000 with results, turn ends 1,200 ms after the last result", () => {
+    const h = ptt(persona("p-gupta"));
+    h.autoReply = false;
+    h.open();
+    const T = h.now;
+    down(h);
+    let last = T;
+    for (let k = 0; k < 90; k++) {
+      h.advance(k === 0 ? 500 : 1000);
+      h.result(`main abhi check kar raha hoon ${k}`);
+      last = h.now;
+    }
+    expect(last).toBe(T + 89500);
+    h.advance(T + 90000 - 1 - h.now);
+    expect(effectsOf(h, "stopRecognizer").filter((l) => l.at > T)).toHaveLength(0);
+    h.advance(1);
+    expect(effectsOf(h, "stopRecognizer").filter((l) => l.at > T).map((l) => l.at)[0]).toBe(T + 90000);
+    expect(h.state.pttHeld).toBe(false);
+    h.advance(1000);
+    expect(h.logs("turn_end").map((l) => l.at)).toEqual([last + 1200]);
+  });
+
+  it("AC-81 recording limit with no result: unclear turn at T + 90,000", () => {
+    const h = ptt(persona("p-gupta"));
+    h.open();
+    const T = h.now;
+    down(h);
+    h.advance(89999);
+    expect(h.logs("unclear_turn")).toHaveLength(0);
+    h.advance(1);
+    expect(h.logs("unclear_turn").map((l) => l.at)).toEqual([T + 90000]);
+  });
+
+  it("AC-81 Hard persona: interrupted at first result + 20,000 and no PTT_LIMIT after it", () => {
+    const h = ptt(persona("p-sharma"));
+    h.autoReply = false;
+    h.open();
+    const T = h.now;
+    down(h);
+    h.advance(500);
+    const first = h.now;
+    h.result("sorry sir main abhi check kar raha hoon");
+    for (let k = 0; k < 50 && h.state.name === "listening"; k++) {
+      h.advance(500);
+      if (h.state.name === "listening") h.result(`sorry sir main abhi check kar raha hoon ${k}`);
+    }
+    const te = h.logs("turn_end");
+    expect(te.map((l) => l.at)).toEqual([first + 20000]);
+    expect(h.state.turns.filter((t) => t.speaker === "staff").at(-1)!.status).toBe("interrupted");
+    const cut = te[0].at;
+    h.advance(T + 100000 - h.now);
+    expect(h.timers.has("PTT_LIMIT" as TimerEvent)).toBe(false);
+    expect(h.effects.some((l) => l.at > cut && l.effect.type === "setTimer" && l.effect.event === ("PTT_LIMIT" as TimerEvent))).toBe(false);
+    expect(h.effects.some((l) => l.effect.type === "setTimer" && l.effect.event === ("PTT_LIMIT" as TimerEvent))).toBe(true);
+  });
+
+  it("AC-82 PTT_DOWN and PTT_UP while speaking change nothing", () => {
+    const h = ptt(persona("p-gupta"));
+    h.dispatch({ type: "CALL_START", now: h.now });
+    expect(h.state.name).toBe("speaking");
+    const n = h.effects.length;
+    down(h);
+    up(h);
+    expect(h.state.name).toBe("speaking");
+    expect(h.state.pttHeld).toBe(false);
+    const after = h.effects.slice(n);
+    expect(after.some((l) => l.effect.type === "cancelSpeech" || l.effect.type === "startRecognizer")).toBe(false);
+  });
+});

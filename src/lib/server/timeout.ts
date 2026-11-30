@@ -17,6 +17,7 @@ export class ProviderError extends Error {
   constructor(
     readonly reason: FailureReason,
     message: string,
+    readonly httpStatus?: number, // PM-86: the provider's non-2xx status
   ) {
     super(message);
     this.name = "ProviderError";
@@ -48,6 +49,14 @@ export function fallbackReason(err: unknown): FallbackReason {
 
 // Logged by the caller of an adapter on every failure or timeout (spec 2.6). Never logs the error text,
 // which can hold provider response content (D-24).
-export function logProviderFallback(kind: FallbackKind, provider: string, reason: FallbackReason, ms: number): void {
-  log("warn", "provider_fallback", { kind, provider, reason, ms: Math.round(ms) });
+// PM-86: with `err`, adds `httpStatus` (number or null) and `errorType` (http, network, timeout, invalid_json, guard).
+export function logProviderFallback(kind: FallbackKind, provider: string, reason: FallbackReason, ms: number, err?: unknown): void {
+  const extra: Record<string, unknown> = {};
+  if (err !== undefined) {
+    if (err instanceof TimeoutError) Object.assign(extra, { httpStatus: null, errorType: "timeout" });
+    else if (err instanceof ProviderError && err.httpStatus !== undefined) Object.assign(extra, { httpStatus: err.httpStatus, errorType: "http" });
+    else if (err instanceof ProviderError) Object.assign(extra, { httpStatus: null, errorType: err.reason });
+    else Object.assign(extra, { httpStatus: null, errorType: "network" });
+  }
+  log("warn", "provider_fallback", { kind, provider, reason, ms: Math.round(ms), ...extra });
 }

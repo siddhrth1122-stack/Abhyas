@@ -1,32 +1,56 @@
-// Push-to-talk button (spec 3.3 S6, design 1.2): BigButton style; the mic is on only while it is held
-// (pointer down to pointer up). Shown disabled while the call is not listening (design S6).
+import { useEffect, useRef } from "react";
+
+// Push-to-talk button (spec 3.3 S6, design 1.2; spec-clarifications.md 15.3 PM-80 to PM-82): BigButton style,
+// click toggle: the first click starts recording, the second stops it. Space is the same toggle while the
+// button is on screen. Shown disabled while the call is not ready for a click (PM-81).
 export function PushToTalkButton({
   label,
   disabled,
-  onDown,
-  onUp,
+  recording,
+  onToggle,
 }: {
   label: string;
   disabled: boolean;
-  onDown: () => void;
-  onUp: () => void;
+  recording: boolean;
+  onToggle: () => void;
 }) {
+  const latest = useRef({ disabled, onToggle });
+  latest.current = { disabled, onToggle };
+
+  // PM-82: Space toggles like a click; it never activates a focused button and ignores auto-repeat and text fields.
+  useEffect(() => {
+    const isField = (t: EventTarget | null) =>
+      t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      e.preventDefault();
+      if (e.repeat || isField(e.target)) return;
+      if (!latest.current.disabled) latest.current.onToggle();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space") e.preventDefault();
+    };
+    window.addEventListener("keydown", down, true);
+    window.addEventListener("keyup", up, true);
+    return () => {
+      window.removeEventListener("keydown", down, true);
+      window.removeEventListener("keyup", up, true);
+    };
+  }, []);
+
   return (
     <button
       type="button"
       disabled={disabled}
       data-testid="ptt"
-      onPointerDown={(e) => {
-        if (disabled) return;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        onDown();
+      aria-pressed={recording}
+      onClick={() => {
+        if (!disabled) onToggle();
       }}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
       onContextMenu={(e) => e.preventDefault()}
-      className={`flex min-h-12 w-full touch-none select-none items-center justify-center rounded-lg bg-slate-900 px-4 py-3 text-base font-semibold text-white ${
-        disabled ? "cursor-not-allowed opacity-50" : "hover:bg-slate-800"
-      }`}
+      className={`flex min-h-12 w-full touch-none select-none items-center justify-center rounded-lg px-4 py-3 text-base font-semibold text-white ${
+        recording ? "bg-red-600" : "bg-slate-900"
+      } ${disabled ? "cursor-not-allowed opacity-50" : recording ? "" : "hover:bg-slate-800"}`}
     >
       {label}
     </button>

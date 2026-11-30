@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     return new Response(new Uint8Array(out.audio), { status: 200, headers: { "Content-Type": out.mime } });
   } catch (err) {
     if (err instanceof NoVoiceForRoleError) return error(409, "key_not_set", "No voice is set for this role.");
-    logProviderFallback("tts", tts.name, fallbackReason(err), performance.now() - started);
+    logProviderFallback("tts", tts.name, fallbackReason(err), performance.now() - started, err);
     if (err instanceof TimeoutError) return error(504, "provider_timeout", "Text-to-speech timed out.");
     return error(502, "provider_failed", "Text-to-speech failed.");
   }

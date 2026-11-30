@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const out = await withTimeout((signal) => stt.transcribe({ audio: buffer, mime, lang: lang.data }, signal), STT_TIMEOUT_MS);
     return Response.json({ text: out.text, confidence: out.confidence, source: stt.name });
   } catch (err) {
-    logProviderFallback("stt", stt.name, fallbackReason(err), performance.now() - started);
+    logProviderFallback("stt", stt.name, fallbackReason(err), performance.now() - started, err);
     if (err instanceof TimeoutError) return error(504, "provider_timeout", "Speech-to-text timed out.");
     return error(502, "provider_failed", "Speech-to-text failed.");
   }

@@ -29,7 +29,7 @@ export default function StaffPage() {
   useEffect(fetchStaff, [fetchStaff]);
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
       <header className="flex items-start justify-between gap-4">
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />

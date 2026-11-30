@@ -207,7 +207,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
 
   if (load.status !== "ok") {
     return (
-      <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4" data-voice-state="idle">
+      <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state="idle">
         {header}
         <Link href={s4Url} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
           {t("common.back", lang)}
@@ -335,7 +335,7 @@ function Briefing({ header, lang, situation, persona, banner, onBack, onStart }:
   };
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4" data-voice-state={voice.vs}>
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state={voice.vs}>
       {header}
       <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
         {t("common.back", lang)}
@@ -473,7 +473,7 @@ function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHin
   const voiceState = notice && state.name === "idle" ? "error" : state.name;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-4 p-4" data-voice-state={voiceState}>
+    <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:bg-white" data-voice-state={voiceState}>
       {header}
       <button type="button" onClick={end} disabled={isEnded} className="flex min-h-12 items-center self-start text-base text-slate-900 underline disabled:opacity-50">
         {t("common.back", lang)}
@@ -611,7 +611,7 @@ function ResultScreen({
   const tap = (c: Command) => onCommand(c);
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4" data-voice-state={voice.vs}>
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state={voice.vs}>
       {header}
       <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
         {t("common.back", lang)}

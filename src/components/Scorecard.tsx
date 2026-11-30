@@ -99,8 +99,8 @@ export function Scorecard({
         <span className="text-sm text-slate-600">{t("result.passRule", lang)}</span>
       </div>
 
-      <div className="flex flex-col">
-        <h2 className="text-xl font-semibold">{t("result.actionsTitle", lang)}</h2>
+      <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-3">
+        <h2 className="text-xl font-semibold lg:col-span-2">{t("result.actionsTitle", lang)}</h2>
         {situation.actions.map((a) => {
           const r = result.actions.find((x) => x.actionId === a.id);
           const done = r?.done === true && r.line !== null;
@@ -118,9 +118,9 @@ export function Scorecard({
         })}
       </div>
 
-      <div className="flex flex-col">
-        <h2 className="text-xl font-semibold">{t("result.bannedTitle", lang)}</h2>
-        {result.banned.length === 0 ? <p className="text-base">{t("result.noBanned", lang)}</p> : null}
+      <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-3">
+        <h2 className="text-xl font-semibold lg:col-span-2">{t("result.bannedTitle", lang)}</h2>
+        {result.banned.length === 0 ? <p className="text-base lg:col-span-2">{t("result.noBanned", lang)}</p> : null}
         {result.banned.map((hit, i) => {
           const b = situation.banned.find((x) => x.id === hit.bannedId);
           return (

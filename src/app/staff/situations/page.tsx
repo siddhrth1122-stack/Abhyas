@@ -64,14 +64,14 @@ function SituationsPage() {
     : [];
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4">
-      <header className="flex items-start justify-between gap-4">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm lg:grid lg:grid-cols-2 lg:gap-6">
+      <header className="flex items-start justify-between gap-4 lg:col-span-2">
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       <Link
         href={`/staff/language?staff=${encodeURIComponent(staffId ?? "")}`}
-        className="flex min-h-12 items-center self-start text-base text-slate-900 underline"
+        className="flex min-h-12 items-center self-start text-base text-slate-900 underline lg:col-span-2"
       >
         {t("common.back", lang)}
       </Link>
@@ -82,13 +82,16 @@ function SituationsPage() {
           <BigButton label={t("common.retry", lang)} onClick={cfg.retry} />
         </Banner>
       ) : null}
-      <h1 className="text-2xl font-semibold">{t("situ.title", lang)}</h1>
-      {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+      <h1 className="text-2xl font-semibold lg:col-span-2">{t("situ.title", lang)}</h1>
+      {load.status === "loading" ? <p className="text-base lg:col-span-2">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" ? (
         <>
+          <div className="contents lg:flex lg:flex-col lg:gap-4">
           {situations.map((s) => (
             <SituationCard key={s.id} title={s.title[lang]} selected={s.id === selected?.id} onSelect={() => setSelectedId(s.id)} />
           ))}
+          </div>
+          <div className="contents lg:flex lg:flex-col lg:gap-4">
           <h2 className="text-xl font-semibold">{t("persona.title", lang)}</h2>
           {personas.map((p) => {
             const owner = selected?.source === "owner" || (selected !== undefined && LLM_SEED_SITUATION_IDS.includes(selected.id));
@@ -113,6 +116,7 @@ function SituationsPage() {
               />
             );
           })}
+          </div>
         </>
       ) : null}
       {load.status === "invalid" || load.status === "error" ? (

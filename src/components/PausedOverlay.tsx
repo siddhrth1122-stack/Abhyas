@@ -6,7 +6,7 @@ import type { Lang } from "@/lib/types";
 export function PausedOverlay({ lang, onResume, onEnd }: { lang: Lang; onResume: () => void; onEnd: () => void }) {
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-40 flex items-center bg-white/95">
-      <div className="mx-auto flex w-full max-w-[480px] flex-col gap-4 p-4">
+      <div className="mx-auto flex w-full max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8">
         <h2 className="text-2xl font-semibold">{t("paused.title", lang)}</h2>
         <p className="text-base">{t("paused.body", lang)}</p>
         <BigButton label={t("paused.resume", lang)} onClick={onResume} />

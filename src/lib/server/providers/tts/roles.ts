@@ -5,7 +5,7 @@ import type { TtsRole } from "../../../types";
 
 export const TTS_ROLES: readonly TtsRole[] = ["app", "coach", "guest_male", "guest_female", "guest_en"];
 
-export const SARVAM_DEFAULT_SPEAKERS = "app:anushka,coach:vidya,guest_male:abhilash,guest_female:manisha,guest_en:arya";
+export const SARVAM_DEFAULT_SPEAKERS = "app:shubh,coach:ritu,guest_male:aditya,guest_female:priya,guest_en:tanya";
 
 // Entries with an unknown role, no ":" or an empty value are skipped.
 export function parseRoleMap(value: string): Partial<Record<TtsRole, string>> {

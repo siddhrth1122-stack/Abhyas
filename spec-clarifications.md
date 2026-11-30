@@ -1663,3 +1663,15 @@ Not changed: `src/app/owner/new/page.tsx`, `src/lib/voice/recognizer.ts`, `src/l
 9. Recording limit 90 s (then stop and send): confirm. Sarvam may have a shorter per-request audio limit (not checkable here); if so, long turns fall back to the browser transcript and the log shows `httpStatus` 400 or similar.
 10. If Sarvam rejects calls: the log line `provider_fallback` now shows `httpStatus` and `errorType`. Model names (`STT_MODEL`, `TTS_MODEL`) and speakers (`SARVAM_TTS_SPEAKERS`) can be changed in Vercel. Language codes (`hi-IN`, `en-IN`), the endpoint, field names and the audio format cannot; those need a code change.
 11. Confirm or change PM-79 to PM-86.
+
+---
+
+## 16. Sarvam live findings (30 November 2026)
+
+Found by calling the live deployment with the user's real Sarvam key (not a PM decision; recorded so the code and the spec agree).
+
+- Text-to-speech: Sarvam rejected model `bulbul:v2` with HTTP 400 "Model 'bulbul:v2' has been deprecated. Please use 'bulbul:v3' instead." The default model is now `bulbul:v3` (amends spec 2.8 and PM-85).
+- The `bulbul:v2` speaker names were not valid for `bulbul:v3`. Sarvam listed the valid ones: aditya, ritu, ashutosh, priya, neha, rahul, pooja, rohan, simran, kavya, amit, dev, ishita, shreya, ratan, varun, manan, sumit, roopa, kabir, aayan, shubh, advait, anand, tanya, tarun, sunny, mani, gokul, vijay, shruti, suhani. New defaults: app shubh, coach ritu, guest_male aditya, guest_female priya, guest_en tanya (amends PM-85). Verified live: all five roles return audio.
+- Speech-to-text: `saarika:v2.5` works live. A Hindi sentence sent as webm audio came back correctly transcribed.
+- The temporary logging of provider error messages (used to find the above) was removed again, so D-24 holds: only `httpStatus` and `errorType` are logged.
+- Vercel settings used: STT_PROVIDER=sarvam, TTS_PROVIDER=sarvam, TTS_MODEL=bulbul:v3, SARVAM_TTS_SPEAKERS as above. The model and speaker names can still be changed there without code.

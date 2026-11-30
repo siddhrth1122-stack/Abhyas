@@ -181,12 +181,12 @@ describe("POST /api/tts", () => {
     expect(res.headers.get("content-type")).toBe("audio/wav");
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("RIFFwav");
     const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(sent).toMatchObject({ speaker: "manisha", model: "bulbul:v2", target_language_code: "hi-IN" });
+    expect(sent).toMatchObject({ speaker: "priya", model: "bulbul:v3", target_language_code: "hi-IN" });
 
-    vi.stubEnv("SARVAM_TTS_SPEAKERS", "guest_female:vidya");
-    vi.stubEnv("TTS_MODEL", "bulbul:v3");
+    vi.stubEnv("SARVAM_TTS_SPEAKERS", "guest_female:neha");
+    vi.stubEnv("TTS_MODEL", "bulbul:v3-test");
     await ttsPost(ttsRequest(body));
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({ speaker: "vidya", model: "bulbul:v3" });
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({ speaker: "neha", model: "bulbul:v3-test" });
   });
 
   it("AD-7: elevenlabs with no voice id for the role gives 409 and logs nothing", async () => {

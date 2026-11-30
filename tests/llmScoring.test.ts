@@ -189,6 +189,13 @@ describe("AC-33 prompt 5.2", () => {
     expect(p.system).toContain("Write the feedback fields in Hindi in Devanagari script");
   });
 
+  it("gives the coach the situation facts, so a better line cannot invent a time or a price", () => {
+    const p = buildScoringPrompt({ situation, lang: "hinglish", counted: [] });
+    expect(situation.facts.length).toBeGreaterThan(0);
+    for (const f of situation.facts) expect(p.user).toContain(f.en);
+    expect(p.system).toContain("Use only the situation facts");
+  });
+
   it("uses the AC-33 term list", () => {
     expect(FORBIDDEN_TERMS).toEqual(["accent", "pronunciation", "grammar", "fluency", "उच्चारण", "व्याकरण", "लहजा", "lahja"]);
   });

@@ -75,16 +75,20 @@ Never comment on or score accent, pronunciation, grammar or fluency.
 Evidence must be copied exactly from the staff turn text.
 Write the feedback fields in ${FEEDBACK_LANGUAGE_RULE[input.lang]}. Each feedback field is short: well_done under 8 words, biggest_miss under 12 words, better_line under 20 words and is a line the staff member could say to this guest.
 If there is no miss, biggest_miss and better_line are empty strings.
+Use only the situation facts given below for any time, price, rule or policy in better_line. Never invent one.
 Return JSON only, matching the schema.`;
 
   const actions = situation.actions.map((a) => `- id: ${a.id}: ${a.label.en}`).join("\n");
   const banned = situation.banned.map((b) => `- id: ${b.id}: ${b.phrase.roman} / ${b.phrase.deva}`).join("\n");
+  const facts = situation.facts.map((f) => `- ${f.en}`).join("\n");
   const turns = input.counted.map((t) => `- turn_id: ${t.id}: ${t.text}`).join("\n");
   const user = `Situation: ${situation.title.en}
 Required actions:
 ${actions}
 Banned phrases:
 ${banned}
+Situation facts:
+${facts}
 Staff turns (only these count):
 ${turns}`;
 

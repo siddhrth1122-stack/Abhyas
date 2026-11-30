@@ -25,7 +25,7 @@ Then open **http://localhost:3000 in Chrome** on the same computer.
 
 ## Live link
 
-A hosted copy runs on Vercel at <live link URL>. It is the same app with HTTPS, so the microphone works on phones too. It stores data in Vercel Blob instead of a local file. Data on the live link is demo data. For judging, the Docker setup above is the reference.
+A hosted copy runs on Vercel at https://abhyaas-sidprak.vercel.app. It is the same app with HTTPS, so the microphone works on phones too. It stores data in Vercel Blob instead of a local file. Data on the live link is demo data. For judging, the Docker setup above is the reference.
 
 ## Try a practice call
 
@@ -103,6 +103,7 @@ Creating a new situation as an owner needs an LLM key. Without one, the "Nayi si
 | ELEVENLABS_VOICE_IDS | role:voiceId list | empty | ElevenLabs voice per role; roles without a voice use the browser voice |
 | STORAGE | file, vercel-blob | file | Where data is stored. Docker always uses file |
 | BLOB_READ_WRITE_TOKEN | token | empty | Vercel Blob token, live link only |
+| BLOB_DB_PATHNAME | text | abhyaas/db.json | Live link only. A new value starts from an empty database; the old one is kept. |
 | NEXT_PUBLIC_SIM_SPEECH | 1 or empty | empty | Test builds only. Leave empty |
 
 A provider is used only when it is selected and its key is set. `GET /api/config` shows which providers are active and which storage is used. It never shows keys.
@@ -188,6 +189,10 @@ The simulated user tests use five synthetic staff personas and a scripted speech
 | Speech recognition error | Check the internet connection. Chrome sends speech to its own service. |
 | Guest voice sounds English | No Hindi voice is installed in the browser. The app still works. |
 | Reset all data | `docker compose down -v`, then `docker compose up --build`. |
+
+## How this was built
+
+The product owner wrote the spec and made every product decision. Claude Code agents (designer, architect, developer, QA and code reviewer) wrote the code, tests and docs, working from that spec in a fixed order. Decisions and their reasons are in `spec-clarifications.md`; the QA and review reports are `qa-report.md` and `review.md`. The commit log shows the same split.
 
 ## Not included
 

@@ -117,6 +117,15 @@ describe("vercel-blob storage adapter", () => {
     expect(BLOB_PATHNAME).toBe("abhyaas/db.json");
   });
 
+  it("uses BLOB_DB_PATHNAME when set, so the live link can start from an empty database", async () => {
+    vi.stubEnv("BLOB_DB_PATHNAME", "abhyaas/db-live.json");
+    const { sdk, origin } = fakeBlobSdk();
+    const storage = createVercelBlobStorage(sdk);
+    expect(await storage.read()).toBeNull();
+    await storage.write(createSeedDb());
+    expect([...origin.keys()]).toEqual(["abhyaas/db-live.json"]);
+  });
+
   it("overwrites the same pathname and reads the latest completed write (AD-12)", async () => {
     const { sdk, origin } = fakeBlobSdk();
     const storage = createVercelBlobStorage(sdk);

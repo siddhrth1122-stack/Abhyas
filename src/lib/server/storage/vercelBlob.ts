@@ -18,6 +18,12 @@ import type { Db, Storage } from "../../types";
 
 export const BLOB_PATHNAME = "abhyaas/db.json";
 
+// Optional override, so the live link can start from an empty database without touching the old one.
+function dbPathname(): string {
+  const value = (process.env.BLOB_DB_PATHNAME ?? "").trim();
+  return value === "" ? BLOB_PATHNAME : value;
+}
+
 export interface BlobSdk {
   put: typeof put;
   get: typeof get;
@@ -33,13 +39,13 @@ export function createVercelBlobStorage(sdk: BlobSdk = { put, get }): Storage {
   return {
     name: "vercel-blob",
     async read(): Promise<Db | null> {
-      const result = await sdk.get(BLOB_PATHNAME, { access: "private", useCache: false, token: token() });
+      const result = await sdk.get(dbPathname(), { access: "private", useCache: false, token: token() });
       if (result === null) return null;
       if (result.statusCode !== 200) throw new Error(`unexpected blob status ${result.statusCode}`);
       return JSON.parse(await new Response(result.stream).text()) as Db;
     },
     async write(db: Db): Promise<void> {
-      await sdk.put(BLOB_PATHNAME, JSON.stringify(db, null, 2), {
+      await sdk.put(dbPathname(), JSON.stringify(db, null, 2), {
         access: "private",
         allowOverwrite: true,
         addRandomSuffix: false,

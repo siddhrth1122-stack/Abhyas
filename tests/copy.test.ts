@@ -29,6 +29,15 @@ function specCopy() {
 
 describe("copy table", () => {
   const spec = specCopy();
+  // Amendments to spec 3.5 decided in spec-clarifications.md section 15 (15.6): the English text of
+  // call.pttButton is "Tap to talk", and there is one new key, call.pttStop. spec.md itself is read-only.
+  const pttButton = spec.get("call.pttButton") as Record<string, unknown>;
+  spec.set("call.pttButton", { ...pttButton, en: "Tap to talk" } as never);
+  spec.set("call.pttStop", {
+    hi: "रोकने के लिए दबाइए",
+    hinglish: "Rokne ke liye dabaiye",
+    en: "Tap to stop",
+  } as never);
 
   it("has exactly the spec 3.5 keys", () => {
     expect(spec.size).toBeGreaterThan(100);

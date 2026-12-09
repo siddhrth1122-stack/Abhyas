@@ -539,10 +539,10 @@ Source: `spec.md` (Round 2, approved 9 December 2026). Where it is silent, round
 
 - RA-1 Design system: the existing one only. Tailwind, the spec-round1 3.1 colours, the 480 px column with the `lg` widths of clarifications 17.2 (720 px single column, 1120 px list and table screens, white panel on slate-100). Reused components: `BigButton` (also with `checked` for single choice, as on S3), `Banner`, `FullScreenNotice` (N4), `LanguageSwitch`, `ModeBadge`, `KeyNotSetBadge`, `SituationCard`, `PersonaCard`, `DashboardTable`, the native checkbox of the S5 headphones toggle (`h-6 w-6`).
 - RA-2 New UI text goes in `src/lib/copy.ts` as new keys with `hinglish`, `hi`, `en`, written below. The spec asks the designer for the copy (5.7 WhatsApp; 5.3 "sign-in is off" and "check spam"; all other new screens need text to exist).
-- RA-3 Labels that spec.md quotes in English in an acceptance criterion keep that exact English text in all three UI languages, as round 1 did for "Owner", "Staff" and the badges (D-5). This keeps the ACs true in the default Hinglish UI. They are marked "(fixed)" below.
+- RA-3 Labels that spec.md quotes in English in an acceptance criterion keep that exact English text in all three UI languages, as round 1 did for "Owner", "Staff" and the badges (D-5). This keeps the ACs true in the default Hinglish UI. They are marked "(fixed)" below. Confirmed by spec OQ-39.
 - RA-4 Routes below are proposals for the architect, who fixes them (round-1 IR-8). Round-1 routes and query names do not change.
 - RA-5 Dates and month names: `Intl.DateTimeFormat`, time zone `Asia/Kolkata`, locale `hi-IN` for Hindi and `en-IN` for Hinglish and English, format day, short month, year (for example "12 Dec 2026"; month names in long form in `usage.blocked`).
-- RA-6 No round-1 copy changes except those named in R2-2 (pass mark 60). Round-1 hotel words such as "guest" stay for every type (spec section 0).
+- RA-6 No round-1 copy changes except those named in R2-2 (pass mark 60, and the "customer" wording for every type except Hotel, spec 5.1, OQ-37). Hotel keeps its round-1 wording. Screens with no business in context (A1) keep the round-1 text.
 
 ### R2-0.2 Design decisions (inside the designer's remit, not in the spec)
 
@@ -564,7 +564,7 @@ Source: `spec.md` (Round 2, approved 9 December 2026). Where it is silent, round
 | A3 | Code entry (phase of A2, A5, O6) | same page | 1 | new |
 | A4 | Sign up: business | `/signup` phase | 1 (type 2, plan 3) | new |
 | A5 | Log in | `/login` | 1 | new |
-| A7 | Consent (staff first login) | `/consent` | 1 | new |
+| A7 | Consent (staff first login, and first pick in Staff mode) | `/consent` | 1 | new |
 | O1 | Owner home | `/owner` | 1, 3 | changed |
 | O4 | Staff list, add, remove | `/owner/staff` | 1 | new |
 | O6 | Settings | `/owner/settings` | 1, 3 | new |
@@ -585,8 +585,8 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 - F2 Owner signup: A1, Sign up, A2 (phone, email, tick consent, Continue), A3 (code), A4 (business name, type, Custom name, plan, PIN, Create), O1 listing the starter situations.
 - F3 Owner login: A1, Log in, A5 (phone), A3, O1.
 - F4 Staff login: A5, A3, A7 at first login (consent), S3, S4, S5 to S7.
-- F5 Staff mode: O1, Staff mode, M1, tap a name, S3, S4, S5 to S7, home is M1. Leave: M1, Leave Staff mode, M2 PIN, O1.
-- F6 Owner manages: O1 to O4 (add, remove), O6 (email, plan, delete, log out), O3 (filters, remind, CSV), P1.
+- F5 Staff mode: O1, Staff mode, M1, tap a name, A7 the first time that staff member is picked without earlier consent (OQ-33), S3, S4, S5 to S7, home is M1. Leave: M1, Leave Staff mode, M2 PIN, O1. No log out in Staff mode.
+- F6 Owner manages: O1 to O4 (add, remove), O6 (email, plan, delete, log out), O3 (filters, remind, CSV), P1 and C1 for each staff member (OQ-30).
 - F7 Staff progress: S4, My progress, P1 (own), C1 when earned, Share.
 
 ---
@@ -608,9 +608,10 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 |  ... 7 cards in 5.1 type order           |
 |  [ Sign up             start.signupSub ] |  BigButton
 |  [ Log in              start.loginSub  ] |  BigButton
-|  Install Android app (link, step 4)      |
+|  Install Android app (link, step 4)      |  hidden if the APK is deferred (OQ-28)
 ```
 
+- `app.tagline` here is the round-1 text (no business in context, RA-6).
 - Demo cards: label "{name}, {city}", subtitle the type label (R2-2) or, for Custom, the type name ("Mobile repair"). Tap: D1 for that business. Cards of cut types (spec section 3) are not shown.
 - Sign up: A2. Log in: A5. No Peeche.
 - States: the demo list comes from the server. Loading: `common.loading` in place of the cards. Error: `error.load` with BigButton `common.retry` in place of the cards (the S2 pattern); Sign up and Log in stay usable. Empty: not reachable (seed).
@@ -631,14 +632,14 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 |  auth.email                              |
 |  [________________] auth.emailHint       |
 |  consent.title (h2)                      |
-|  consent.p1 to consent.p5 (list)         |
+|  consent.p1 to consent.p6 (list)         |
 |  consent.version (small, slate-600)      |
 |  [x] consent.check                       |
 |  [ auth.continue                       ] |  disabled until ticked
 ```
 
 - "+91" is fixed text left of the input. Input: `inputMode="numeric"`, 10 digits, `autocomplete="tel-national"`.
-- Continue: disabled until the consent box is ticked (AC-4). On tap: phone not 10 digits starting 6 to 9: `auth.phoneInvalid`. Email not valid: `auth.emailInvalid`. Server says the phone is in use: `auth.phoneInUse` under the phone field, nothing created (AC-11). Resend limit hit: `otp.tooMany`. Lock: `otp.locked`. Send failed: `otp.sendFailed`. Success: A3.
+- Continue: disabled until the consent box is ticked (AC-4). On tap: phone not 10 digits starting 6 to 9: `auth.phoneInvalid`. Email not valid: `auth.emailInvalid`. The "phone in use" check does not run here; it runs after the code (A3, OQ-32). Send limit hit (per phone or per IP, OQ-25): `otp.tooMany`. Lock: `otp.locked`. Send failed: `otp.sendFailed`. Success: A3.
 - Sign-in off (AC-8): the screen shows only the header, Peeche, a `Banner` with `auth.signinOff` and a BigButton `auth.toDemo` (to A1). Same on A5.
 - Peeche: A1.
 
@@ -648,7 +649,7 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 |  < Peeche                                |
 |  otp.title                               |
 |  [Banner: otp.demoCode]   demo mode only |
-|  otp.checkSpam            email mode only|
+|  otp.checkSpam / auth.loginSent  email mode only|
 |  otp.label                               |
 |  [______]                                |
 |  [ otp.verify                          ] |
@@ -656,9 +657,10 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 ```
 
 - Input: 6 digits, `inputMode="numeric"`, `autocomplete="one-time-code"`. Verify is disabled until 6 digits are entered.
-- Demo OTP mode: the code shows in a `Banner` as `otp.demoCode` (AC-5). Email mode: `otp.checkSpam` as plain text above the field (AC-7). The email address is never shown or typed at login.
+- Demo OTP mode: the code shows in a `Banner` as `otp.demoCode` (AC-5). Email mode: plain text above the field, `auth.loginSent` when reached from A5 (the one generic message, OQ-31, AC-7, AC-13), `otp.checkSpam` when reached from A2. The email address is never shown or typed at login. A number that cannot log in still reaches A3 with the same text; any code it enters gets `otp.wrong`.
 - Errors under the field: `otp.wrong` (wrong or already used), `otp.expired`, `otp.locked` (Verify disabled until the page is left), `error.generic`.
-- Resend link: sends a new code, shows `otp.resent`; on the limit, `otp.tooMany`.
+- Sign up only: right code but the phone is already used by any user: `auth.phoneInUse` under the field, Verify disabled, nothing created (AC-11, OQ-32). Peeche goes to A2 to change the number.
+- Resend link: sends a new code, shows `otp.resent`; on the limit (per phone or per IP), `otp.tooMany`.
 - Success: from sign up to A4; from log in to O1 (owner) or S3 or A7 (staff); from O6 back to O6 with `settings.emailSaved`.
 - Peeche: back to the phase before (A2, A5 or O6), keeping typed values.
 
@@ -685,14 +687,15 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 ### A5 Log in
 
 - Header, Peeche (A1), h1 "Log in" (fixed), phone field as A2, BigButton `auth.continue`.
-- Errors: `auth.phoneInvalid`, `auth.noAccount`, `auth.staffNoEmail` (AC-13), `otp.tooMany`, `otp.locked`, `otp.sendFailed`. Success: A3.
+- Errors: `auth.phoneInvalid`, `otp.tooMany`, `otp.locked`, `otp.sendFailed`. In email mode no error says whether the number is registered or has an email: any valid phone goes to A3 with `auth.loginSent` (OQ-31, AC-13). The same rate limits apply to every number. In demo OTP mode, what an unregistered number or a staff number with no email sees is open (RQ-8).
 - Optional `Banner` `auth.sessionEnded` at the top when opened by DD-4.
 - Sign-in off: as A2.
 
-### A7 Consent (staff first login)
+### A7 Consent (staff first login, and first pick in Staff mode)
 
-- Header, no Peeche, `consent.title`, `consent.p1` to `consent.p5`, `consent.version`, checkbox `consent.check`, BigButton `auth.continue` (disabled until ticked), link `auth.logout`.
+- Header, no Peeche, `consent.title`, `consent.p1` to `consent.p6`, `consent.version`, checkbox `consent.check`, BigButton `auth.continue` (disabled until ticked), link `auth.logout`.
 - Every other route sends the staff member back here until consent is saved (AC-13). Success: S3.
+- In Staff mode (OQ-33, AC-14): shown after a name tap on M1 when that staff member has no earlier consent. Same content, with the fixed label "Staff mode" under the header and the staff member's name as a heading above `consent.title`. No `auth.logout` link (log out is blocked in Staff mode). Peeche goes to M1 and saves nothing. Practice routes send that staff member back here until consent is saved. Success: the consent is stored for that staff member, then S3. Later picks of the same staff member skip A7.
 
 ### O1 Owner home (signed in; demo O1 differences at the end)
 
@@ -710,10 +713,11 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 |  owner.dashboard (link)  -> O3           |
 |  progress.title (link)   -> P1 (step 5)  |
 |  owner.settings (link)   -> O6           |
+|  Install Android app (link, step 4)      |  hidden if the APK is deferred (OQ-28)
 ```
 
 - Round-1 O1 states and the config Banner stay. No Peeche (DD-3). `owner.title` is replaced by the business name.
-- Demo O1: as round-1 O1 (Peeche to D1) plus the business heading, usage line (shared demo cap), Dashboard and Progress links. No Staff mode, no Staff link, no Settings (spec 5.2).
+- Demo O1: as round-1 O1 (Peeche to D1) plus the business heading, usage line (shared demo cap), Dashboard and Progress links, and the Install Android app link. No Staff mode, no Staff link, no Settings (spec 5.2).
 
 ### O4 Staff list
 
@@ -751,7 +755,8 @@ Peeche: O1. Not reachable for demo businesses (API gives 403, AC-22) and in Staf
 ### M1 Staff mode picker and M2 PIN overlay
 
 - M1 is round-1 S2 (`staff.title`, `staff.subtitle`, one BigButton per staff, subtitle the role label) with a fixed label "Staff mode" under the header and, at the bottom, a link `smode.exit`. No Peeche. Empty: `smode.empty`.
-- Name tap: S3 for that staff member, then the round-1 flow. Home is M1 (DD-2).
+- Name tap: A7 if that staff member has no earlier consent (OQ-33), else S3 for that staff member, then the round-1 flow. Home is M1 (DD-2).
+- Log out is blocked in Staff mode (AD-R2-19, AC-14): no screen shows `auth.logout` in Staff mode, and a 403 goes to M1 (DD-4).
 - M2 on `smode.exit`: `smode.pinTitle`, 4-digit masked field, BigButton `auth.continue` and Peeche (closes M2). Wrong: `smode.pinWrong`. Fifth wrong: `smode.locked`, field and button disabled (AC-14). Right: O1.
 - While in Staff mode, opening any owner route goes to M1 (DD-4).
 
@@ -759,6 +764,12 @@ Peeche: O1. Not reachable for demo businesses (API gives 403, AC-22) and in Staf
 
 - Signed-in staff: S3 has no Peeche and shows link `auth.logout` (DD-3). The staff id comes from the session, not the URL.
 - Staff mode and demo: S3 Peeche goes to M1 or S2 as before.
+
+### OTP email (step 1)
+
+English only, plain text, for every code email (login, sign up, email change), exactly as spec 5.3 (OQ-24, AC-7):
+- Subject: `Abhyaas code: {code}`
+- Body: `Your Abhyaas login code is {code}. It expires in 5 minutes. If you did not ask for it, ignore this email.`
 
 ### Copy (step 1)
 
@@ -778,8 +789,9 @@ Peeche: O1. Not reachable for demo businesses (API gives 403, AC-22) and in Staf
 | auth.phoneInvalid | 10 digit ka mobile number daaliye jo 6, 7, 8 ya 9 se shuru ho. | 10 अंकों का मोबाइल नंबर डालिए जो 6, 7, 8 या 9 से शुरू हो। | Enter a 10-digit mobile number starting with 6, 7, 8 or 9. |
 | auth.emailInvalid | Sahi email daaliye. | सही ईमेल डालिए। | Enter a valid email. |
 | auth.phoneInUse | Yeh number pehle se kisi business mein hai. | यह नंबर पहले से किसी बिज़नेस में है। | This number is already used by a business. |
-| auth.noAccount | Is number ka koi account nahi hai. | इस नंबर का कोई खाता नहीं है। | No account uses this number. |
-| auth.staffNoEmail | Aapka email set nahi hai. Owner ke phone par Staff mode mein practice kijiye. | आपका ईमेल सेट नहीं है। Owner के फ़ोन पर स्टाफ़ मोड में अभ्यास कीजिए। | You have no email set. Practise in Staff mode on your owner's phone. |
+| auth.noAccount (never in email mode; demo OTP mode use open, RQ-8) | Is number ka koi account nahi hai. | इस नंबर का कोई खाता नहीं है। | No account uses this number. |
+| auth.staffNoEmail (never in email mode; demo OTP mode use open, RQ-8) | Aapka email set nahi hai. Owner ke phone par Staff mode mein practice kijiye. | आपका ईमेल सेट नहीं है। Owner के फ़ोन पर स्टाफ़ मोड में अभ्यास कीजिए। | You have no email set. Practise in Staff mode on your owner's phone. |
+| auth.loginSent | Agar yeh number log in kar sakta hai, toh code uske saved email par bheja gaya hai. Inbox mein na mile toh Spam folder dekhiye. Jin staff ka email nahi hai, woh owner ke phone par Staff mode mein practice karein. | अगर यह नंबर लॉग इन कर सकता है, तो कोड उसके सेव किए गए ईमेल पर भेजा गया है। इनबॉक्स में न मिले तो स्पैम फ़ोल्डर देखिए। जिन स्टाफ़ का ईमेल नहीं है, वे owner के फ़ोन पर स्टाफ़ मोड में अभ्यास करें। | If this number can log in, we sent a code to its saved email. If it is not in your inbox, check the Spam folder. Staff without an email practise in Staff mode on the owner's phone. |
 | auth.signinOff | Abhi sign-in band hai. Aap demo business try kar sakte hain. | अभी साइन-इन बंद है। आप डेमो बिज़नेस आज़मा सकते हैं। | Sign-in is off right now. You can try a demo business. |
 | auth.toDemo | Demo dekhiye | डेमो देखिए | See the demos |
 | auth.sessionEnded | Aapka session khatam ho gaya. Phir se log in kijiye. | आपका सेशन खत्म हो गया। फिर से लॉग इन कीजिए। | Your session has ended. Please log in again. |
@@ -793,15 +805,16 @@ Peeche: O1. Not reachable for demo businesses (API gives 403, AC-22) and in Staf
 | otp.resent | Naya code bheja gaya. | नया कोड भेजा गया। | A new code was sent. |
 | otp.wrong | Code galat hai. | कोड गलत है। | That code is wrong. |
 | otp.expired | Code purana ho gaya. Naya code mangaiye. | कोड पुराना हो गया। नया कोड मँगाइए। | That code has expired. Ask for a new one. |
-| otp.tooMany | Bahut zyada code maange gaye. 15 minute baad koshish kijiye. | बहुत ज़्यादा कोड माँगे गए। 15 मिनट बाद कोशिश कीजिए। | Too many codes requested. Try again in 15 minutes. |
+| otp.tooMany | Bahut zyada code maange gaye. Kuch der baad koshish kijiye. | बहुत ज़्यादा कोड माँगे गए। कुछ देर बाद कोशिश कीजिए। | Too many codes requested. Try again later. |
 | otp.locked | 5 baar galat code. Yeh number 15 minute ke liye ruka hai. | 5 बार गलत कोड। यह नंबर 15 मिनट के लिए रुका है। | 5 wrong codes. This number is locked for 15 minutes. |
 | otp.sendFailed | Code nahi bhej paaye. Dobara koshish karein. | कोड नहीं भेज पाए। दोबारा कोशिश करें। | Could not send the code. Please try again. |
 | consent.title | Privacy notice | प्राइवेसी नोटिस | Privacy notice |
 | consent.p1 | Hum rakhte hain: phone number, email, naam, business ki jaankari, practice ka likha hua text aur score. | हम रखते हैं: फ़ोन नंबर, ईमेल, नाम, बिज़नेस की जानकारी, अभ्यास का लिखा हुआ टेक्स्ट और स्कोर। | We store: phone number, email, name, business details, practice text and scores. |
-| consent.p2 | Practice ki awaaz kabhi save nahi hoti. Call chalane ke liye awaaz speech aur AI services ko bheji ja sakti hai. | अभ्यास की आवाज़ कभी सेव नहीं होती। कॉल चलाने के लिए आवाज़ स्पीच और AI सेवाओं को भेजी जा सकती है। | Practice audio is never stored. To run a call, speech may be sent to speech and AI services. |
+| consent.p2 | Practice ki awaaz kabhi save nahi hoti. Call chalane ke liye aapki awaaz aur uska text speech aur AI services (Sarvam aur Anthropic) ko bheja ja sakta hai. | अभ्यास की आवाज़ कभी सेव नहीं होती। कॉल चलाने के लिए आपकी आवाज़ और उसका टेक्स्ट स्पीच और AI सेवाओं (Sarvam और Anthropic) को भेजा जा सकता है। | Practice audio is never stored. To run a call, your speech and its text may be sent to speech and AI services (Sarvam and Anthropic). |
 | consent.p3 | Email sirf login code ke liye use hota hai. | ईमेल सिर्फ़ लॉग इन कोड के लिए इस्तेमाल होता है। | Your email is used only for login codes. |
-| consent.p4 | Business ka owner staff ke practice score dekh sakta hai. | बिज़नेस के owner स्टाफ़ के अभ्यास स्कोर देख सकते हैं। | The business owner can see staff practice scores. |
+| consent.p4 | Business ke owner har staff ke practice result dekh sakte hain, practice mein kahi gayi baatein bhi, aur unke certificate bhi. | बिज़नेस के owner हर स्टाफ़ के अभ्यास के नतीजे देख सकते हैं, अभ्यास में कही गई बातें भी, और उनके प्रमाणपत्र भी। | The business owner can see each staff member's practice results, including what they said in practice, and their certificates. |
 | consent.p5 | Owner settings mein business ka saara data delete kar sakte hain. Backup se yeh 7 din mein hat jaata hai. | Owner सेटिंग्स में बिज़नेस का सारा डेटा मिटा सकते हैं। बैकअप से यह 7 दिन में हट जाता है। | The owner can delete all business data in settings. Backups holding it are removed within 7 days. |
+| consent.p6 | Kisi staff ko hataya jaaye toh unki purani practice business ke paas rehti hai, jab tak owner business delete na karein. | किसी स्टाफ़ को हटाया जाए तो उनका पुराना अभ्यास बिज़नेस के पास रहता है, जब तक owner बिज़नेस न मिटाएँ। | If a staff member is removed, their past practice stays with the business until the owner deletes the business. |
 | consent.version | Notice version 1 | नोटिस संस्करण 1 | Notice version 1 |
 | consent.check | Maine notice padh liya hai aur main sahmat hoon. | मैंने नोटिस पढ़ लिया है और मैं सहमत हूँ। | I have read the notice and I agree. |
 | signup.bizTitle | Business ki jaankari | बिज़नेस की जानकारी | Business details |
@@ -857,6 +870,29 @@ No new screens. Changes:
 - S4: a starter situation without a script is shown like a round-1 owner situation: with the LLM inactive its persona cards show `KeyNotSetBadge` and `situ.needsKey` and are disabled (AC-27; generalises clarifications PM-68).
 - Pass mark copy: `result.passRule` becomes "Pass ke liye 60" / "पास के लिए 60" / "60 needed to pass". The feedback pass line in `src/lib/feedback/templates.ts` becomes "Pass ke liye 60 chahiye." / "पास के लिए 60 चाहिए।" (also hinglishDeva) / "You need 60 to pass." (AC-31).
 - Demo reset (3 AM) and starter content: no UI.
+- Customer wording (spec 5.1, OQ-37, AC-63): on every screen that has a business in context (D1, demo and signed-in screens), when the business type is not Hotel, the round-1 copy keys below use the "customer" text; Hotel uses the round-1 text unchanged. Round-1 copy has no "hotel" word, so no "business" replacement is needed. Copy keys and voice commands do not change.
+
+| Key | Hinglish | Hindi | English |
+|---|---|---|---|
+| app.tagline | Customer se baat ki practice, awaaz se. | ग्राहक से बात का अभ्यास, आवाज़ से। | Practise customer conversations by voice. |
+| start.staffSub | (round-1) | (round-1) | Practise a customer call |
+| persona.title | Customer chuniye | ग्राहक चुनिए | Pick a customer |
+| briefing.guest | Customer: {name} ({difficulty}) | ग्राहक: {name} ({difficulty}) | Customer: {name} ({difficulty}) |
+| briefing.headphonesHint | On karne par aap customer ki baat beech mein kaat sakte hain. | चालू करने पर आप ग्राहक की बात बीच में काट सकते हैं। | When on, you can talk over the customer. |
+| call.thinking | Customer soch rahe hain | ग्राहक सोच रहे हैं | Customer is thinking |
+| call.speaking | Customer bol rahe hain. Beech mein bolne ke liye bubble dabaiye. | ग्राहक बोल रहे हैं। बीच में बोलने के लिए बबल दबाइए। | Customer is speaking. Tap the bubble to cut in. |
+| ended.guest_closed | Customer maan gaye | ग्राहक मान गए | The customer agreed |
+| ended.guest_unhappy | Customer naraz hokar chale gaye | ग्राहक नाराज़ होकर चले गए | The customer left unhappy |
+| result.interrupted | Customer ne beech mein toka. Uske baad aapne kaha: | ग्राहक ने बीच में टोका। उसके बाद आपने कहा: | The customer cut in. After that you said: |
+| result.interruptedNoReply | Customer ne beech mein toka. Uske baad aapne kuch nahi kaha. | ग्राहक ने बीच में टोका। उसके बाद आपने कुछ नहीं कहा। | The customer cut in. You did not speak after that. |
+| result.next | (round-1) | (round-1) | Next customer |
+| result.voiceHint | (round-1) | (round-1) | Say 'Phir se' to retry or 'Agla' for the next customer |
+| owner.personaCount | {n} customer | {n} ग्राहक | {n} customers |
+| owner.personasThinking | Customer bana rahe hain | ग्राहक बना रहे हैं | Creating customers |
+| owner.personasPrompt | Teen customer taiyaar hain. 'Teeno rakho' boliye ya ek ka naam boliye. | तीन ग्राहक तैयार हैं। 'तीनों रखो' बोलिए या एक का नाम बोलिए। | Three customers are ready. Say 'Teeno rakho' or say one name. |
+
+- `owner.personasPrompt` hinglishDeva: "तीन कस्टमर तैयार हैं। 'तीनों रखो' बोलिए या एक का नाम बोलिए।"
+- Feedback templates (`src/lib/feedback/templates.ts`, both the miss line and the all-done line): "agle guest ke liye" becomes "agle customer ke liye"; hinglishDeva "अगले गेस्ट के लिए" becomes "अगले कस्टमर के लिए"; hi "अगले मेहमान के लिए" becomes "अगले ग्राहक के लिए"; en "for the next guest" becomes "for the next customer".
 
 Type labels (order as spec 5.1):
 
@@ -920,7 +956,7 @@ Three BigButtons with `checked`, order Lite, Starter, Growth. Text is fixed Engl
 
 ## R2-4. Step 4: phone app
 
-- A1 bottom: text link "Install Android app" (fixed, AC-40), round-1 secondary link style, downloads the APK. Placement is pending RQ-1.
+- A1 bottom and O1 bottom (signed-in and demo): text link "Install Android app" (fixed, AC-40), round-1 secondary link style, downloads the APK (OQ-26). If the APK is deferred (OQ-28), the link is not shown on either screen.
 - App icon (192 and 512 px): slate-900 square, white Devanagari "अ" centred, no other text. Manifest `name` "Abhyaas", `theme_color` and `background_color` white.
 - Standalone mode needs no other UI: every screen already has Peeche or a home link.
 
@@ -944,16 +980,16 @@ Three BigButtons with `checked`, order Lite, Starter, Growth. Text is fixed Engl
 |  | Early check-in |   45   |   80   |    |  best score that week
 |  | Noise complaint|   -    |   65   |    |
 |  +----------------+--------+--------+    |
-|  [ cert.view ]  or  cert.notYet          |  staff's own view only
+|  [ cert.view ]  or  cert.notYet          |  under each staff member's table
 ```
 
-- One table per staff member (owner) or only their own (staff). Rows: situations with at least one attempt by that staff member, title in UI language. Columns: IST weeks (Monday start) with attempts, oldest left. Cell: best score, or "-" when none that week. Table style and horizontal scroll as `DashboardTable`.
+- One table per staff member (owner) or only their own (staff). Under each table: `cert.view` (to C1 for that staff member) when earned, else `cert.notYet`. The owner sees this for every staff member (OQ-30). Rows: situations with at least one attempt by that staff member, title in UI language. Columns: IST weeks (Monday start) with attempts, oldest left. Cell: best score, or "-" when none that week. Table style and horizontal scroll as `DashboardTable`.
 - States: loading `common.loading`; error N4 `error.load`; empty `dash.empty` (per staff for the owner).
 
 ### C1 Certificate
 
 - Peeche to P1. A preview of the PNG (full column width), then one BigButton: `cert.share` when `navigator.canShare({ files })` is true, else `cert.download` (AC-43).
-- PNG layout (landscape, white, 8 px slate-900 border, text centred, slate-900): `app.name`; `cert.heading`; staff name (largest); `cert.business`; `cert.date`; `cert.passed` and one line per starter situation title. Text in the viewer's current UI language, which is the staff member's (only the staff member opens C1, RQ-6). It must render Devanagari.
+- PNG layout (landscape, white, 8 px slate-900 border, text centred, slate-900): `app.name`; `cert.heading`; staff name (largest); `cert.business`; `cert.date`; `cert.passed` and one line per starter situation title. Text in the staff member's interface language (spec 5.7). When the staff member opens C1, that is the current UI language. When the owner opens C1 (OQ-30, AC-43), the same screen, PNG and Share or Download button are shown; which language the owner's device uses is open (RQ-9). It must render Devanagari.
 - States: loading `common.loading` while the PNG is made; error N4 `error.load`. Not earned (URL opened directly): `cert.notYet` and no button.
 
 ### O3 per-staff WhatsApp button (built here; the O3 staff list is R2-6)
@@ -1029,7 +1065,7 @@ Push notification title: `app.name`. Its text uses the UI language saved when th
 
 | Key | Hinglish | Hindi | English |
 |---|---|---|---|
-| custlang.hint | Guest is bhasha mein bolenge. Coach ka feedback bhi isi bhasha mein hoga. | मेहमान इस भाषा में बोलेंगे। कोच का फ़ीडबैक भी इसी भाषा में होगा। | The customer speaks this language. The coach feedback uses it too. |
+| custlang.hint | Customer is bhasha mein bolenge. Coach ka feedback bhi isi bhasha mein hoga. | ग्राहक इस भाषा में बोलेंगे। कोच का फ़ीडबैक भी इसी भाषा में होगा। | The customer speaks this language. The coach feedback uses it too. |
 
 ---
 
@@ -1041,11 +1077,13 @@ No screens and no copy. Analytics, Sentry and backups are invisible to users.
 
 ## R2-9. Open questions
 
-- RQ-1 "Install Android app" is a "home screen link" (spec 5.6, AC-40). Designed on A1 (the start screen everyone sees). Should it be on owner home O1 instead, or both?
-- RQ-2 AC-30: "owner voice flow prompts contain the business type name". Does this include the spoken UI prompt `owner.prompt` ("Bataiye, kaunsi situation hai..."), or only the LLM prompts? Designed: `owner.prompt` unchanged (RA-6).
-- RQ-3 Privacy notice text `consent.p1` to `consent.p5`, version 1, was written by the designer from spec facts. Please approve or change.
-- RQ-4 RA-3: AC-quoted labels ("Try a demo", "Sign up", "Log in", "Staff mode", "Install Android app", "Remind on WhatsApp", "Customer language", the language options and the plan texts) stay English in Hindi and Hinglish too. Approve?
-- RQ-5 Push reminder text language: the UI language saved when staff tap `remind.allow`. Approve?
-- RQ-6 Certificates are shown only to the staff member (P1 own view, C1). The owner sees scores but no certificate. Approve?
-- RQ-7 Log in with an unregistered number shows `auth.noAccount`, which tells anyone whether a number has an account (AC-13 already does this for staff without email). Keep, or use one generic message?
+- RQ-1 Answered (OQ-26): "Install Android app" on A1 and O1.
+- RQ-2 Answered (OQ-27): only the LLM prompts name the business type; `owner.prompt` unchanged.
+- RQ-3 Answered (OQ-35): notice approved with p2 and p4 changed and p6 added; version stays 1.
+- RQ-4 Answered (OQ-39): AC-quoted labels stay English in all three UI languages.
+- RQ-5 Answered (OQ-29): push text in the UI language saved at `remind.allow`.
+- RQ-6 Answered (OQ-30): the owner also sees, shares and downloads each staff member's certificate.
+- RQ-7 Answered (OQ-31, OQ-32): one generic login message (`auth.loginSent`); "phone in use" at signup only after the code.
+- RQ-8 Open. Spec 5.3 says login never reveals whether a number has an account or an email, but defines the generic message only for `email` mode. In `demo` OTP mode (Docker, code shown on screen), what does A5 show for an unregistered number, and for a staff number with no email: `auth.noAccount` / `auth.staffNoEmail` as before, or A3 with no code?
+- RQ-9 Open. Spec 5.7 says the certificate PNG is in the staff member's interface language. That language lives on the staff member's device (`abhyaas.lang`), and GET /api/certificate (architecture.md) returns no language. When the owner opens C1, which language is used: the owner's current UI language, or a language stored for the staff member (which would need a new stored value)?
 

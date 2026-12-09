@@ -6,7 +6,7 @@ Status: approved by the user on 9 December 2026.
 ## 0. Relation to the round-1 spec
 
 - `spec-round1.md` (the round-1 spec, copied unchanged) and `spec-clarifications.md` define the current app. All current behaviour not changed by this spec stays as defined there. Where this spec differs, this spec wins.
-- In this file, round-1 criteria are written "R1 AC-n". New criteria are AC-1 to AC-65.
+- In this file, round-1 criteria are written "R1 AC-n". New criteria are AC-1 to AC-66.
 - Round-1 items replaced by this spec: non-goals "Login, accounts, passwords or roles", "Multiple hotels", "Retail store staff", "Adding, editing or deleting staff members", "Analytics beyond the attempt records"; D-9 pass mark (80 becomes 60); D-25, D-26 and D-43 storage (replaced by Postgres); D-39 "No login, no cookies" (the demo path keeps URL query state; signed-in use adds a session cookie). Criteria replaced: R1 AC-1 (start screen, see AC-3), R1 AC-3 (`storage` value), R1 AC-5, R1 AC-6, R1 AC-34, R1 AC-37, R1 AC-48, R1 AC-49, R1 AC-50, R1 AC-51. R1 AC-10 now applies to the Hotel demo business. R1 AC-52 stays, with the sim runs entering through the Hotel demo business.
 
 ## 1. Problem statement
@@ -126,7 +126,7 @@ Build steps, in build order. If time runs short, cut from the end (step 8 first)
 ### 5.7 Progress, certificates, reminders
 
 - Progress: per staff member and situation, the best score for each IST week (Monday to Sunday) that has attempts (OQ-18). Owners see all staff; staff see only their own.
-- Certificate: earned when every starter situation of the business's type has at least one attempt by that staff member with score >= 60 (any persona). Owner-made situations are not needed. The PNG shows staff name, business name, business type, date earned (IST date of the attempt that completed the set) and the situations passed, in the staff member's interface language. The share button opens the system share sheet with the PNG where the browser can share files; otherwise it downloads the PNG. The owner can also open, share and download each staff member's certificate from that staff member's progress (OQ-30).
+- Certificate: earned when every starter situation of the business's type has at least one attempt by that staff member with score >= 60 (any persona). Owner-made situations are not needed. The PNG shows staff name, business name, business type, date earned (IST date of the attempt that completed the set) and the situations passed, in the current UI language of whoever opens it (staff member or owner; OQ-42). The share button opens the system share sheet with the PNG where the browser can share files; otherwise it downloads the PNG. The owner can also open, share and download each staff member's certificate from that staff member's progress (OQ-30).
 - Push reminders (staff signed in with their own login, installed app, after they allow notifications; AD-R2-16): a daily job at 10 AM IST sends one push to each subscribed staff member with no attempt in the last 3 days and no reminder in the last 3 days (OQ-19). The push text is in the UI language saved when the staff member allowed reminders (OQ-29). Off when VAPID keys are not set (Docker).
 - "Remind on WhatsApp": on the owner dashboard, per staff member, opens `https://wa.me/91<phone>?text=<URL-encoded message>`. The message has the staff name and the app link; copy is written by the designer in Hindi, Hinglish and English.
 
@@ -247,6 +247,8 @@ Design and architecture questions. The user said: "Ask everything from product m
 - OQ-37 For types other than Hotel, round-1 "guest" and "hotel" wording becomes "customer" and "business" (5.1).
 - OQ-38 (Q-R2-2) Neon region closest to India on the free tier (Mumbai if offered, else Singapore `aws-ap-southeast-1`), with the Vercel function region next to the database (`bom1` or `sin1`). The main session suggested `bom1` with Singapore. It is changed because each request runs several sequential database queries, so the functions should sit next to the database.
 - OQ-39 (RQ-4) Labels quoted in ACs ("Try a demo", "Sign up", "Log in", "Staff mode", "Install Android app", "Remind on WhatsApp", "Customer language", the language options and the plan texts) stay English in all three UI languages, as the round-1 badges do (R1 D-5).
+- OQ-41 (design RQ-8), changed from the main session's suggestion. In `demo` OTP mode, a number that cannot log in (unregistered, or staff without email) gets no code screen. It sees one demo-only message: "This number cannot log in here. New owners: Sign up. Staff without an email: use Staff mode on the owner's phone." The message is the same for both cases, in the three UI languages. Reason: demo mode shows codes on screen, so it already reveals which numbers have accounts and lets anyone log in (N2-5; Docker only, Vercel refuses demo mode). Hiding the difference protects nothing there, and a code screen where every code fails would mislead jury testers. Email mode keeps the generic behaviour of OQ-31.
+- OQ-42 (design RQ-9) A certificate is drawn in the current UI language of whoever opens it. No new value is stored.
 - OQ-40 Architect decisions AD-R2-1 to AD-R2-20 (architecture.md R2-0.4) are accepted. Risks N2-1 (client-reported minutes), N2-3 (removed staff data kept until the business is deleted) and N2-5 (on-screen code in Docker) are accepted for this round. N2-2 is closed by OQ-33. N2-4 (`.dockerignore` lacks `.env.local`) is unrelated and reported, not fixed.
 
 ## 10. Success measures
@@ -342,4 +344,5 @@ Release
 Added by product manager decisions (OQ-24 to OQ-40)
 - AC-63 Unit test: for every type except Hotel, the staff screen copy, briefings and feedback shown for that type contain none of "guest", "Guest", "hotel", "Hotel", "मेहमान", "गेस्ट", "होटल"; Hotel copy equals its round-1 text.
 - AC-64 The privacy notice shows p1 to p6 with the OQ-35 text in English, and the same points in Hindi and Hinglish.
+- AC-66 In `demo` OTP mode, login with an unregistered number and with a staff number that has no email both show the OQ-41 message and no code. A registered number with email gets the on-screen code. A certificate opened by an owner whose UI language is Hindi is drawn in Hindi.
 - AC-65 The live link's Vercel functions run in the region set in OQ-38, next to the Neon database region (checked in the Vercel and Neon project settings).

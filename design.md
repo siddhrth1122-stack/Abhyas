@@ -687,7 +687,7 @@ Demo path: every round-1 route also carries the demo business id (spec section 0
 ### A5 Log in
 
 - Header, Peeche (A1), h1 "Log in" (fixed), phone field as A2, BigButton `auth.continue`.
-- Errors: `auth.phoneInvalid`, `otp.tooMany`, `otp.locked`, `otp.sendFailed`. In email mode no error says whether the number is registered or has an email: any valid phone goes to A3 with `auth.loginSent` (OQ-31, AC-13). The same rate limits apply to every number. In demo OTP mode, what an unregistered number or a staff number with no email sees is open (RQ-8).
+- Errors: `auth.phoneInvalid`, `otp.tooMany`, `otp.locked`, `otp.sendFailed`. In email mode no error says whether the number is registered or has an email: any valid phone goes to A3 with `auth.loginSent` (OQ-31, AC-13). The same rate limits apply to every number. In demo OTP mode (OQ-41, AC-66), an unregistered number and a staff number with no email both stay on A5 with `auth.demoCannotLogin` under the phone field (DD-5 error line) and get no code screen; a registered number with email goes to A3 with the on-screen code.
 - Optional `Banner` `auth.sessionEnded` at the top when opened by DD-4.
 - Sign-in off: as A2.
 
@@ -789,8 +789,7 @@ English only, plain text, for every code email (login, sign up, email change), e
 | auth.phoneInvalid | 10 digit ka mobile number daaliye jo 6, 7, 8 ya 9 se shuru ho. | 10 अंकों का मोबाइल नंबर डालिए जो 6, 7, 8 या 9 से शुरू हो। | Enter a 10-digit mobile number starting with 6, 7, 8 or 9. |
 | auth.emailInvalid | Sahi email daaliye. | सही ईमेल डालिए। | Enter a valid email. |
 | auth.phoneInUse | Yeh number pehle se kisi business mein hai. | यह नंबर पहले से किसी बिज़नेस में है। | This number is already used by a business. |
-| auth.noAccount (never in email mode; demo OTP mode use open, RQ-8) | Is number ka koi account nahi hai. | इस नंबर का कोई खाता नहीं है। | No account uses this number. |
-| auth.staffNoEmail (never in email mode; demo OTP mode use open, RQ-8) | Aapka email set nahi hai. Owner ke phone par Staff mode mein practice kijiye. | आपका ईमेल सेट नहीं है। Owner के फ़ोन पर स्टाफ़ मोड में अभ्यास कीजिए। | You have no email set. Practise in Staff mode on your owner's phone. |
+| auth.demoCannotLogin (demo OTP mode only, OQ-41) | Yeh number yahan log in nahi kar sakta. Naye owner: Sign up kijiye. Bina email wale staff: owner ke phone par Staff mode use kijiye. | यह नंबर यहाँ लॉग इन नहीं कर सकता। नए owner: Sign up कीजिए। बिना ईमेल वाले स्टाफ़: owner के फ़ोन पर स्टाफ़ मोड इस्तेमाल कीजिए। | This number cannot log in here. New owners: Sign up. Staff without an email: use Staff mode on the owner's phone. |
 | auth.loginSent | Agar yeh number log in kar sakta hai, toh code uske saved email par bheja gaya hai. Inbox mein na mile toh Spam folder dekhiye. Jin staff ka email nahi hai, woh owner ke phone par Staff mode mein practice karein. | अगर यह नंबर लॉग इन कर सकता है, तो कोड उसके सेव किए गए ईमेल पर भेजा गया है। इनबॉक्स में न मिले तो स्पैम फ़ोल्डर देखिए। जिन स्टाफ़ का ईमेल नहीं है, वे owner के फ़ोन पर स्टाफ़ मोड में अभ्यास करें। | If this number can log in, we sent a code to its saved email. If it is not in your inbox, check the Spam folder. Staff without an email practise in Staff mode on the owner's phone. |
 | auth.signinOff | Abhi sign-in band hai. Aap demo business try kar sakte hain. | अभी साइन-इन बंद है। आप डेमो बिज़नेस आज़मा सकते हैं। | Sign-in is off right now. You can try a demo business. |
 | auth.toDemo | Demo dekhiye | डेमो देखिए | See the demos |
@@ -989,7 +988,7 @@ Three BigButtons with `checked`, order Lite, Starter, Growth. Text is fixed Engl
 ### C1 Certificate
 
 - Peeche to P1. A preview of the PNG (full column width), then one BigButton: `cert.share` when `navigator.canShare({ files })` is true, else `cert.download` (AC-43).
-- PNG layout (landscape, white, 8 px slate-900 border, text centred, slate-900): `app.name`; `cert.heading`; staff name (largest); `cert.business`; `cert.date`; `cert.passed` and one line per starter situation title. Text in the staff member's interface language (spec 5.7). When the staff member opens C1, that is the current UI language. When the owner opens C1 (OQ-30, AC-43), the same screen, PNG and Share or Download button are shown; which language the owner's device uses is open (RQ-9). It must render Devanagari.
+- PNG layout (landscape, white, 8 px slate-900 border, text centred, slate-900): `app.name`; `cert.heading`; staff name (largest); `cert.business`; `cert.date`; `cert.passed` and one line per starter situation title. Text in the current UI language of whoever opens C1, staff member or owner (OQ-42, AC-66); no language is stored. When the owner opens C1 (OQ-30, AC-43), the same screen, PNG and Share or Download button are shown. It must render Devanagari.
 - States: loading `common.loading` while the PNG is made; error N4 `error.load`. Not earned (URL opened directly): `cert.notYet` and no button.
 
 ### O3 per-staff WhatsApp button (built here; the O3 staff list is R2-6)
@@ -1084,6 +1083,6 @@ No screens and no copy. Analytics, Sentry and backups are invisible to users.
 - RQ-5 Answered (OQ-29): push text in the UI language saved at `remind.allow`.
 - RQ-6 Answered (OQ-30): the owner also sees, shares and downloads each staff member's certificate.
 - RQ-7 Answered (OQ-31, OQ-32): one generic login message (`auth.loginSent`); "phone in use" at signup only after the code.
-- RQ-8 Open. Spec 5.3 says login never reveals whether a number has an account or an email, but defines the generic message only for `email` mode. In `demo` OTP mode (Docker, code shown on screen), what does A5 show for an unregistered number, and for a staff number with no email: `auth.noAccount` / `auth.staffNoEmail` as before, or A3 with no code?
-- RQ-9 Open. Spec 5.7 says the certificate PNG is in the staff member's interface language. That language lives on the staff member's device (`abhyaas.lang`), and GET /api/certificate (architecture.md) returns no language. When the owner opens C1, which language is used: the owner's current UI language, or a language stored for the staff member (which would need a new stored value)?
+- RQ-8 Answered (OQ-41): in demo OTP mode, a number that cannot log in sees one demo-only message, `auth.demoCannotLogin`, and no code screen.
+- RQ-9 Answered (OQ-42): the certificate is drawn in the current UI language of whoever opens it; no new value is stored.
 

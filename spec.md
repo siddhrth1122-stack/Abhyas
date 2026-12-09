@@ -1,7 +1,7 @@
 # Abhyaas: Round 2 spec
 
 Spec date: 9 December 2026. Deadline: everything finished and deployed by 5 PM IST, 13 December 2026 (building allowed that day).
-Status: draft, waiting for user approval.
+Status: approved by the user on 9 December 2026.
 
 ## 0. Relation to the round-1 spec
 
@@ -306,7 +306,7 @@ Release
 - AC-56 No file under `src/` or README.md contains an em-dash or an emoji.
 - AC-57 All round-1 criteria not replaced in section 0 still pass.
 - AC-58 .env.example lists every variable in section 7 with empty values; no file in the repo contains a real key.
-- AC-59 The Vercel Blob file `abhyaas/db.json` still exists after the Round 2 deploy.
+- AC-59 The Vercel Blob files `abhyaas/db.json` and `abhyaas/db-final.json` still exist after the Round 2 deploy.
 - AC-60 Jury path on the live link, for each shipped type: open its demo business, complete a keyed call on its scripted situation and on one other starter situation, each ending on the scorecard.
 - AC-61 `npm run test:sim` passes: R1 SIM-1 to SIM-5 through the Hotel demo business, plus one run per persona of every other shipped type's scripted situation.
 - AC-62 In demo setup, sign up as a new owner with the on-screen code, add a staff member, complete a keyless call in staff mode, and see it on the dashboard.

@@ -249,6 +249,11 @@ Design and architecture questions. The user said: "Ask everything from product m
 - OQ-39 (RQ-4) Labels quoted in ACs ("Try a demo", "Sign up", "Log in", "Staff mode", "Install Android app", "Remind on WhatsApp", "Customer language", the language options and the plan texts) stay English in all three UI languages, as the round-1 badges do (R1 D-5).
 - OQ-41 (design RQ-8), changed from the main session's suggestion. In `demo` OTP mode, a number that cannot log in (unregistered, or staff without email) gets no code screen. It sees one demo-only message: "This number cannot log in here. New owners: Sign up. Staff without an email: use Staff mode on the owner's phone." The message is the same for both cases, in the three UI languages. Reason: demo mode shows codes on screen, so it already reveals which numbers have accounts and lets anyone log in (N2-5; Docker only, Vercel refuses demo mode). Hiding the difference protects nothing there, and a code screen where every code fails would mislead jury testers. Email mode keeps the generic behaviour of OQ-31.
 - OQ-42 (design RQ-9) A certificate is drawn in the current UI language of whoever opens it. No new value is stored.
+- OQ-43 (developer plan Q-8) Accepted, with three limits:
+  - `tests/copy.test.ts` reads section 3.5 from `spec-round1.md`.
+  - It checks that every round-1 key is present with its round-1 text, except an explicit exclusion list in the test. Each excluded key has a comment citing the spec or design section that changes it (for now only `result.passRule`).
+  - New Round 2 keys are allowed. Customer-wording variants are separate keys and never change the round-1 entries, so Hotel stays equal to round 1.
+- OQ-44 (developer plan) The `src/app/layout.tsx` metadata description changes from "Voice practice for hotel front-desk staff." to exactly "Voice practice for customer-facing staff of small businesses." It names no type, so it stays true if types are cut. It is built in WP-W. The title "Abhyaas" is unchanged.
 - OQ-40 Architect decisions AD-R2-1 to AD-R2-20 (architecture.md R2-0.4) are accepted. Risks N2-1 (client-reported minutes), N2-3 (removed staff data kept until the business is deleted) and N2-5 (on-screen code in Docker) are accepted for this round. N2-2 is closed by OQ-33. N2-4 (`.dockerignore` lacks `.env.local`) is unrelated and reported, not fixed.
 
 ## 10. Success measures
@@ -342,7 +347,7 @@ Release
 - AC-62 In demo setup, sign up as a new owner with the on-screen code, add a staff member, complete a keyless call in staff mode, and see it on the dashboard.
 
 Added by product manager decisions (OQ-24 to OQ-40)
-- AC-63 Unit test: for every type except Hotel, the staff screen copy, briefings and feedback shown for that type contain none of "guest", "Guest", "hotel", "Hotel", "मेहमान", "गेस्ट", "होटल"; Hotel copy equals its round-1 text.
+- AC-63 Unit test: for every type except Hotel, the staff screen copy, briefings and feedback shown for that type contain none of "guest", "Guest", "hotel", "Hotel", "मेहमान", "गेस्ट", "होटल"; Hotel copy equals its round-1 text. The page metadata description is exactly "Voice practice for customer-facing staff of small businesses." (OQ-44).
 - AC-64 The privacy notice shows p1 to p6 with the OQ-35 text in English, and the same points in Hindi and Hinglish.
 - AC-66 In `demo` OTP mode, login with an unregistered number and with a staff number that has no email both show the OQ-41 message and no code. A registered number with email gets the on-screen code. A certificate opened by an owner whose UI language is Hindi is drawn in Hindi.
 - AC-65 The live link's Vercel functions run in the region set in OQ-38, next to the Neon database region (checked in the Vercel and Neon project settings).

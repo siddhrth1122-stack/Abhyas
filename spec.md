@@ -6,7 +6,7 @@ Status: approved by the user on 9 December 2026.
 ## 0. Relation to the round-1 spec
 
 - `spec-round1.md` (the round-1 spec, copied unchanged) and `spec-clarifications.md` define the current app. All current behaviour not changed by this spec stays as defined there. Where this spec differs, this spec wins.
-- In this file, round-1 criteria are written "R1 AC-n". New criteria are AC-1 to AC-62.
+- In this file, round-1 criteria are written "R1 AC-n". New criteria are AC-1 to AC-65.
 - Round-1 items replaced by this spec: non-goals "Login, accounts, passwords or roles", "Multiple hotels", "Retail store staff", "Adding, editing or deleting staff members", "Analytics beyond the attempt records"; D-9 pass mark (80 becomes 60); D-25, D-26 and D-43 storage (replaced by Postgres); D-39 "No login, no cookies" (the demo path keeps URL query state; signed-in use adds a session cookie). Criteria replaced: R1 AC-1 (start screen, see AC-3), R1 AC-3 (`storage` value), R1 AC-5, R1 AC-6, R1 AC-34, R1 AC-37, R1 AC-48, R1 AC-49, R1 AC-50, R1 AC-51. R1 AC-10 now applies to the Hotel demo business. R1 AC-52 stays, with the sim runs entering through the Hotel demo business.
 
 ## 1. Problem statement
@@ -68,7 +68,8 @@ Build steps, in build order. If time runs short, cut from the end (step 8 first)
 - Agents write all new starter content to the same level of detail as spec-clarifications.md 11.3 (titles, facts, briefing, 1 to 6 actions, 0 to 5 banned phrases, keyword lists, suggested lines, praise and miss lines, in hi, hinglish, hinglishDeva and en). The user reviews it if time allows.
 - Clinic & pharmacy content gives no medical advice: no medicine name, dose or diagnosis; each situation has a required action that refers the customer to the doctor or pharmacist, and its better lines do the same.
 - A new business gets its own copy of its type's starter situations at signup.
-- Custom: the owner enters a type name at signup. The owner voice flow (R1 Flow 1) works for every type, and its prompts name the business type.
+- Custom: the owner enters a type name at signup. The owner voice flow (R1 Flow 1) works for every type, and its LLM prompts (extraction and personas) name the business type. The spoken `owner.prompt` stays unchanged (OQ-27).
+- Wording: for every type except Hotel, round-1 UI, briefing and feedback copy that says "guest" or "hotel" says "customer" or "business" instead (Hindi: ग्राहक, बिज़नेस). Hotel keeps its round-1 wording (OQ-37).
 - Pass mark is 60 for every situation in every type (score >= 60). Not owner-editable.
 
 ### 5.2 Demo businesses (no login)
@@ -81,10 +82,12 @@ Build steps, in build order. If time runs short, cut from the end (step 8 first)
 
 ### 5.3 Accounts and login
 
-- Identity is a +91 mobile number (10 digits, first digit 6 to 9). One number belongs to one business only (as owner or as staff). A number already in use gives an error and nothing is created.
+- Identity is a +91 mobile number (10 digits, first digit 6 to 9). One number belongs to one business only (as owner or as staff). A number already in use gives an error and nothing is created. At signup this check runs only after the code is verified, so the error is never shown to someone who has not passed the code step (OQ-32).
 - Owner signup: phone, email, privacy notice with a consent checkbox (required) → one-time code → business name, type (and type name for Custom), plan (Lite preselected), 4-digit owner PIN.
 - Login: phone → code sent to the saved email (live link) or shown on screen (demo OTP mode). The email is never typed at login.
-- OTP: 6 digits, valid 5 minutes, single use, stored hashed. Per phone: the first code plus at most 3 resends in any 15 minutes. 5 wrong codes lock the phone for 15 minutes.
+- Login never reveals whether a number has an account or an email. In `email` mode, after any valid phone is entered the screen shows one generic message: a code has been sent to the saved email if this number can log in, check spam, and staff without an email practise in Staff mode on the owner's phone. The same rate limits apply whether or not the number is registered (OQ-31).
+- OTP: 6 digits, valid 5 minutes, single use, stored hashed. Per phone: the first code plus at most 3 resends in any 15 minutes. 5 wrong codes lock the phone for 15 minutes. Per IP: at most 10 code sends per hour across all phones and emails (OQ-25).
+- OTP email (English, plain text): subject `Abhyaas code: {code}`; body `Your Abhyaas login code is {code}. It expires in 5 minutes. If you did not ask for it, ignore this email.` (OQ-24).
 - OTP modes (`OTP_MODE`):
   - `demo`: the code is shown on the login screen. Docker always uses this.
   - `email`: the code is sent by Brevo to the saved email. The login screen tells the user to check spam. If `BREVO_API_KEY` or `OTP_EMAIL_FROM` is empty, Sign up and Log in show a "sign-in is off" message and only demo businesses work.
@@ -96,7 +99,7 @@ Build steps, in build order. If time runs short, cut from the end (step 8 first)
 
 - The owner adds staff with name, phone, email (optional) and a role label of the type. The owner removes staff; their sessions end at once and their past attempts are kept.
 - Staff with an email log in with their phone and a code sent to that email. Staff without an email can only use staff mode. At first login staff see the privacy notice and must give consent before any other screen.
-- Staff mode: on the owner's logged-in device the owner taps "Staff mode"; staff pick their name and practise as themselves. Owner screens are blocked in staff mode. Leaving staff mode needs the 4-digit owner PIN; 5 wrong PINs lock it for 15 minutes (OQ-14).
+- Staff mode: on the owner's logged-in device the owner taps "Staff mode"; staff pick their name and practise as themselves. The first time a staff member is picked in staff mode (and they have not given consent before), they see the privacy notice and must give consent before practising; the consent is stored for that staff member (OQ-33). Owner screens are blocked in staff mode. Leaving staff mode needs the 4-digit owner PIN; 5 wrong PINs lock it for 15 minutes (OQ-14). Logout is blocked in staff mode (AD-R2-19).
 - An audit log row is written for every staff add and remove: business, acting user, action, staff id, time. It is not shown in the UI (OQ-16).
 
 ### 5.5 Plans and minutes
@@ -118,13 +121,13 @@ Build steps, in build order. If time runs short, cut from the end (step 8 first)
 ### 5.6 Phone app
 
 - Installable web app: manifest (name "Abhyaas", icons 192 and 512 px, `display: standalone`, `start_url: /`) and a service worker.
-- Android APK: a self-signed app that opens the live link full screen. Home screen link "Install Android app" downloads it (from `/abhyaas.apk` on the live link, OQ-17). README has the same link and the iPhone "Add to Home Screen" steps.
+- Android APK: a self-signed app (package id `in.abhyaas.app`) that opens `https://abhyaas-sidprak.vercel.app` full screen. The link "Install Android app" on the start screen and on owner home downloads it (from `/abhyaas.apk` on the live link, OQ-17, OQ-26). README has the same link and the iPhone "Add to Home Screen" steps. The keystore and its passwords are kept outside the repo and handed to the user. If the APK cannot be built (no Android toolchain, AS-5), the APK is deferred: the "Install Android app" link is not shown, and the installable web app covers phones (OQ-28).
 
 ### 5.7 Progress, certificates, reminders
 
 - Progress: per staff member and situation, the best score for each IST week (Monday to Sunday) that has attempts (OQ-18). Owners see all staff; staff see only their own.
-- Certificate: earned when every starter situation of the business's type has at least one attempt by that staff member with score >= 60 (any persona). Owner-made situations are not needed. The PNG shows staff name, business name, business type, date earned (IST date of the attempt that completed the set) and the situations passed, in the staff member's interface language. The share button opens the system share sheet with the PNG where the browser can share files; otherwise it downloads the PNG.
-- Push reminders (staff, installed app, after they allow notifications): a daily job at 10 AM IST sends one push to each subscribed staff member with no attempt in the last 3 days and no reminder in the last 3 days (OQ-19). Off when VAPID keys are not set (Docker).
+- Certificate: earned when every starter situation of the business's type has at least one attempt by that staff member with score >= 60 (any persona). Owner-made situations are not needed. The PNG shows staff name, business name, business type, date earned (IST date of the attempt that completed the set) and the situations passed, in the staff member's interface language. The share button opens the system share sheet with the PNG where the browser can share files; otherwise it downloads the PNG. The owner can also open, share and download each staff member's certificate from that staff member's progress (OQ-30).
+- Push reminders (staff signed in with their own login, installed app, after they allow notifications; AD-R2-16): a daily job at 10 AM IST sends one push to each subscribed staff member with no attempt in the last 3 days and no reminder in the last 3 days (OQ-19). The push text is in the UI language saved when the staff member allowed reminders (OQ-29). Off when VAPID keys are not set (Docker).
 - "Remind on WhatsApp": on the owner dashboard, per staff member, opens `https://wa.me/91<phone>?text=<URL-encoded message>`. The message has the staff name and the app link; copy is written by the designer in Hindi, Hinglish and English.
 
 ### 5.8 Dashboard and export (owner only)
@@ -154,18 +157,19 @@ Build steps, in build order. If time runs short, cut from the end (step 8 first)
 - S-2 Session cookie as in 5.3. Removed staff and deleted businesses lose their sessions at once.
 - S-3 Every database query for business data is scoped to the business of the session (or of the chosen demo business on the demo path). An id from another business gives 404.
 - S-4 Role checks on the server: owner-only actions return 403 for staff and in staff mode; signed-in routes return 401 without a session.
-- S-5 Rate limits on the paid endpoints (STT, TTS, LLM guest reply, LLM scoring, owner extract and personas), stored in Postgres so they hold across server instances: per IP 30 speech (STT plus TTS) requests and 20 AI requests per minute; per business 120 paid requests per minute. Over the limit: HTTP 429 `rate_limited`.
+- S-5 Rate limits on the paid endpoints (STT, TTS, LLM guest reply, LLM scoring, owner extract and personas), stored in Postgres so they hold across server instances: per IP 30 speech (STT plus TTS) requests and 20 AI requests per minute; per business 120 paid requests per minute. Over the limit: HTTP 429 `rate_limited`. Exception: LLM scoring runs inside POST /api/attempts; when its limit is reached, the attempt is still saved and metered, scored with keywords (`scoringSource` "keyword"), and `rate_limited` is logged, with no 429 (OQ-34). Per IP at most 10 OTP code sends per hour (5.3).
 - S-6 Every request body and query is validated with zod; invalid input gives 400 `bad_request`.
 - S-7 Security headers on every response: Content-Security-Policy, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` allowing the microphone for self only; `Strict-Transport-Security` on the live link.
 - S-8 Secrets are read only on the server and never sent to the browser or written to logs.
 - S-9 Practice audio is never stored; only transcripts and scores are.
-- S-10 Privacy notice and consent at owner signup and staff first login; the time and notice version of each consent are stored.
+- S-10 Privacy notice and consent at owner signup, at staff first login, and the first time a staff member is picked in staff mode; the time and notice version of each consent are stored. Notice text: design.md `consent.p1` to `consent.p5` with the changes in OQ-35.
 - S-11 Owner can delete all business data (5.11). Audit log of staff added and removed (5.4).
 - S-12 Backups encrypted (5.10).
 
 ## 7. Database and environment
 
-- Postgres. Live link: Neon free tier connected through the Vercel integration. Docker: a Postgres container, so `docker compose up` runs two containers (app and database) with a named volume for the database.
+- Hosting: Vercel Hobby (free) plan (OQ-36).
+- Postgres. Live link: Neon free tier connected through the Vercel integration, in the Neon region closest to India that the free tier offers (Mumbai if offered, otherwise Singapore `aws-ap-southeast-1`), with the Vercel function region set next to it (`bom1` for Mumbai, `sin1` for Singapore) (OQ-38). Docker: a Postgres container, so `docker compose up` runs two containers (app and database) with a named volume for the database.
 - The database starts fresh from the seed (7 demo businesses). The app no longer reads or writes the Vercel Blob file `abhyaas/db.json`; that file is kept as a backup and not deleted.
 - All variables are optional for Docker; `docker compose up` with no .env runs the whole app with no outside accounts.
 
@@ -202,8 +206,8 @@ Items the user answered "you decide" or "not sure", and decisions made by the ma
 - OQ-3 Email provider: Brevo free tier, user's Gmail as verified single sender, "check spam" note; Resend dropped. Decided by main session, shown to user (user chose 1b).
 - OQ-4 Business types and roles: Hotel, Restaurant/cafe, Retail/shop, Custom. Decided by main session, shown to user (user confirmed).
 - OQ-5 Extra types Salon & spa, Clinic & pharmacy, Gym & fitness with their roles and 6 topics each, and the scripted one per type. Decided by main session, shown to user.
-- OQ-6 Demo business names (user said "You pick names"). Proposed, not user-confirmed: Hotel Kesar, Jaipur (staff Ravi, Pooja: Front desk); Swad Restaurant, Lucknow (Arjun: Waiter, Neha: Counter staff); Sharma General Store, Kanpur (Imran: Cashier, Kavita: Floor and stock staff); Roop Salon, Bhopal (Sana: Receptionist, Rohit: Stylist/therapist); Sehat Clinic, Nagpur (Meena: Receptionist, Vikas: Pharmacy counter); Fit Zone Gym, Patna (Karan: Front desk, Priya: Trainer); Custom: Mobile Repair Centre, Agra, type name "Mobile repair" (Amit, Sunita: Staff).
-- OQ-7 Seeded certified staff member: in the Hotel demo business, in Docker and on the live link, re-seeded nightly. Decided by main session, shown to user. Which person: Pooja. Proposed, not user-confirmed.
+- OQ-6 Demo business names (user said "You pick names"). Proposed, not user-confirmed: Hotel Kesar, Jaipur (staff Ravi, Pooja: Front desk); Swad Restaurant, Lucknow (Arjun: Waiter, Neha: Counter staff); Sharma General Store, Kanpur (Imran: Cashier, Kavita: Floor and stock staff); Roop Salon, Bhopal (Sana: Receptionist, Rohit: Stylist/therapist); Sehat Clinic, Nagpur (Meena: Receptionist, Vikas: Pharmacy counter); Fit Zone Gym, Patna (Karan: Front desk, Priya: Trainer); Custom: Mobile Repair Centre, Agra, type name "Mobile repair" (Amit, Sunita: Staff). Confirmed by main session.
+- OQ-7 Seeded certified staff member: in the Hotel demo business, in Docker and on the live link, re-seeded nightly. Decided by main session, shown to user. Which person: Pooja. Confirmed by main session.
 - OQ-8 Saved email only; owner email change by code to the new address; lost email fixed by the operator. Decided by main session, shown to user.
 - OQ-9 Staff email entered by the owner when adding staff; staff without email use staff mode only. Decided by main session, shown to user.
 - OQ-10 Cut order Gym, then Clinic, then Salon. Decided by main session, shown to user.
@@ -221,6 +225,30 @@ Items the user answered "you decide" or "not sure", and decisions made by the ma
 - OQ-22 "3 resends per 15 minutes" read as the first code plus 3 resends. Proposed, not user-confirmed.
 - OQ-23 Extra customer languages need the LLM as well as Sarvam (5.9). Proposed, not user-confirmed.
 
+Design and architecture questions. The user said: "Ask everything from product manager, he's capable enough unless there is a blocker." Each item below is decided by product manager on user's delegation.
+
+- OQ-24 (architecture Q-R2-4) OTP email text as in 5.3. The ignore line from the architect's proposal is kept.
+- OQ-25 (Q-R2-5) Per IP at most 10 OTP code sends per hour, so one person cannot use up Brevo's 300 emails a day.
+- OQ-26 (design RQ-1) "Install Android app" is on the start screen and on owner home.
+- OQ-27 (RQ-2) Only the LLM prompts (extraction and personas) name the business type. The spoken `owner.prompt` stays unchanged, because it names no trade and R1 AC-47 and the existing sim checks test its exact text.
+- OQ-28 (Q-R2-3) APK package id `in.abhyaas.app`; it opens `https://abhyaas-sidprak.vercel.app`; the keystore and passwords stay outside the repo and are handed to the user. The builder first tries Bubblewrap with its own JDK and Android SDK download. If that fails, the APK is deferred as in 5.6, AC-39 and AC-40 are reported BLOCKED, and the "Install Android app" link is hidden.
+- OQ-29 (RQ-5) Push reminder text uses the UI language saved when the staff member allowed reminders.
+- OQ-30 (RQ-6) The owner also sees, shares and downloads each staff member's certificate.
+- OQ-31 (RQ-7) Login shows one generic message and never reveals whether a number is registered or has an email (5.3). This also replaces the AC-13 "use staff mode" refusal.
+- OQ-32 To keep OQ-31 consistent, the "number already in use" check at signup runs only after the code is verified. Remaining risk: someone with a working email can still learn whether a number is registered at signup, limited by the OTP rate limits. Accepted for this round.
+- OQ-33 (architecture risk N2-2) Staff who use only Staff mode see the privacy notice and give consent the first time they are picked in staff mode.
+- OQ-34 (Q-R2-1) Option (a): when the AI rate limit is reached, POST /api/attempts still saves and meters the attempt, scores it with keywords, and logs `rate_limited`, with no 429.
+- OQ-35 (RQ-3) The privacy notice is approved with three changes for accuracy (designer updates hi and hinglish to match):
+  - p2 en: "Practice audio is never stored. To run a call, your speech and its text may be sent to speech and AI services (Sarvam and Anthropic)."
+  - p4 en: "The business owner can see each staff member's practice results, including what they said in practice, and their certificates."
+  - New p6 en: "If a staff member is removed, their past practice stays with the business until the owner deletes the business."
+  - Notice version stays 1, because nothing has been released with it yet.
+- OQ-36 (Q-R2-6) Vercel Hobby (free) plan. Cron and duration limits are checked at build (AS-3). If Hobby allows fewer than 3 cron jobs, the jobs run from one daily route.
+- OQ-37 For types other than Hotel, round-1 "guest" and "hotel" wording becomes "customer" and "business" (5.1).
+- OQ-38 (Q-R2-2) Neon region closest to India on the free tier (Mumbai if offered, else Singapore `aws-ap-southeast-1`), with the Vercel function region next to the database (`bom1` or `sin1`). The main session suggested `bom1` with Singapore. It is changed because each request runs several sequential database queries, so the functions should sit next to the database.
+- OQ-39 (RQ-4) Labels quoted in ACs ("Try a demo", "Sign up", "Log in", "Staff mode", "Install Android app", "Remind on WhatsApp", "Customer language", the language options and the plan texts) stay English in all three UI languages, as the round-1 badges do (R1 D-5).
+- OQ-40 Architect decisions AD-R2-1 to AD-R2-20 (architecture.md R2-0.4) are accepted. Risks N2-1 (client-reported minutes), N2-3 (removed staff data kept until the business is deleted) and N2-5 (on-screen code in Docker) are accepted for this round. N2-2 is closed by OQ-33. N2-4 (`.dockerignore` lacks `.env.local`) is unrelated and reported, not fixed.
+
 ## 10. Success measures
 
 - All acceptance criteria below pass and the live link is deployed by 5 PM IST, 13 December 2026.
@@ -237,20 +265,20 @@ Step 1: database, login, security, consent
 - AC-3 The start screen shows "Try a demo" with the 7 demo businesses, and "Sign up" and "Log in". Choosing a demo business shows the round-1 Owner and Staff start screen for it, with no login.
 - AC-4 Signup refuses a phone that is not 10 digits starting 6 to 9 and keeps Continue disabled until the consent box is ticked. A completed signup (phone, email, consent, code, business name, type, plan, PIN) opens owner home of the new business listing its type's starter situations.
 - AC-5 In `demo` OTP mode the login screen shows the 6-digit code and entering it logs in.
-- AC-6 OTP tests with a fake clock: a code is rejected after 5 minutes and after one use; the 5th send for one phone within 15 minutes is refused; after 5 wrong codes even the right code is refused for 15 minutes; the database holds no plain code.
-- AC-7 In `email` mode a code is sent only to the saved email via Brevo; the code is not in any API response or log line; the login screen shows the "check spam" note; the login request accepts no email field.
+- AC-6 OTP tests with a fake clock: a code is rejected after 5 minutes and after one use; the 5th send for one phone within 15 minutes is refused; the 11th send from one IP within one hour is refused; after 5 wrong codes even the right code is refused for 15 minutes; the database holds no plain code.
+- AC-7 In `email` mode a code is sent only to the saved email via Brevo; the code is not in any API response or log line; the login screen shows the "check spam" note; the login request accepts no email field; the email has exactly the subject and body in 5.3.
 - AC-8 In `email` mode with `BREVO_API_KEY` or `OTP_EMAIL_FROM` empty, and on Vercel with `OTP_MODE=demo`, Sign up and Log in show the "sign-in is off" message and demo businesses still work.
 - AC-9 The session cookie has `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=2592000`, and `Secure` on https. After logout the old cookie gets 401.
 - AC-10 Owner email change saves the new email only after the right code sent to the new address is entered.
-- AC-11 Signup or adding staff with a phone already used by any user shows an error and creates nothing.
+- AC-11 Signup or adding staff with a phone already used by any user shows an error and creates nothing. At signup the error appears only after the right code is entered.
 - AC-12 Owner adds staff (name, phone, optional email, role of the type) and removes staff. After removal the staff member's next request gets 401, their attempts still show on the dashboard, and one audit row exists for each add and each remove.
-- AC-13 A staff member with email logs in by phone and code, sees the privacy notice, and cannot open any other screen until consent is given. Login for a staff member without email is refused with a message to use staff mode.
-- AC-14 In staff mode, an attempt by the chosen staff member is saved with their staff id; owner routes return 403; leaving needs the right PIN; 5 wrong PINs lock it for 15 minutes.
+- AC-13 A staff member with email logs in by phone and code, sees the privacy notice, and cannot open any other screen until consent is given. In `email` mode, login with an unregistered number, with a staff number that has no email, and with a registered number with email all show the same generic message from 5.3 and give the same HTTP status and response body; only the registered number with email gets a code.
+- AC-14 In staff mode, an attempt by the chosen staff member is saved with their staff id; owner routes and logout return 403; leaving needs the right PIN; 5 wrong PINs lock it for 15 minutes. A staff member picked for the first time without earlier consent sees the privacy notice and cannot start practice until consent is given; a consent row is then stored for that staff member.
 - AC-15 Integration test with businesses A and B: with A's session, every route that takes an id returns 404 for B's ids, and every list route returns only A's rows.
 - AC-16 Every owner-only route returns 403 for a staff session; every signed-in route returns 401 with no session.
 - AC-17 For every route with a body or query, a test sends one invalid input and gets 400 `bad_request`.
 - AC-18 GET / returns the headers in S-7; on the live link it also returns `Strict-Transport-Security`.
-- AC-19 Rate-limit tests with a fake clock: the 31st speech request and the 21st AI request from one IP in 60 seconds, and the 121st paid request for one business in 60 seconds, get 429 `rate_limited`.
+- AC-19 Rate-limit tests with a fake clock: the 31st speech request and the 21st AI request from one IP in 60 seconds, and the 121st paid request for one business in 60 seconds, get 429 `rate_limited`. A POST /api/attempts over the AI limit returns 200, saves and meters the attempt with `scoringSource` "keyword", and logs `rate_limited`.
 - AC-20 R1 AC-4 passes with every new secret variable in section 7 also set to `test-secret-123`.
 - AC-21 No database table or column holds audio, and POST /api/stt writes no audio to disk or database (code check and test).
 - AC-22 After the owner types the exact business name and confirms delete, the database holds 0 rows of that business in every table, the session is invalid, and the phone can sign up again. Demo businesses show no delete option and the API returns 403.
@@ -263,28 +291,28 @@ Step 2: business types and packs
 - AC-27 With no LLM, persona cards of non-scripted starter situations show "key not set" and are disabled; with the LLM active, a call on one of them completes.
 - AC-28 Every starter situation has 1 to 6 actions, 0 to 5 banned phrases, and text in hi, hinglish, hinglishDeva and en; the R1 AC-33 word check passes over all of it.
 - AC-29 Every Clinic & pharmacy situation has a required action that refers the customer to the doctor or pharmacist, and none of its actions, banned phrases, suggested lines or script lines names a medicine, dose or diagnosis (review checklist).
-- AC-30 Unit test: the owner voice flow prompts contain the business type name for each type, including a Custom type name.
+- AC-30 Unit test: the owner voice flow LLM prompts (extraction and personas) contain the business type name for each type, including a Custom type name. The spoken `owner.prompt` is unchanged (R1 AC-47).
 - AC-31 Scoring tests: R1 AC-34 vectors give 100 pass, 75 pass, 85 pass, 70 pass, 0 fail; 59 fails and 60 passes; feedback says 60 is needed to pass in all three languages.
 - AC-32 Calling the nightly reset job restores every demo business to the seed (staff, situations, attempts, including the seeded certified member) and leaves demo minute usage unchanged.
 
 Step 3: plans and minutes
 - AC-33 The plan picker shows Lite (preselected), Starter and Growth with the prices, included minutes and "₹8/min above plan" text of 5.5, and has no payment step. A plan change in settings changes included minutes at once.
-- AC-34 Metering unit tests: a call with any Sarvam or LLM turn is metered; 61 seconds counts 2 minutes and 60 seconds counts 1; keyless calls and owner situation creation count 0; an attempt at 18:29:59 UTC on 31 December counts in December and one at 18:30:00 UTC counts in January.
+- AC-34 Metering unit tests: a call with any Sarvam or LLM turn is metered; 61 seconds counts 2 minutes and 60 seconds counts 1; keyless calls and owner situation creation count 0; an attempt saved by the server at 18:29:59 UTC on 31 December counts in December and one saved at 18:30:00 UTC counts in January (AD-R2-9).
 - AC-35 The owner warning shows at 80% of included minutes and not at 79%.
-- AC-36 At 100%, starting a new call is refused by the server with `minutes_used_up` and the app shows the message; a call started before reaching 100% finishes and is saved; in the next IST month calls start again.
+- AC-36 At 100%, starting a new call is refused by the server with HTTP 409 `minutes_used_up` (AD-R2-10) and the app shows the message; a call started before reaching 100% finishes and is saved; in the next IST month calls start again.
 - AC-37 Metered calls in any demo business add to one shared 300-minute monthly total, and the 5.5 warning and block rules apply to it.
 
 Step 4: phone app
 - AC-38 Chrome DevTools shows the manifest with no installability errors and an active service worker; on Android Chrome the app installs and opens standalone.
-- AC-39 The APK installs on an Android phone and opens the live link start screen full screen; a practice call completes with the mic.
-- AC-40 The home screen "Install Android app" link downloads the APK; README has the link and the iPhone Add to Home Screen steps.
+- AC-39 The APK (package id `in.abhyaas.app`) installs on an Android phone and opens `https://abhyaas-sidprak.vercel.app` full screen; a practice call completes with the mic. No keystore or keystore password is in the repo. If the APK is deferred (OQ-28), this criterion is reported BLOCKED, not PASS.
+- AC-40 The "Install Android app" link on the start screen and on owner home downloads the APK; README has the link and the iPhone Add to Home Screen steps. If the APK is deferred, the link is on neither screen and README still has the iPhone steps.
 
 Step 5: progress, reminders, certificates
 - AC-41 The progress screen shows, per staff member and situation, the best score per IST week; values equal those computed from the database. A staff session asking for another staff member's progress gets 403.
 - AC-42 Certificate rule tests: earned when every starter situation has a passing attempt by that staff member (any persona); not earned if one is missing; owner-made situations do not affect it.
-- AC-43 The certificate PNG shows staff name, business name, type, date earned and situations passed in the interface language. The share button calls the share sheet with the PNG when `navigator.canShare({ files })` is true, and otherwise downloads the PNG.
+- AC-43 The certificate PNG shows staff name, business name, type, date earned and situations passed in the interface language. The share button calls the share sheet with the PNG when `navigator.canShare({ files })` is true, and otherwise downloads the PNG. The owner can open the same certificate from that staff member's progress.
 - AC-44 In demo setup and on the live link, the seeded staff member in the Hotel demo business has a certificate available.
-- AC-45 Reminder job tests with a fake clock: one push goes to each subscribed staff member with no attempt and no reminder in the last 3 days, and none to others. With VAPID keys empty, no reminder option is shown.
+- AC-45 Reminder job tests with a fake clock: one push goes to each subscribed staff member with no attempt and no reminder in the last 3 days, and none to others; the push text is in the UI language saved at subscription. With VAPID keys empty, no reminder option is shown.
 - AC-46 The dashboard "Remind on WhatsApp" button opens `https://wa.me/91<phone>?text=` followed by a URL-encoded message containing the staff name and app link.
 
 Step 6: dashboard and export
@@ -310,3 +338,8 @@ Release
 - AC-60 Jury path on the live link, for each shipped type: open its demo business, complete a keyed call on its scripted situation and on one other starter situation, each ending on the scorecard.
 - AC-61 `npm run test:sim` passes: R1 SIM-1 to SIM-5 through the Hotel demo business, plus one run per persona of every other shipped type's scripted situation.
 - AC-62 In demo setup, sign up as a new owner with the on-screen code, add a staff member, complete a keyless call in staff mode, and see it on the dashboard.
+
+Added by product manager decisions (OQ-24 to OQ-40)
+- AC-63 Unit test: for every type except Hotel, the staff screen copy, briefings and feedback shown for that type contain none of "guest", "Guest", "hotel", "Hotel", "मेहमान", "गेस्ट", "होटल"; Hotel copy equals its round-1 text.
+- AC-64 The privacy notice shows p1 to p6 with the OQ-35 text in English, and the same points in Hindi and Hinglish.
+- AC-65 The live link's Vercel functions run in the region set in OQ-38, next to the Neon database region (checked in the Vercel and Neon project settings).

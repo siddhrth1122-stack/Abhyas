@@ -22,11 +22,11 @@ Each item is hard to reverse once production data exists, keys are issued, an AP
 | IR2-4 | **IRREVERSIBLE** Id formats: business `biz_` + 16 hex, user `usr_` + 16 hex, attempt `att_` + 16 hex (R1 IR-10), owner situation `sit-` + hex and owner persona `p-` + hex (R1 IR-10, AD-1); fixed demo ids in R2-5.3 (`hotel-kesar` and `staff-ravi`, `staff-pooja` keep their R1 values) | AD-R2-2, R1 IR-2 | Stored and used in URLs |
 | IR2-5 | **IRREVERSIBLE** Phone stored as the 10-digit national number (no +91); unique among users not removed | spec 5.3, AD-R2-4 | The uniqueness rule and WhatsApp links depend on it |
 | IR2-6 | **IRREVERSIBLE** PIN and OTP hash format (scrypt, per-row salt, parameters in R2-7.2). PINs cannot be re-hashed later without the plain PIN | spec S-1, AD-R2-5 | Changing the format forces every owner to reset the PIN, and there is no reset UI |
-| IR2-7 | **IRREVERSIBLE** Neon project region and Postgres major version 17 (Neon and the Docker image `postgres:17-alpine`), Docker volume name `abhyaas-pg` | spec 7, AD-R2-6, region needs the user (Q-R2-2) | Moving region or major version needs a dump and restore; renaming the volume orphans local data |
+| IR2-7 | **IRREVERSIBLE** Neon project region (Mumbai if the free tier offers it, else Singapore `aws-ap-southeast-1`; Vercel function region `bom1` or `sin1` next to it) and Postgres major version 17 (Neon and the Docker image `postgres:17-alpine`), Docker volume name `abhyaas-pg` | spec 7, OQ-38, AD-R2-6 | Moving region or major version needs a dump and restore; renaming the volume orphans local data |
 | IR2-8 | **IRREVERSIBLE** Business deletion is a hard delete of every row of the business | spec 5.11 | Only an encrypted backup (7 days) can bring it back, by hand |
 | IR2-9 | **IRREVERSIBLE** Nightly demo reset deletes all demo staff, situations and attempts (including owner-made demo situations) and re-seeds | spec 5.2 | Anything a jury member made in a demo business is gone each night |
 | IR2-10 | **IRREVERSIBLE** Backup file format (R2-14.3), Blob prefix `abhyaas/backups/` and `BACKUP_ENCRYPTION_KEY`. Losing the key makes every backup unreadable | spec 5.10, AD-R2-14 | Old backups can only be read with the key they were written with |
-| IR2-11 | **IRREVERSIBLE** Android package id and the self-signed signing key of the APK, and the matching `/.well-known/assetlinks.json` fingerprint | spec 5.6, needs the user (Q-R2-3) | An installed APK can only be updated with the same id and key; a lost key forces every user to uninstall |
+| IR2-11 | **IRREVERSIBLE** Android package id `in.abhyaas.app`, the URL it opens `https://abhyaas-sidprak.vercel.app`, the self-signed signing key of the APK (kept outside the repo, handed to the user), and the matching `/.well-known/assetlinks.json` fingerprint | spec 5.6, OQ-28 | An installed APK can only be updated with the same id and key; a lost key forces every user to uninstall |
 | IR2-12 | **IRREVERSIBLE** VAPID key pair | spec 5.7 | Changing it invalidates every push subscription |
 | IR2-13 | **IRREVERSIBLE** OTP emails come from the user's Gmail address via Brevo | spec OQ-3 | Every person who signs up (with any email) sees that Gmail address as the sender; it cannot be taken back |
 | IR2-14 | **IRREVERSIBLE** Usage ledger month key `YYYY-MM` in IST, taken from the server time the attempt was saved | AD-R2-9 | Past months' usage is stored with that key |
@@ -34,7 +34,7 @@ Each item is hard to reverse once production data exists, keys are issued, an AP
 
 ### R2-0.2 Questions for the user
 
-None of these block the packages marked "no user input needed" in R2-22. Each blocked part says which question it waits for. Nothing below is designed on a guess; where a question is open, the part is marked PENDING.
+All six are answered in spec.md section 9 (update of 9 December 2026): Q-R2-1 by OQ-34 (option a), Q-R2-2 by OQ-38, Q-R2-3 by OQ-28, Q-R2-4 by OQ-24, Q-R2-5 by OQ-25 (10 code sends per IP per hour), Q-R2-6 by OQ-36 (Hobby). The sections below are updated to those answers; the original questions are kept for the record. No question is open.
 
 - **Q-R2-1 LLM scoring and the AI rate limit.** Spec S-5 lists "LLM scoring" as a paid endpoint, but LLM scoring runs inside POST /api/attempts (R1 D-33). If that request gets 429, the attempt is not saved and its minutes are not metered. Options: (a) when the AI limit is reached, POST /api/attempts still saves the attempt and scores it with keywords, and logs `rate_limited`, with no 429 (recommended); (b) POST /api/attempts returns 429 and the attempt is lost (R1 D-33 client fallback shows a client score). PENDING in R2-9.1 and WP-E.
 - **Q-R2-2 Neon region** (IR2-7) and the matching Vercel function region. Recommended: the Neon region closest to India that the free tier offers, and the Vercel function region next to it. Needed for WP-R only.
@@ -77,6 +77,16 @@ Each fills a technical gap the spec leaves open.
 - **AD-R2-19 Logout is owner-only in staff mode** (403), so a staff member cannot leave Staff mode without the PIN by logging out.
 - **AD-R2-20 Daily cleanup** of expired sessions, OTP rows, signup tickets and old rate-limit rows runs as the last step of the 3 AM demo-reset job (keeps the cron count at 3).
 
+AD-R2-1 to AD-R2-20 are accepted (spec OQ-40). The decisions below implement the PM decisions OQ-24 to OQ-42 and answer the developer's assumptions.md Q-1, Q-3 and the API part of Q-4:
+
+- **AD-R2-21 Login start does not reveal accounts in `email` mode** (spec 5.3, OQ-31, AC-13). For every valid phone that passes the limits, POST /api/auth/login/start returns HTTP 200 with exactly `{ "ok": true }`, and it does the same database writes in every case: one `otp_challenges` row. For a registered number with an email the row holds the code hash and target email, and the email is sent after the response through `afterResponse()` (a wrapper in `src/lib/server/http.ts` around Next.js `after()`; tests swap it for an inline call). For any other number (unregistered, removed staff, staff without email) the row is "silent": no code hash, no recipient, nothing sent. Because sending happens after the response, a Brevo failure in login cannot change the status or the timing. It is logged as `provider_fallback` kind `otp_email`, and the user can ask for a new code. The same applies to POST /api/auth/login/resend. At login verify a silent row behaves like a real row in every way except that no code matches it: if the newest row for the phone is expired, the answer is 400 `otp_expired` (not counted); otherwise any code is 400 `otp_wrong` and counts toward the lock. So verify also gives the same answers for registered and unregistered numbers until the right code is entered.
+- **AD-R2-22 Demo mode "cannot log in here"** (spec OQ-41, AC-66). In `demo` OTP mode, login start or resend for an unregistered number, a removed staff number or a staff number without email returns HTTP 409 `{ "error": { "code": "demo_cannot_login", "message": ... } }`. The response is the same for every such case. No row is written and no send is counted. The client shows `auth.demoCannotLogin` under the phone field (design.md A5). The limit checks (IP limit, phone lock, send limit) run first, so a limited number gets 429 as in email mode.
+- **AD-R2-23 Phone-in-use check after the code at signup** (spec OQ-32, AC-11). POST /api/auth/signup/start no longer checks the phone. It only validates, applies the limits and sends the code to the typed email. POST /api/auth/signup/verify, after the right code (the code is then used and the wrong-code count resets), returns 409 `phone_in_use` if an active user has the phone, and creates no ticket. Complete checks again inside its transaction.
+- **AD-R2-24 Per-IP OTP limit** (spec 5.3, OQ-25, AC-6): bucket `ip:<ip>:otp`, sliding window 3600 seconds, limit 10. One hit is recorded for each code issue: signup start and resend, login start and resend (including silent rows in email mode, so registered and unregistered numbers count alike), on-screen codes in demo mode, and owner email change start. Refused requests are not recorded (400, 429, 503 `signin_off`, 409 `demo_cannot_login`). Over the limit: 429 `otp_send_limit`, the same code as the per-phone limit (design.md shows `otp.tooMany` for both). The order of checks in every send route is: zod, sign-in on, IP limit, phone lock, per-phone send limit, then the route's own logic.
+- **AD-R2-25 Consent in Staff mode** (spec 5.4, OQ-33, S-10, AC-14). POST /api/consent accepts `{ noticeVersion, staffId }` in the staff-mode context, where `staffId` is required and must be an active staff member of the business. In the staff context `staffId` must be absent or equal to the caller's own id. The consent row is stored for that staff user, so later picks and their own logins skip it. Gate: in the staff-mode context, POST /api/calls/start and POST /api/attempts for a `staffId` with no consent row return 403 `consent_required`. GET /api/staff in the owner and staff-mode contexts adds `consented: boolean` to each item, so M1 knows whether to open A7.
+- **AD-R2-26 Business wording** (spec 5.1, OQ-37, AC-63): see R2-23.
+- **AD-R2-27 Install link flag** (spec 5.6, OQ-26, OQ-28): a client constant `APK_AVAILABLE` in `src/lib/apk.ts`, `false` until WP-Q commits `public/abhyaas.apk` and sets it to `true`. A1 and O1 show "Install Android app" only when it is `true`.
+
 ### R2-0.5 Round-1 items replaced by Part R2
 
 | R1 item | Status in Round 2 |
@@ -94,7 +104,7 @@ Each fills a technical gap the spec leaves open.
 ### R2-0.6 Notes for the user (risks, no change made)
 
 - N2-1 Minutes are computed from the turn sources and `durationSec` that the client sends (spec 5.5). A modified client can under-report. The server does not track paid calls per practice call. Accepted for this round.
-- N2-2 Staff who use only Staff mode never see the privacy notice: spec S-10 asks for consent only at owner signup and staff first login.
+- N2-2 Closed by spec OQ-33: staff picked in Staff mode now give consent at first pick (AD-R2-25). N2-1, N2-3 and N2-5 are accepted for this round (spec OQ-40).
 - N2-3 A removed staff member's name and phone stay stored (needed to show their past attempts, spec 5.4) until the business is deleted.
 - N2-4 Unrelated (R1 N-3, still open): `.dockerignore` does not list `.env.local`.
 - N2-5 Demo OTP mode in Docker shows the code on screen, so anyone using a Docker instance can log in as any account on that instance. This is the spec (5.3) and is why Vercel refuses demo mode.
@@ -162,7 +172,7 @@ All timestamps are `timestamptz` (UTC). "jsonb: X" means the column holds the ty
 
 **sessions**: token_hash text PK (SHA-256 hex); user_id text FK users ON DELETE CASCADE; business_id text FK businesses ON DELETE CASCADE; staff_mode boolean not null default false; created_at; expires_at (created_at + 30 days).
 
-**otp_challenges**: id bigserial PK; phone text not null; purpose text not null (`signup`, `login`, `email_change`); target_email text not null (where the code went); user_id text null FK users ON DELETE CASCADE (login and email change); notice_version text null and consented_at timestamptz null (signup only); code_hash text not null; created_at; expires_at (created_at + 5 minutes); used_at timestamptz null; replaced_at timestamptz null (set when a newer code for the same phone and purpose is sent).
+**otp_challenges**: id bigserial PK; phone text not null; purpose text not null (`signup`, `login`, `email_change`); target_email text null (where the code went; null only for a silent login row, AD-R2-21); user_id text null FK users ON DELETE CASCADE (login and email change); notice_version text null and consented_at timestamptz null (signup only); code_hash text null (null only for a silent login row, which no code can match); check: `code_hash` and `target_email` are both null or both not null, and both null only when purpose is `login`; created_at; expires_at (created_at + 5 minutes); used_at timestamptz null; replaced_at timestamptz null (set when a newer code for the same phone and purpose is sent).
 
 **otp_phone_state**: phone text PK; failed_count integer not null default 0; locked_until timestamptz null.
 
@@ -443,13 +453,15 @@ Replaces `src/lib/server/db.ts` and `src/lib/server/storage/*` (deleted with `te
 |---|---|
 | `src/lib/server/db/client.ts` | `Sql` interface: `query<T>(text, params)` returning rows, and `tx(fn)` running fn with a transaction-bound `Sql`. Implementations: `pg` Pool (from `DATABASE_URL`; on Vercel `max` 3 and short idle timeout) and PGlite (tests). `setSqlForTests()`. All counts are cast `::int` in SQL so both drivers return numbers |
 | `src/lib/server/db/migrate.ts`, `db/migrations/*` | R2-5.1 |
-| `src/lib/server/db/seed.ts` | `seedDemoIfMissing`, `resetDemo`, `copyStarterPack` |
+| `src/lib/server/db/seed.ts` | `seedDemoIfMissing`, `copyStarterPack`, and the exported insert helpers that `resetDemo` reuses |
+| `src/lib/server/jobs/demoReset.ts` | `resetDemo` (assumptions.md D-8), built only from the `db/seed.ts` insert helpers so seeding and resetting cannot drift (AC-32) |
 | `src/lib/server/db/businesses.ts` | get, create (signup transaction), plan change, delete (R2-7.7), demo list |
-| `src/lib/server/db/users.ts` | staff list, add, remove, lookup by phone, PIN state |
+| `src/lib/server/db/users.ts` | staff list (with `consented`), add, remove, lookup by phone, PIN state read |
 | `src/lib/server/db/situations.ts` | list, get with personas, create owner situation, add personas (R1 AD-3) |
-| `src/lib/server/db/attempts.ts` | insert (with ledger row), list, dashboard rows, CSV rows, progress, certificate inputs |
+| `src/lib/server/db/attempts.ts` | insert (with ledger row), list, dashboard rows, CSV rows |
+| `src/lib/server/db/progress.ts` | progress and certificate queries (assumptions.md D-4) |
 | `src/lib/server/db/usage.ts` | usage sum for a pool and month |
-| `src/lib/server/db/auth.ts` | sessions, OTP challenges, phone state, signup tickets, consents |
+| `src/lib/server/db/auth.ts` | sessions, OTP challenges (including silent rows), phone state, signup tickets, consents, owner PIN-state writes (assumptions.md D-3) |
 | `src/lib/server/db/rateLimit.ts`, `audit.ts`, `push.ts`, `jobs.ts`, `backup.ts` | as named |
 
 Rules:
@@ -476,23 +488,25 @@ Rules:
 
 A session is valid when its row exists, `expires_at` is after now, the user is not removed and the business exists. Removing staff or deleting a business deletes their session rows in the same transaction (S-2), so the next request is 401 (AC-12).
 
-Consent gate (S-10, AC-13): a staff context with no `consents` row gets 403 `consent_required` on every route except GET /api/me, POST /api/consent and POST /api/auth/logout.
+Consent gate (S-10, AC-13): a staff context with no `consents` row gets 403 `consent_required` on every route except GET /api/me, POST /api/consent and POST /api/auth/logout. In the staff-mode context the gate applies per picked staff member to POST /api/calls/start and POST /api/attempts (AD-R2-25, AC-14).
 
 ### R2-7.2 OTP
 
 - Module `src/lib/server/auth/otp.ts` with sender adapters in `src/lib/server/auth/otpSender.ts`: `demo` (sends nothing; the route returns `demoCode`) and `email` (Brevo, R2-17). Interface: `send({ to, code, purpose }, signal)`, 8 s timeout (`withTimeout`).
 - Mode resolution (`src/lib/server/env.ts`, the only reader of the Round 2 variables): `OTP_MODE` in (`demo`, `email`), default `demo`, unknown value logs `config_invalid_value` and uses `demo`. Sign-in is on unless: `VERCEL` is set and mode is `demo` (spec OQ-13), or mode is `email` and `BREVO_API_KEY` or `OTP_EMAIL_FROM` is empty (AC-8). When off, every /api/auth start, verify and complete route returns 503 `signin_off`. Existing sessions keep working.
 - Code: 6 digits from `crypto.randomInt`, stored as scrypt hash, valid 5 minutes, single use (`used_at`). Sending a new code for the same phone and purpose sets `replaced_at` on the earlier unused ones, so only the newest code works.
-- Send limit (spec OQ-22, AC-6): before sending, count `otp_challenges` rows for the phone with `created_at` in the last 15 minutes (any purpose). At 4, refuse with 429 `otp_send_limit`. If the provider send fails, the row is deleted (it does not count) and the route returns 502 `otp_send_failed`.
+- Send limit (spec OQ-22, AC-6): before sending, count `otp_challenges` rows for the phone with `created_at` in the last 15 minutes (any purpose, silent login rows included, AD-R2-21). At 4, refuse with 429 `otp_send_limit`. Signup start and email change send synchronously: if the provider send fails, the row is deleted (it does not count) and the route returns 502 `otp_send_failed`. Login sends after the response (AD-R2-21): the row stays and the failure is only logged.
+- Per-IP limit (spec OQ-25, AC-6): AD-R2-24.
+- Email text (spec 5.3, OQ-24, AC-7): subject `Abhyaas code: {code}`; plain-text body `Your Abhyaas login code is {code}. It expires in 5 minutes. If you did not ask for it, ignore this email.` One constant in `otpSender.ts`, used for every purpose.
 - Lock (AC-6): a submitted code that does not match the newest valid code for that phone and purpose (or there is none) increments `otp_phone_state.failed_count`. At 5, `locked_until` = now + 15 minutes and `failed_count` resets to 0. While locked, every send and verify for the phone returns 429 `otp_locked`, even with the right code. A correct code resets `failed_count` to 0. Expired codes return 400 `otp_expired` and do not count as wrong.
 - No code, phone or email appears in any log line or in any response in `email` mode (AC-7).
 
 ### R2-7.3 Signup, login, email change, consent
 
-- Signup (AD-R2-11): start (phone, email, `consent: true`, `noticeVersion`) checks the phone format and that no active user has the phone (409 `phone_in_use`), then sends the code to the typed email. Verify creates a `signup_tickets` row and sets cookie `abhyaas_signup` (httpOnly, SameSite=Lax, Path=/api/auth/signup, Secure on https, Max-Age 1800). Complete (business name, type, custom type name, plan, PIN) re-checks the phone inside the transaction (AC-11), creates business, owner, consent row (time and version from the start step), starter copy and session, deletes the ticket, clears `abhyaas_signup` and sets the session cookie.
-- Login: start takes only `{ phone }` (zod strict object: an `email` field gives 400, AC-7). Unknown phone: 404 `no_account`. Staff without email: 409 `staff_no_email` (AC-13). Removed staff count as unknown. The code goes to the saved email. Verify creates the session and returns `{ role, consentRequired }`.
+- Signup (AD-R2-11, AD-R2-23): start (phone, email, `consent: true`, `noticeVersion`) checks the phone format but not whether the phone is in use, then sends the code to the typed email. Verify, after the right code, returns 409 `phone_in_use` if an active user has the phone; otherwise it creates a `signup_tickets` row and sets cookie `abhyaas_signup` (httpOnly, SameSite=Lax, Path=/api/auth/signup, Secure on https, Max-Age 1800). Complete (business name, type, custom type name, plan, PIN) re-checks the phone inside the transaction (AC-11), creates business, owner, consent row (time and version from the start step), starter copy and session, deletes the ticket, clears `abhyaas_signup` and sets the session cookie.
+- Login: start takes only `{ phone }` (zod strict object: an `email` field gives 400, AC-7). "Can log in" means an active (not removed) user with an email. `email` mode: AD-R2-21 (always 200 `{ "ok": true }`, same body and status for every number, AC-13; only a number that can log in gets a code, sent to the saved email). `demo` mode: a number that can log in gets 200 `{ "ok": true, "demoCode": "<6 digits>" }`; any other number gets 409 `demo_cannot_login` (AD-R2-22, AC-66). Verify: any code against a silent row (or no row) is `otp_wrong` and counts toward the lock; the right code creates the session and returns `{ role, consentRequired }`.
 - Email change (owner, not demo, not staff mode): start `{ email }` sends a code to the new address (purpose `email_change`, phone = owner phone, so the same send limit and lock apply); verify saves the email only on the right code (AC-10).
-- Consent: POST /api/consent `{ noticeVersion }` inserts a row for the staff user. The current notice version is the constant `PRIVACY_NOTICE_VERSION = "1"` (design.md `consent.version`), shared by client and server.
+- Consent: POST /api/consent `{ noticeVersion, staffId? }` inserts a row for the staff user: the caller in the staff context, or the picked staff member in the staff-mode context (AD-R2-25). The current notice version is the constant `PRIVACY_NOTICE_VERSION = "1"` (design.md `consent.version`), shared by client and server.
 
 ### R2-7.4 Sessions
 
@@ -525,7 +539,7 @@ Consent gate (S-10, AC-13): a staff context with no `consents` row gets 403 `con
 | PATCH /api/business/plan, POST /api/business/delete, POST /api/owner/email/start, POST /api/owner/email/verify | no | yes | no | no |
 | POST /api/session/staff-mode | no | yes | no | no |
 | POST /api/session/staff-mode/exit | no | no | yes | no |
-| POST /api/consent | no | no | no | yes |
+| POST /api/consent | no | no | yes (`staffId` required, AD-R2-25) | yes (own) |
 | POST, DELETE /api/push/subscribe | no | no | no | yes |
 
 /api/tts is allowed for the owner because O2 (owner voice flow) speaks with it.
@@ -547,7 +561,7 @@ As R1 section 6: secrets are read only in `src/lib/server/config.ts` (provider k
 - R1 5.1 rules stay (Node runtime, `force-dynamic`, error envelope `{ error: { code, message } }`).
 - One wrapper `route(handler, options)` in `src/lib/server/http.ts` does, in order: Origin check (non-GET with an `Origin` header whose host differs from the request host: 403 `forbidden`), context and permission (R2-7), zod validation of query and body (400 `bad_request`, S-6), rate limit (R2-9.1, paid routes only), the handler, and error mapping (unexpected errors: 500 `internal`, reported to Sentry when on).
 - Demo context: every business-scoped route accepts the query parameter `biz`, including POST and PATCH.
-- New error codes: `unauthorized` 401, `forbidden` 403, `consent_required` 403, `signin_off` 503, `no_account` 404, `phone_in_use` 409, `staff_no_email` 409, `otp_wrong` 400, `otp_expired` 400, `otp_locked` 429, `otp_send_limit` 429, `otp_send_failed` 502, `pin_wrong` 400, `pin_locked` 429, `minutes_used_up` 409, `rate_limited` 429. R1 codes stay.
+- New error codes: `unauthorized` 401, `forbidden` 403, `consent_required` 403, `signin_off` 503, `demo_cannot_login` 409 (demo OTP mode only, AD-R2-22), `phone_in_use` 409, `otp_wrong` 400, `otp_expired` 400, `otp_locked` 429, `otp_send_limit` 429, `otp_send_failed` 502, `pin_wrong` 400, `pin_locked` 429, `minutes_used_up` 409, `rate_limited` 429. R1 codes stay.
 - Ids in a body that belong to another business, or are unknown, give 400 `bad_request` (R1 AD-2); ids in a path give 404 (S-3, AC-15).
 
 ### R2-8.2 Changed round-1 routes
@@ -556,10 +570,10 @@ As R1 section 6: secrets are read only in `src/lib/server/config.ts` (provider k
 |---|---|
 | GET /api/health | `db` is `ok` when `select 1` works and the schema is at the latest version; else HTTP 500 with `db: "error"` (R1 AA-5 kept) |
 | GET /api/config | `storage` is `"postgres"`. New fields: `auth: { otpMode: "demo" or "email", signIn: boolean }`, `push: { enabled: boolean, publicKey: string or null }` (enabled when both VAPID keys are set and valid), `features.customerLanguages` (Sarvam STT active and Sarvam TTS active and LLM active, spec 5.9). No database access |
-| GET /api/staff | Scoped. Each item `{ id, name, roleKey }`; owner context adds `phone`, `hasEmail`. Active staff only, in `created_at` order |
+| GET /api/staff | Scoped. Each item `{ id, name, roleKey }`; owner context adds `phone`, `hasEmail`; owner and staff-mode contexts add `consented` (AD-R2-25). Active staff only, in `created_at` order |
 | GET /api/situations, GET /api/situations/:id | Scoped; same shapes as R1 |
 | POST /api/situations, PATCH /api/situations/:id | Scoped; R1 AD-1, AD-3, AD-4 rules |
-| POST /api/attempts | Scoped. Body adds `customerLang` (`ta`, `te`, `mr`, `bn` or null). Server computes `metered` and `minutes` (R2-10) and writes the ledger row in the same transaction. `passed` uses 60. Never refused for minutes (AC-36). Rate limit: PENDING Q-R2-1 |
+| POST /api/attempts | Scoped. Body adds `customerLang` (`ta`, `te`, `mr`, `bn` or null). Server computes `metered` and `minutes` (R2-10) and writes the ledger row in the same transaction. `passed` uses 60. Never refused for minutes (AC-36). Staff mode: 403 `consent_required` for a staff member without consent (AD-R2-25). Rate limit (spec OQ-34, AC-19): when the LLM is active, LLM scoring takes one hit from `ip:<ip>:ai` and `biz:<id>:paid`; if either is full, the attempt is still saved and metered with keyword scoring (`scoringSource` "keyword"), `rate_limited` is logged, and the response is 200 |
 | GET /api/attempts | Scoped; staff context forced to own id. Shape as R1 plus `customerLang` |
 | GET /api/dashboard | Scoped, owner. Query `staffId`, `situationId`, `from`, `to` (all optional; dates `YYYY-MM-DD` as IST days, inclusive, on `startedAt`). Response `{ rows (R1 shape, rows for removed staff included with staffName and removed true), staff: [{ id, name, roleKey, phone, lastPracticeAt (ISO or null) }], usage: Usage }`. `staff` ignores filters (design.md R2-6) |
 | POST /api/guest/reply | Scoped; body adds `customerLang`; rate limit AI |
@@ -575,15 +589,15 @@ As R1 section 6: secrets are read only in `src/lib/server/config.ts` (provider k
 | Method and path | Request | Response 200 | Errors |
 |---|---|---|---|
 | GET /api/demo-businesses | none | `{ businesses: [{ id, name, city, type, customTypeName }] }` in `demo_order`, shipped types only | 500 |
-| POST /api/auth/signup/start | `{ phone, email, consent: true, noticeVersion }` | `{ ok: true, demoCode?: string }` (`demoCode` only in demo mode) | 400, 409 `phone_in_use`, 429 `otp_send_limit` or `otp_locked`, 502 `otp_send_failed`, 503 `signin_off` |
-| POST /api/auth/signup/verify | `{ phone, code }` | `{ ok: true }` and `abhyaas_signup` cookie | 400 `otp_wrong` or `otp_expired`, 429 `otp_locked`, 503 |
+| POST /api/auth/signup/start | `{ phone, email, consent: true, noticeVersion }` | `{ ok: true, demoCode?: string }` (`demoCode` only in demo mode) | 400, 429 `otp_send_limit` (per phone or per IP) or `otp_locked`, 502 `otp_send_failed`, 503 `signin_off`. No phone-in-use check here (AD-R2-23) |
+| POST /api/auth/signup/verify | `{ phone, code }` | `{ ok: true }` and `abhyaas_signup` cookie | 400 `otp_wrong` or `otp_expired`, 409 `phone_in_use` (only after the right code, AD-R2-23), 429 `otp_locked`, 503 |
 | POST /api/auth/signup/resend, POST /api/auth/login/resend | `{ phone }` | as start | as start |
 | POST /api/auth/signup/complete | `{ businessName, type, customTypeName: string or null, plan, pin }` | `{ business, user }` and session cookie | 400, 401 (no or expired ticket), 409 `phone_in_use`, 503 |
-| POST /api/auth/login/start | `{ phone }` strict | `{ ok: true, demoCode?: string }` | 400, 404 `no_account`, 409 `staff_no_email`, 429, 502, 503 |
+| POST /api/auth/login/start | `{ phone }` strict | `email` mode: exactly `{ ok: true }` for every valid phone (AD-R2-21). `demo` mode: `{ ok: true, demoCode }` for a number that can log in | 400, 409 `demo_cannot_login` (demo mode only, AD-R2-22), 429 `otp_send_limit` or `otp_locked`, 503. Never 404 or 502 |
 | POST /api/auth/login/verify | `{ phone, code }` | `{ role: "owner" or "staff", consentRequired: boolean }` and session cookie | 400 `otp_wrong` or `otp_expired`, 429 `otp_locked`, 503 |
 | POST /api/auth/logout | none | `{ ok: true }`, cookie cleared | 401, 403 in staff mode |
 | GET /api/me | `biz` optional | `{ context: "demo" or "owner" or "staffMode" or "staff", user: { id, role, name, roleKey } or null, business: { id, name, type, customTypeName, plan, isDemo, ownerEmail (owner context only) }, consentRequired: boolean, usage: Usage }` | 401, 404 |
-| POST /api/consent | `{ noticeVersion }` | `{ ok: true }` | 400, 401, 403 |
+| POST /api/consent | `{ noticeVersion, staffId? }` (`staffId` required in staff mode, AD-R2-25) | `{ ok: true }` | 400, 401, 403, 404 (`staffId` not an active staff member of the business) |
 | POST /api/owner/email/start | `{ email }` | `{ ok: true, demoCode?: string }` | 400, 403, 429, 502 |
 | POST /api/owner/email/verify | `{ code }` | `{ ok: true, email }` | 400 `otp_wrong` or `otp_expired`, 403, 429 |
 | POST /api/session/staff-mode | none | `{ ok: true }` | 401, 403 |
@@ -592,7 +606,7 @@ As R1 section 6: secrets are read only in `src/lib/server/config.ts` (provider k
 | DELETE /api/staff/:id | none | `{ ok: true }`; sets `removed_at`, deletes the staff member's sessions and push subscriptions, writes audit `staff_remove` | 403, 404 |
 | PATCH /api/business/plan | `{ plan }` | `{ business, usage }` | 400, 403 |
 | POST /api/business/delete | `{ confirmName }` | `{ ok: true }`, cookie cleared | 400, 403 |
-| POST /api/calls/start | `{ staffId, situationId, personaId }` | `{ ok: true, usage }` | 400, 403, 409 `minutes_used_up` with `usage` in the body |
+| POST /api/calls/start | `{ staffId, situationId, personaId }` | `{ ok: true, usage }` | 400, 403 (`forbidden`, or `consent_required` in staff mode, AD-R2-25), 409 `minutes_used_up` with `usage` in the body |
 | GET /api/progress | `staffId` optional | `{ staff: [{ staffId, name, weeks: ["YYYY-MM-DD" Monday, oldest first], rows: [{ situationId, title: Text3, best: { "<week>": number } }] }] }`; rows only for situations with attempts (design.md P1) | 400, 403, 404 |
 | GET /api/certificate | `staffId` (staff context may omit) | `{ earned: boolean, done: number, total: number, staffName, businessName, type, customTypeName, dateEarned: "YYYY-MM-DD" or null, situations: [{ id, title: Text3 }] }` | 400, 403, 404 |
 | GET /api/export | `from`, `to` (`YYYY-MM-DD`, both required) | `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="abhyaas-<from>-<to>.csv"` (R2-8.4) | 400, 403 |
@@ -613,11 +627,11 @@ As R1 section 6: secrets are read only in `src/lib/server/config.ts` (provider k
 
 ### R2-9.1 Rate limits (S-5, AC-19)
 
-- Module `src/lib/server/rateLimit.ts` over `db/rateLimit.ts`. Sliding 60-second window per bucket: in one transaction, `pg_advisory_xact_lock(hashtext(bucket))`, count hits with `at > now - 60 s`, refuse if the count is at the limit, else insert a hit. Refused requests are not recorded. Old hits of the same bucket are deleted in the same statement batch; the daily cleanup removes the rest (AD-R2-20).
-- Buckets and limits: `ip:<ip>:speech` 30 (POST /api/stt, POST /api/tts); `ip:<ip>:ai` 20 (POST /api/guest/reply, POST /api/owner/extract, POST /api/owner/personas, and LLM scoring per Q-R2-1); `biz:<businessId>:paid` 120 for all of them. A request is checked against its IP bucket and its business bucket; over either gives 429 `rate_limited`.
+- Module `src/lib/server/rateLimit.ts` over `db/rateLimit.ts`. Sliding window per bucket (60 seconds for the paid buckets, 3600 seconds for `ip:<ip>:otp`, AD-R2-24); the window length and limit are arguments: in one transaction, `pg_advisory_xact_lock(hashtext(bucket))`, count hits with `at > now - 60 s`, refuse if the count is at the limit, else insert a hit. Refused requests are not recorded. Old hits of the same bucket are deleted in the same statement batch; the daily cleanup removes the rest (AD-R2-20).
+- Buckets and limits: `ip:<ip>:speech` 30 per 60 s (POST /api/stt, POST /api/tts); `ip:<ip>:ai` 20 per 60 s (POST /api/guest/reply, POST /api/owner/extract, POST /api/owner/personas, and LLM scoring in POST /api/attempts); `biz:<businessId>:paid` 120 per 60 s for all of them; `ip:<ip>:otp` 10 per 3600 s for code issues (AD-R2-24). A paid request is checked against its IP bucket and its business bucket; over either gives 429 `rate_limited`, except LLM scoring, which falls back to keyword scoring with no 429 (spec OQ-34, R2-8.2).
 - Every request to a paid route counts once validation passes, whether or not a provider is then called.
 - Client IP: first entry of `x-forwarded-for` (set by Vercel; in Docker, whether the Next.js standalone server sets it must be checked at build, RA2-5); if absent, `unknown`.
-- PENDING Q-R2-1: whether POST /api/attempts with LLM scoring is refused (429) or saved with keyword scoring when the AI limit is reached.
+- The daily cleanup (AD-R2-20) deletes hits older than 1 hour (the longest window).
 
 ### R2-9.2 Validation (S-6, AC-17)
 
@@ -653,7 +667,7 @@ Set for every path in `next.config.mjs` `headers()` (applies to pages, API route
 
 - Job functions live in `src/lib/server/jobs/{demoReset,reminders,backup,cleanup}.ts` and take `now`. Routes `/api/cron/<job>` and the Docker ticker both call `runJob(name, now)`.
 - `runJob`: insert `job_runs (job, IST date)` with status `running`; if the row exists with status `ok` or `running` started less than 15 minutes ago, return `skipped: "already_ran"`; on finish set `ok` or `failed` (a failed run can be retried the same day). This makes Vercel retries and duplicate cron calls harmless.
-- Vercel: `vercel.json` `crons` with the three paths and schedules. Vercel sends `Authorization: Bearer <CRON_SECRET>` when the project has `CRON_SECRET` set (RA2-5). On the Hobby plan a job may run any time within its hour (spec AS-3). Cron jobs run on production deployments only.
+- Vercel: `vercel.json` `crons` with the three paths and schedules. Vercel sends `Authorization: Bearer <CRON_SECRET>` when the project has `CRON_SECRET` set (RA2-5). The project is on the Hobby plan (spec OQ-36); a job may run any time within its hour (spec AS-3). Cron jobs run on production deployments only. If the Vercel docs show that Hobby allows fewer than 3 cron jobs, spec OQ-36 says the jobs run from one daily route. That route's time is not fixed by the spec, because the reset (3 AM) and reminders (10 AM) need different times, so WP-M stops and reports instead of choosing one.
 - Docker ticker: started in `instrumentation.ts` when `NEXT_RUNTIME` is `nodejs` and `VERCEL` is unset; every 60 seconds it checks the IST clock and calls `runJob("demo-reset")` once the IST time is at or after 03:00, and `runJob("reminders")` at or after 10:00. If the container was down at 03:00, the reset runs at the next start that day.
 - Reminders (spec 5.7, OQ-19, AC-45): for each active staff user with at least one push subscription, no attempt with `created_at` in the last 3 days and `last_reminded_at` null or older than 3 days: send one push to each subscription (title `app.name`, body `push.body` in the subscription's `lang`, data URL `/`), then set `last_reminded_at` = now. A 404 or 410 from the push service deletes that subscription. Push payloads go through `web-push` with TTL 1 day.
 
@@ -679,7 +693,7 @@ Set for every path in `next.config.mjs` `headers()` (applies to pages, API route
 - Trusted Web Activity built with Bubblewrap from the live link's manifest. Reason: the app relies on Chrome's SpeechRecognition, which an Android WebView does not provide; a TWA runs in the installed Chrome, so the mic and speech work as on the live link.
 - Full screen needs Digital Asset Links: `public/.well-known/assetlinks.json` with the package id and the SHA-256 fingerprint of the self-signed key. Without it the TWA shows a URL bar but still works.
 - Output `public/abhyaas.apk` (committed binary, no secrets in it), served at `/abhyaas.apk` (spec OQ-17). The keystore and its passwords are never committed; `.gitignore` gains `*.keystore` and `*.jks`.
-- Needs (Q-R2-3): package id, keystore custody, production URL, JDK 17 and Android SDK on the build machine (Bubblewrap can download them). Without a toolchain the package is reported BLOCKED (spec AS-5).
+- Fixed by spec OQ-28: package id `in.abhyaas.app`, URL `https://abhyaas-sidprak.vercel.app`, keystore and passwords outside the repo and handed to the user. Bubblewrap is tried first with its own JDK and Android SDK download. If that fails, the APK is deferred: AC-39 and AC-40 are reported BLOCKED, and `APK_AVAILABLE` stays `false`, so the Install link is hidden on A1 and O1 (AD-R2-27).
 
 ---
 
@@ -768,9 +782,9 @@ Names only. Read only by the module named. "Secret" means it must never reach th
 ### R2-18.2 Vercel (live link)
 
 Checked in WP-R against Vercel and Neon docs; needs the user for every item marked (U).
-1. Neon integration connected to the project (U); variable name confirmed; region per Q-R2-2 (U). Preview deployments use a separate Neon branch or database, never production (U; mirrors R1 Q-A2).
+1. Neon integration connected to the project (U); variable name confirmed; Neon region Mumbai if the free tier offers it, else Singapore `aws-ap-southeast-1`; Vercel function region `bom1` or `sin1` to match, set in `vercel.json` `regions` or the project settings (spec OQ-38, AC-65). Preview deployments use a separate Neon branch or database, never production (U; mirrors R1 Q-A2).
 2. Environment variables per R2-16 (U): `OTP_MODE=email`, `BREVO_API_KEY`, `OTP_EMAIL_FROM` (Gmail verified as a Brevo single sender), VAPID keys, `CRON_SECRET`, `BACKUP_ENCRYPTION_KEY`, `SENTRY_DSN`, Blob store connected for backups, R1 provider keys.
-3. `vercel.json` with the three crons (R2-11); plan limits per Q-R2-6 (U).
+3. `vercel.json` with the three crons (R2-11); Hobby plan (spec OQ-36), limits checked at build.
 4. Web Analytics enabled (U).
 5. Node 24 and function durations as R1 10.3.
 6. The Blob files `abhyaas/db.json` and `abhyaas/db-final.json` are not touched (AC-59).
@@ -788,7 +802,8 @@ Never logged: phone, email, OTP code, PIN, session token, transcript text, API k
 | db_migrated | info | versions |
 | demo_seeded | info | businesses |
 | otp_sent | info | purpose, mode |
-| otp_rejected | warn | purpose, reason (`wrong`, `expired`, `locked`, `send_limit`) |
+| otp_rejected | warn | purpose, reason (`wrong`, `expired`, `locked`, `send_limit`, `ip_limit`, `demo_cannot_login`) |
+| otp_silent | info | purpose (`login`); written for a login start that sends nothing (AD-R2-21). It carries no phone, so the log does not show which numbers are registered |
 | login_ok | info | role |
 | staff_added, staff_removed | info | businessId, staffId |
 | business_deleted | info | businessId |
@@ -804,9 +819,10 @@ Never logged: phone, email, OTP code, PIN, session token, transcript text, API k
 ## R2-20. Test approach
 
 - `npm test` (Vitest) runs unit tests and integration tests with no Docker and no network.
-  - Unit: metering (AC-34, AC-35), scoring with pass mark 60 (AC-31), starter packs (AC-25, AC-28; AC-29 has a checklist test for the "refer to doctor or pharmacist" action plus a manual review), prompts with type name (AC-30), certificate rule (AC-42), CSV encoder, Sentry scrub (AC-53), backup encrypt and decrypt, IST helpers.
+  - Unit: business wording (AC-63, R2-23.5), metering (AC-34, AC-35), scoring with pass mark 60 (AC-31), starter packs (AC-25, AC-28; AC-29 has a checklist test for the "refer to doctor or pharmacist" action plus a manual review), prompts with type name (AC-30), certificate rule (AC-42), CSV encoder, Sentry scrub (AC-53), backup encrypt and decrypt, IST helpers.
   - Integration: `tests/helpers/testDb.ts` creates a fresh in-memory PGlite per test file, runs `ensureSchema()` and `seedDemoIfMissing()`, and installs it with `setSqlForTests()`. A fake clock via `clock.ts`. Route handlers are called directly with `Request` objects (the pattern of `tests/attemptsRoute.test.ts`).
   - `tests/helpers/routes.ts` is a registry of every API route with a sample valid request, a sample invalid request, its ids and its allowed contexts. A meta-test globs `src/app/api/**/route.ts` and fails if a route file is missing from the registry. Table-driven tests then cover AC-15 (businesses A and B: B's ids give 404, lists give only A's rows), AC-16 (401 with no session, 403 for staff on owner routes), AC-17 (400 `bad_request` per route with a body or query) and AC-14 (403 in staff mode).
+  - AC-13 email-mode test: login start for an unregistered number, a staff number without email and a registered number with email returns byte-identical status and body; only the last writes a row with a code hash and calls the fake sender (after the response, via the inline `afterResponse()` test double). AC-66 demo-mode test: the first two get 409 `demo_cannot_login`, the third gets `demoCode`. AC-11: signup verify with the right code for a used phone gives 409 and creates no ticket. AC-6 IP part: the 11th code issue from one IP within 3600 s gives 429 `otp_send_limit`. AC-14 consent part: in staff mode, calls/start and attempts for an unconsented staff member give 403 `consent_required` until POST /api/consent with that `staffId`.
   - AC-6, AC-19, AC-45, AC-32, AC-22, AC-54 run against PGlite with the fake clock; Brevo, web-push, Vercel Blob and Sentry are fakes injected through their adapters.
   - AC-9, AC-18: cookie attributes from the auth routes; headers from the `next.config.mjs` `headers()` result plus a Docker check in QA.
   - AC-21: a test that the schema has no `bytea` column and that POST /api/stt never calls `fs` write functions or the database (spies).
@@ -824,26 +840,28 @@ Routes from design.md R2-0.3 are adopted unchanged (RA-4). Round-1 routes and th
 | A1 Start | `/` | GET /api/config, GET /api/demo-businesses, GET /api/me (to redirect signed-in users, design.md DD-1; 401 means stay on A1) | all |
 | D1 Demo business start | `/demo?biz=` | GET /api/me?biz= (business heading; 404 gives N4) | demo |
 | A2, A3, A4 Sign up | `/signup` (phases) | POST /api/auth/signup/start, /resend, /verify, /complete; GET /api/config (`auth.signIn`, types and plans are client constants) | signed out |
-| A5, A3 Log in | `/login` (phases) | POST /api/auth/login/start, /resend, /verify | signed out |
-| A7 Consent | `/consent` | POST /api/consent, POST /api/auth/logout | staff with consent missing |
+| A5, A3 Log in | `/login` (phases) | POST /api/auth/login/start, /resend, /verify. Email mode: every valid number goes to A3 with `auth.loginSent`. Demo mode: 409 `demo_cannot_login` keeps A5 with `auth.demoCannotLogin` | signed out |
+| A7 Consent | `/consent` (signed-in staff); `/consent?staff=` (Staff mode, after an M1 tap on a staff member whose `consented` is false) | POST /api/consent (with `staffId` in Staff mode), POST /api/auth/logout (signed-in staff only) | staff with consent missing; staff mode |
 | O1 Owner home | `/owner` (demo: `/owner?biz=`) | GET /api/me (business, usage), GET /api/situations, GET /api/config, POST /api/session/staff-mode | demo, owner |
 | O2 New situation | `/owner/new` (demo: `?biz=`) | as R1 (scoped) | demo, owner |
 | O3 Dashboard | `/owner/dashboard` (demo: `?biz=`) | GET /api/dashboard with filters, GET /api/export | demo, owner |
 | O4 Staff list | `/owner/staff` | GET /api/staff, POST /api/staff, DELETE /api/staff/:id | owner |
 | O6 Settings | `/owner/settings` | GET /api/me, POST /api/owner/email/start, /verify, PATCH /api/business/plan, POST /api/auth/logout, POST /api/business/delete | owner |
-| M1 Staff mode picker, M2 PIN | `/staff-mode` | GET /api/staff, POST /api/session/staff-mode/exit | staff mode |
+| M1 Staff mode picker, M2 PIN | `/staff-mode` | GET /api/staff (`consented` decides A7 or S3), POST /api/session/staff-mode/exit | staff mode |
 | S2 Staff picker | `/staff?biz=` | GET /api/staff | demo |
 | S3 Language | `/staff/language?staff=` (demo adds `biz`; signed-in staff no query) | GET /api/staff (demo, staff mode) or GET /api/me (staff), POST /api/auth/logout (staff) | demo, staff mode, staff |
 | S4 Situation and persona | `/staff/situations?staff=&lang=` (same rules) | GET /api/situations, GET /api/config, POST /api/push/subscribe (signed-in staff reminder box) | demo, staff mode, staff |
 | S5 to S7 Practice | `/practice?staff=&lang=&situation=&persona=` (same rules) | GET /api/situations/:id, GET /api/config, POST /api/calls/start (S5 Start), POST /api/guest/reply, POST /api/stt, POST /api/tts, POST /api/attempts, POST /api/log | demo, staff mode, staff |
 | P1 Progress | `/progress` with optional `staff=` (owner: none shows all; staff mode and demo staff view: `staff=` required; signed-in staff: none) plus `biz` on demo | GET /api/progress | all four |
-| C1 Certificate | `/certificate?staff=` (signed-in staff: none) plus `biz` on demo | GET /api/certificate | demo, staff mode, staff |
-| Install Android app link | `/abhyaas.apk` (static file) | none | all |
+| C1 Certificate | `/certificate?staff=` (signed-in staff: none) plus `biz` on demo; the owner opens it from each staff table on P1 (spec OQ-30) | GET /api/certificate; drawn in the viewer's current UI language (spec OQ-42) | demo, owner, staff mode, staff |
+| Install Android app link | on A1 and O1 (spec OQ-26), shown only when `APK_AVAILABLE` (AD-R2-27); target `/abhyaas.apk` (static file) | none | all |
 | N1 to N4 overlays | as R1 | as R1 | all |
 
-Client rule: `src/lib/client/api.ts` appends `biz` from the page URL to every API call when present, and on 401 or 403 follows design.md DD-4.
+Client rule: `src/lib/client/api.ts` appends `biz` from the page URL to every API call when present, and on 401 or 403 follows design.md DD-4. A 403 `consent_required` in Staff mode opens `/consent?staff=` for that staff member instead of M1.
 
-Notes on design.md open questions that touch the API (decisions stay with the user, no change made here): RQ-1 (link placement) needs no API; RQ-5 is supported by the `lang` stored per subscription; RQ-6: GET /api/certificate is allowed for the owner context too (spec 5.7 does not forbid it), so either answer works without an API change; RQ-7: `no_account` is a separate code, so a generic message is a client-only change.
+Business wording (R2-23): every screen with a business in context (D1, O1, O2, O3, O4, O6, M1, S2, S3, S4, S5 to S7, P1, C1) gets the business type from GET /api/me through the shared client hook. A1, A2 to A5 and A7 have no business in context and use the round-1 text.
+
+design.md RQ-1 to RQ-9 are answered by spec OQ-26, OQ-27, OQ-35, OQ-39, OQ-29, OQ-30, OQ-31, OQ-41 and OQ-42. Their API effects are covered above: owner certificate access (already in R2-7.6), the generic login (AD-R2-21), the demo-only refusal (AD-R2-22) and the push `lang` per subscription.
 
 ---
 
@@ -857,7 +875,7 @@ Rules for all packages: follow the five shared rules; touch only the files liste
 2. **Phase 1 (in parallel after WP-A merges; all "no user input needed"):** WP-B, WP-C, WP-D, WP-E, WP-F, WP-G1 to WP-G7, WP-H, WP-L, WP-M.
 3. **Phase 2 (in parallel; each needs the API packages it names):** WP-I (needs B, C, D contracts), WP-J (needs B), WP-K (needs B, F), WP-N (needs C, L, M), WP-O (needs B), WP-P (needs M), WP-T (needs B, I, G packs).
 4. **Phase 3 (needs user input):** WP-R (Vercel and Neon set-up, keys), then live checks of C, N, O, P; WP-Q (APK, needs the production URL from WP-R).
-5. **Last:** WP-S (README), release checks AC-55 to AC-62.
+5. **Last:** WP-W (business wording, after the pages, prompts and scoring files it touches have merged), then WP-T (its sim runs see the final wording), then WP-S (README), then release checks AC-55 to AC-66.
 
 Everything in phases 0 to 2 can be built and tested with no user input; packages that talk to outside services use fakes in tests and are only switched on live in phase 3.
 
@@ -865,25 +883,26 @@ Everything in phases 0 to 2 can be built and tested with no user input; packages
 
 | WP | Content | Main files (owned) | Depends on | User input |
 |---|---|---|---|---|
-| WP-A DB and context foundation | `pg` and PGlite deps; `db/client.ts`, `db/migrate.ts`, `db/migrations/0001_init.ts` (all R2-2 tables), `db/seed.ts` (demo businesses with the hotel pack; other packs start as empty lists), `db/businesses.ts`, `db/users.ts` (read), `db/auth.ts` (session lookup only); `clock.ts`, `src/lib/time/ist.ts`, `env.ts`, `http.ts` (route wrapper, errors, Origin check), `auth/context.ts`, permission helper; types, `businessTypes.ts`, `validation.ts`, pass-mark constant only in types; `config.ts` (`storage: "postgres"`, `auth`, `push`, `features.customerLanguages`); `instrumentation.ts` (migrate and seed); delete `db.ts`, `storage/*`, their tests; `docker-compose.yml`, `.env.example`; `tests/helpers/testDb.ts`, `tests/helpers/routes.ts` skeleton | listed | none | no user input needed |
-| WP-B Round-1 routes on Postgres | rewrite every existing API route to use context and `db/*`: health, staff GET, situations, situations/[id], attempts (with metering hook from WP-F as a single call), dashboard (filters, staff list, usage), guest/reply, stt, tts, owner/extract, owner/personas; `db/situations.ts`, `db/attempts.ts`; `src/lib/client/api.ts` (`biz` param) | `src/app/api/{health,staff,situations,attempts,dashboard,guest,stt,tts,owner/extract,owner/personas}/**`, `db/situations.ts`, `db/attempts.ts`, `client/api.ts` | A | no user input needed |
-| WP-C Auth and OTP | `auth/otp.ts`, `auth/otpSender.ts` (demo and Brevo with a fake fetch in tests), `db/auth.ts` (rest), routes `api/auth/**`, `api/me`, `api/consent`, `api/owner/email/**`, `api/session/**`; AC-5 to AC-10, AC-13, AC-14 tests | listed | A | no user input to build; live check of AC-7 needs Brevo key and verified Gmail sender (Q-R2-4 email text) |
-| WP-D Staff, audit, business settings | `api/staff` POST, `api/staff/[id]` DELETE, `db/audit.ts`, `api/business/plan`, `api/business/delete`, `db/users.ts` (writes), `db/businesses.ts` (delete); AC-11, AC-12, AC-22 tests | listed | A | no user input needed |
-| WP-E Rate limits, headers, validation tests | `rateLimit.ts`, `db/rateLimit.ts`, `next.config.mjs` headers; AC-15 to AC-19 table-driven tests over `tests/helpers/routes.ts` | listed | A; the AC-15 to AC-17 run is completed after B, C, D merge | no user input needed; POST /api/attempts part waits for Q-R2-1 |
+| WP-A DB and context foundation | `pg` and PGlite deps; `db/client.ts`, `db/migrate.ts`, `db/migrations/0001_init.ts` (all R2-2 tables), `db/seed.ts` (demo businesses with the hotel pack; other packs start as empty lists), `db/businesses.ts`, `db/users.ts` (read), `db/auth.ts` (session lookup only); `clock.ts`, `src/lib/time/ist.ts`, `env.ts`, `http.ts` (route wrapper, errors, Origin check), `auth/context.ts`, permission helper; types, `businessTypes.ts`, `validation.ts`, pass-mark constant only in types; `config.ts` (`storage: "postgres"`, `auth`, `push`, `features.customerLanguages`); `instrumentation.ts` (migrate and seed); `src/lib/seed/packs/hotel.ts` and the six empty pack files (D-5); `docker-compose.yml`, `.env.example`; `tests/helpers/testDb.ts`, `tests/helpers/routes.ts` (collector of `tests/helpers/routes/<wp>.ts`, D-7). The old `db.ts`, `storage/*` and their tests stay until WP-B (D-1) | listed | none | no user input needed |
+| WP-B Round-1 routes on Postgres | rewrite every existing API route except `api/staff` (D-2) to use context and `db/*`: health, situations, situations/[id], attempts (with metering hook from WP-F as a single call), dashboard (filters, staff list, usage), guest/reply, stt, tts, owner/extract, owner/personas; new GET /api/demo-businesses (D-6); `db/situations.ts`, `db/attempts.ts`; `src/lib/client/api.ts` (`biz` param); last step: delete `db.ts`, `storage/*`, `tests/db.test.ts`, `tests/storage.test.ts`, the `Db` and `Storage` types (D-1) | `src/app/api/{health,situations,attempts,dashboard,demo-businesses,guest,stt,tts,owner/extract,owner/personas}/**`, `db/situations.ts`, `db/attempts.ts`, `client/api.ts` | A | no user input needed |
+| WP-C Auth and OTP | `auth/otp.ts`, `auth/otpSender.ts` (demo and Brevo with a fake fetch in tests), `auth/cookies.ts`, `db/auth.ts` (rest, including owner PIN-state writes, D-3), `afterResponse()` in `http.ts` (one function, coordinated with WP-A), routes `api/auth/**`, `api/me`, `api/consent`, `api/owner/email/**`, `api/session/**`; AC-5 to AC-10, AC-11 signup part, AC-13, AC-14, AC-66 API tests (AD-R2-21 to AD-R2-25) | listed | A, E (OTP IP bucket) | no user input to build; live check of AC-7 needs the Brevo key and a verified Gmail sender |
+| WP-D Staff, audit, business settings | `api/staff` GET rewrite (with `consented`) and POST (D-2), `api/staff/[id]` DELETE, `db/audit.ts`, `api/business/plan`, `api/business/delete`, `db/users.ts` (writes), `db/businesses.ts` (delete); AC-11, AC-12, AC-22 tests | listed | A | no user input needed |
+| WP-E Rate limits, headers, validation tests | `rateLimit.ts` (paid buckets, the OQ-34 scoring fallback check, and the `ip:<ip>:otp` bucket of AD-R2-24), `db/rateLimit.ts`, `next.config.mjs` headers; AC-15 to AC-19 table-driven tests over `tests/helpers/routes.ts`, AC-6 IP part | listed | A; the AC-15 to AC-17 run and the POST /api/attempts part of AC-19 are completed after B, C, D merge | no user input needed |
 | WP-F Plans and minutes | `src/lib/metering.ts`, `db/usage.ts`, `api/calls/start`, usage in /api/me; AC-33 to AC-37 tests | listed | A | no user input needed |
 | WP-G0 Pass mark 60 | `src/lib/scoring/score.ts`, `src/lib/feedback/templates.ts`, pass copy in `copy.ts` (design.md R2-2); AC-31 | listed | none (can start with A) | no user input needed |
 | WP-G1 to WP-G6 Starter packs | one developer per type: `src/lib/seed/packs/{restaurant,retail,salon,clinic,gym,custom}.ts` plus scripts and keyword lists in the same file or a sibling file named after the type; tests AC-25, AC-28, AC-29 per pack | one pack file set each | A (pack interface) | no user input needed (user review of content if time allows, spec 5.1) |
 | WP-G7 Hotel pack wiring | `src/lib/seed/packs/hotel.ts` re-export, remove `LLM_SEED_SITUATION_IDS` use (script null rule), S4 rule in `src/app/staff/situations/page.tsx` | listed | A | no user input needed |
-| WP-H Type-aware owner flow prompts | `src/lib/server/prompts/{extraction,personas,guest}.ts`; AC-30 | listed | A | no user input needed |
+| WP-H Type-aware owner flow prompts | `src/lib/server/prompts/{extraction,personas,guest}.ts`: business type name (AC-30) and the R2-23.4 wording lines; AC-30 | listed | A | no user input needed |
 | WP-I Step 1 UI | design.md R2-1 screens: A1, D1, A2 to A5, A7, O1 changes, O4, O6, M1, M2, S2 to S4 changes, PlanPicker (R2-3), usage line and banners, S5 `minutes_used_up` handling; new pages `/demo`, `/signup`, `/login`, `/consent`, `/owner/staff`, `/owner/settings`, `/staff-mode`; copy block | `src/app/{page,demo,signup,login,consent,staff-mode}/**`, `src/app/owner/{page,staff,settings}/**`, `src/app/staff/**`, new components | B, C, D, F contracts | no user input needed |
-| WP-J Progress and certificate | `api/progress`, `api/certificate`, `/progress`, `/certificate` pages, canvas PNG and share; AC-41 to AC-44 | listed | B | no user input needed |
+| WP-J Progress and certificate | `api/progress`, `api/certificate`, `db/progress.ts` (D-4), `/progress`, `/certificate` pages, canvas PNG and share (owner too, spec OQ-30; viewer's UI language, OQ-42); AC-41 to AC-44, AC-66 certificate part | listed | B | no user input needed |
 | WP-K Dashboard and export | O3 changes (filters, staff list, WhatsApp button), `api/export`, CSV encoder; AC-46 to AC-49 | `src/app/owner/dashboard/**`, `api/export`, `src/lib/csv.ts` | B, F | no user input needed |
 | WP-L PWA | `src/app/manifest.ts`, `public/icons/*`, `public/sw.js` (with push handlers), service worker registration in the root layout client component; AC-38 (desktop DevTools check) | listed | none | no user input needed |
-| WP-M Jobs | `jobs/*`, `db/jobs.ts`, `api/cron/*`, Docker ticker in `instrumentation.ts` (after WP-A), `vercel.json`; demo reset and cleanup; AC-32 | listed | A | no user input to build; Vercel cron limits and `CRON_SECRET` value need the user (Q-R2-6) |
+| WP-M Jobs | `jobs/*` (including `resetDemo` in `jobs/demoReset.ts`, D-8), `db/jobs.ts`, `api/cron/*`, Docker ticker in `instrumentation.ts` (after WP-A), `vercel.json`; demo reset and cleanup; AC-32 | listed | A | no user input to build; the `CRON_SECRET` value is set by the user in WP-R |
 | WP-N Web push and reminders | `push.ts`, `db/push.ts`, `api/push/subscribe`, reminder job body, S4 reminder box; AC-45 with a fake web-push and locally generated test keys | listed | C, L, M | no user input to build; production VAPID keys need the user |
 | WP-O Customer languages | Sarvam language codes, guest and scoring prompt changes, S5 select; AC-50, AC-51 with mocks | `providers/stt/sarvam.ts`, `providers/tts/sarvam.ts`, `prompts/scoring.ts`, `llmScoring.ts`, S5 part of `src/app/practice/page.tsx` | B, H | no user input to build; live check needs Sarvam and LLM keys (already on the live link per spec) |
 | WP-P Analytics, Sentry, backups | `@vercel/analytics` in layout, Sentry init and `sentryScrub.ts`, backup job, `backup/restore.ts`, `scripts/restore-backup.ts`; AC-53 scrub test, AC-54 with fake Blob | listed | M | no user input to build; live needs Sentry DSN, Web Analytics enabled, `BACKUP_ENCRYPTION_KEY` and the Blob store |
-| WP-Q Android APK | Bubblewrap TWA, `public/.well-known/assetlinks.json`, `public/abhyaas.apk`, `.gitignore` keystore lines; AC-39, AC-40 | listed | WP-R (production URL), L | needs user input (Q-R2-3: package id, keystore custody, Android toolchain) |
+| WP-Q Android APK | Bubblewrap TWA, `public/.well-known/assetlinks.json`, `public/abhyaas.apk`, `src/lib/apk.ts` set to `true`, Install link on A1 and O1, `.gitignore` keystore lines; AC-39, AC-40 | listed | L; the live URL `https://abhyaas-sidprak.vercel.app` must serve the manifest and `assetlinks.json` (WP-R) | the id and URL are fixed (OQ-28); keystore handover to the user; deferred (BLOCKED) if Bubblewrap cannot get a toolchain |
+| WP-W Business wording (assumptions.md D-10) | R2-23: `copy.ts` block `// WP-W` (customer variants) and the wording-aware lookup, `src/lib/client/business.ts` hook, `feedback/templates.ts` customer variants, `feedback/build.ts` and `llmScoring.ts` parameter plumbing, wording argument at the call sites in the pages, scoring prompt wording line; `tests/wording.test.ts` | listed | I, J, K, O, H merged | no user input needed |
 | WP-R Vercel and Neon | R2-18.2 items 1 to 7, preview deploy, then production with explicit OK | Vercel settings, `vercel.json` (crons from WP-M) | all code packages | needs user input (Neon connection and region, Brevo key, Gmail sender, VAPID keys, Sentry DSN, Vercel plan, cron, env vars, Web Analytics) |
 | WP-S README | quick start (two containers), sign-up in demo mode, live link, Install Android app link and iPhone Add to Home Screen steps, Neon restore and backup restore, env table | `README.md` | all | no user input needed (APK link text waits for WP-Q) |
 | WP-T Sim tests | `test:sim` script (PGlite socket or `DATABASE_URL`), `sim/sim.spec.ts` through A1 and D1 with `biz=hotel-kesar`, new runs per type; AC-61 | `sim/**`, `playwright.config.ts`, `package.json` script | B, I, G packs | no user input needed |
@@ -891,11 +910,60 @@ Everything in phases 0 to 2 can be built and tested with no user input; packages
 ### R2-22.3 Overlap watch list
 
 - `instrumentation.ts`: WP-A first (migrate and seed), then WP-M (ticker), then WP-P (Sentry). Sequential small edits.
-- `src/app/api/attempts/route.ts`: WP-B owns it; WP-F supplies a function and WP-B calls it; WP-O adds `customerLang` handling after WP-B merges; WP-E adds the rate limit after Q-R2-1 is answered.
+- `src/app/api/attempts/route.ts`: WP-B owns it; WP-F supplies a function and WP-B calls it; WP-O adds `customerLang` handling after WP-B merges; the OQ-34 scoring fallback (R2-8.2) calls WP-E's check; WP-W adds the `wording` argument last.
 - `src/app/practice/page.tsx`: WP-I (S5 `minutes_used_up`), then WP-O (customer language select).
 - `src/app/staff/situations/page.tsx`: WP-G7 (script null rule), WP-I (step 1 changes), WP-J (`progress.mine` link), WP-N (reminder box), in that order.
 - `src/app/layout.tsx`: WP-L (service worker registration), then WP-P (Analytics).
 - `package.json`: each package adds only its own dependencies and scripts.
+
+### R2-22.4 Verdicts on the developer's deviations (assumptions.md section 7)
+
+| Id | Verdict | Reason |
+|---|---|---|
+| D-1 Old storage code is deleted by WP-B, not WP-A | Accept | Deleting it in WP-A breaks `npm run build` and `npm test` until every route is rewritten. WP-B deletes it last, when nothing imports it. The R2-22.2 rows are updated |
+| D-2 `api/staff/route.ts` (GET and POST) goes to WP-D | Accept | One file, one owner. WP-D also adds `consented` (AD-R2-25) |
+| D-3 Owner PIN-state writes go in `db/auth.ts` (WP-C) | Accept | Avoids two packages editing `db/users.ts` in one batch. PIN reads stay in `db/users.ts` (WP-A). R2-6 is updated |
+| D-4 Progress and certificate queries go in a new `db/progress.ts` (WP-J) | Accept | Keeps WP-J out of WP-B's file. The S-3 rule of R2-6 (every query scoped by `businessId`) applies to it too |
+| D-5 `packs/hotel.ts` is created by WP-A | Accept | WP-A's seed needs it. It must re-export the existing seed unchanged (R2-5.2) |
+| D-6 GET /api/demo-businesses goes to WP-B | Accept | It was missing from R2-22 |
+| D-7 Route registry split into `tests/helpers/routes/<wp>.ts`, collected by glob | Accept | Avoids conflicts on one file. The meta-test of R2-20 must still fail when a `route.ts` has no registry entry in any of the files |
+| D-8 `resetDemo` lives in `jobs/demoReset.ts` (WP-M) | Accept, with a condition | It must insert only through the helpers exported by `db/seed.ts`, so a seed change also changes the reset (AC-32). Any missing helper is reported to WP-A, not copied |
+| D-9 `tests/copy.test.ts` fix assigned to WP-G0 | Accept | It is the first package to change an existing copy key. How the test changes (assumptions.md Q-8) is a test-scope question for the main session, not an architecture one. If the main session approves Q-8, the round-1 comparison stays valid only because WP-W adds customer variants beside the round-1 entries and never edits them (R2-23.2) |
+| D-10 New package WP-W for business wording | Accept | The mechanism is R2-23; the row is added to R2-22.2. Prompt wording is done in WP-H, and pack content wording by each WP-G pack (R2-23.4, R2-23.5) |
+
+---
+
+## R2-23. Business wording (spec 5.1, OQ-37, AC-63)
+
+### R2-23.1 Rule
+
+`wordingFor(type)` in `src/lib/businessTypes.ts` (client-safe) returns `"hotel"` for type `hotel` and `"customer"` for every other type. With `"hotel"`, everything is the round-1 text. With `"customer"`, the design.md R2-2 "Customer wording" texts are used. Screens with no business in context use `"hotel"` (round-1 text, design.md RA-6).
+
+### R2-23.2 Client copy
+
+- `src/lib/copy.ts` keeps every round-1 entry unchanged and adds a separate map `customerCopy` (block `// WP-W`) holding only the design.md R2-2 keys, with the variant `hi`, `hinglish`, `en` and, where given, `hinglishDeva` text. Where design.md marks a language "(round-1)", the round-1 text is copied into the variant.
+- `t(key, lang, vars, wording = "hotel")`: when `wording` is `"customer"` and `customerCopy` has the key, it returns the variant; otherwise the round-1 entry. The added argument is optional, so existing calls keep the round-1 text. Copy keys and voice commands do not change.
+- How screens learn the type: one client hook `useBusiness()` in `src/lib/client/business.ts` calls GET /api/me once per page load (with `biz` on the demo path) and returns `{ type, customTypeName, wording, ... }`. GET /api/me already returns `business.type` in every context, including staff without consent, so no API change is needed. Until it answers, pages render their existing loading state, so no wrong wording appears. If the call fails, the page's own error state applies.
+
+### R2-23.3 Server-built feedback
+
+- `src/lib/feedback/templates.ts` gets the customer variants of the miss line and the all-done line (design.md R2-2), beside the round-1 ones.
+- `buildFeedback(result, situation, lang, wording = "hotel")` picks the template set. `scoreOnServer(..., { wording })` in `llmScoring.ts` passes it for the keyword path.
+- POST /api/attempts takes `wording` from `wordingFor(context.business.type)`; it never comes from the client. The client fallback of R1 D-33 (practice page) passes `useBusiness().wording`.
+
+### R2-23.4 LLM prompts
+
+Yes, for every type except Hotel the LLM prompts must say "customer" and "business". AC-63 covers "feedback shown", and LLM feedback is shown on S7. Guest captions and owner-made situation text are shown too.
+- Scoring prompt (`prompts/scoring.ts`, WP-W adds one line): call the other person "customer" (Hindi ग्राहक) and the place "business"; never use the words in AC-63.
+- Guest prompt (`prompts/guest.ts`, WP-H): the guest is a customer of a business of the given type (type label or Custom type name).
+- Extraction and persona prompts (`prompts/extraction.ts`, `prompts/personas.ts`, WP-H): same wording rule for the draft and persona text, plus the type name (AC-30). The spoken `owner.prompt` is unchanged (spec OQ-27).
+- For Hotel, all prompts keep their round-1 text.
+- The LLM output cannot be checked word by word, so AC-63 tests the prompt text (the rule line is present for non-Hotel types and absent for Hotel), not the model's answer. No server-side filter is added.
+
+### R2-23.5 Tests (AC-63)
+
+- `tests/wording.test.ts` (WP-W): for each non-Hotel type and each UI language, every `customerCopy` key resolved through `t(..., "customer")` and both feedback templates contain none of "guest", "Guest", "hotel", "Hotel", "मेहमान", "गेस्ट", "होटल". For Hotel, `t()` and `buildFeedback` return the round-1 text exactly. The prompt-line checks of R2-23.4 are included.
+- Each WP-G pack test applies the same word check to every text of its pack (titles, facts, briefings, action and banned texts, suggested lines, praise, miss, persona descriptions, openings, script lines), because briefings are pack content.
 
 ---
 

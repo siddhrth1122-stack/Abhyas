@@ -1,237 +1,198 @@
-# Abhyaas: developer assumptions (PLAN)
+# Abhyaas Round 2: developer assumptions (PLAN)
 
-Written by the developer agent in PLAN mode on 28 November 2026. No code is written in this mode. Sources, all read in full and not changed: spec.md, spec-clarifications.md, design.md, architecture.md, CLAUDE.md, WORKFLOW.md. Precedence: spec-clarifications.md over spec.md where they differ (user and PM decisions, sections 0.3, 4 and 5); spec sections 2 and 3 are binding (spec 1.5); design.md and architecture.md fill gaps only. Writing style: no em-dashes, no emojis.
+Written by the developer agent in PLAN mode on 9 December 2026. No code was written. The round-1 version of this file is in git history (commit a55d796 and earlier).
 
-Abbreviations: "spec x.y" = spec.md section; "clar x" = spec-clarifications.md section; "des x" = design.md section; "arch x" = architecture.md section.
+Sources read, not changed: `spec.md` (Round 2, approved, as of commit 9b17ffc with OQ-41, OQ-42 and AC-66), `design.md` (R2 part, as of commit 407ef59 with the OQ-24 to OQ-40 updates; its RQ-8 and RQ-9 are still marked open there but are answered by spec OQ-41 and OQ-42), `architecture.md` (Part R2, especially R2-22), `WORKFLOW.md`, `CLAUDE.md`, the code under `src/`, `tests/`, `sim/`, and `package.json`, `docker-compose.yml`, `Dockerfile`, `.env.example`, `next.config.mjs`, `vitest.config.ts`, `playwright.config.ts`.
 
----
-
-## 1. Assumptions
-
-### 1.1 Environment facts (checked read-only in this session)
-
-- E-1 The repo holds only Markdown files, `.claude/` and `.git/`. No app code exists (arch AA-1, clar AS-C5). Current branch: `ready-for-live`.
-- E-2 The default `node` on PATH is v22.23.5. Node 24 is installed at `/opt/node24/bin` (v24.22.3), switchable with `/usr/local/bin/use-node-24`. BUILD runs every `npm` command with Node 24 on PATH (clar 4 Q-A1).
-- E-3 The npm registry is reachable. `npm view next version` returns 16.4.6.
-- E-4 The Docker CLI and Compose are installed, but the Docker daemon is not running (`/var/run/docker.sock` missing). Docker Hub is reachable. See B-1.
-- E-5 The egress proxy refuses these hosts (HTTP 403): api-docs.wisprflow.ai, vercel.com, docs.sarvam.ai, elevenlabs.io, platform.openai.com, docs.anthropic.com, cdn.playwright.dev, playwright.azureedge.net. See B-2 to B-5.
-- E-6 `/usr/bin/google-chrome` exists. No Playwright browser cache exists. See B-5.
-
-### 1.2 Build rules
-
-- A-1 Node 24 everywhere: Dockerfile stages use `node:24-alpine`; README text says Node 24 where spec 8 says Node 20 (clar 4 Q-A1, arch 1, arch 10.1). The T1 check applies: if the chosen Next.js does not support Node 24, stop and report (clar 4 Q-A1).
-- A-2 Stack exactly per spec D-32 and 2.2: latest stable Next.js major on the build date (App Router, `output: "standalone"`), the React it requires, TypeScript strict, Tailwind latest stable, Vitest latest stable, zod, npm, exact versions pinned, package-lock.json committed. Only `@vercel/blob` (T20) and `@playwright/test` (T24, dev) are added later (spec 2.2, arch 1).
-- A-3 Folder structure and file names exactly per spec 2.3; module responsibilities per spec 2.4. Every file under `src/lib/server/` starts with `import "server-only";` (spec 2.3).
-- A-4 Each task touches only the files listed for it in spec 7, except where a question in section 3 below says otherwise and the PM approves.
-- A-5 Tests are written only for the acceptance criteria (developer role rules) and for the unit tests the acceptance criteria name (spec 1.10, AC-42 file list).
-- A-6 `npm test` and `npm run build` run before each task is finished (spec 7 rules).
-- A-7 No commits and no pushes in this PLAN run (main session instruction). See Q-1 for BUILD.
-- A-8 The main session pushes, and only to `ready-for-live`, never to `main`. Therefore T23 is done without its "push to the public GitHub repo" step (main session instruction).
-- A-9 No secret is written into code or committed files (developer role rules, AC-7, arch 6).
-- A-10 spec.md, design.md, architecture.md and spec-clarifications.md are never edited (developer role rules).
-
-### 1.3 Decisions already made that BUILD follows
-
-- A-11 Undo rule: "Yeh nahi bola" is not shown and TAP_UNDO is refused while the latest staff turn is `unclear`. This adds "and the latest staff turn is not unclear" to the spec 4.3 TAP_UNDO guard (clar 0.3, des S6, arch AA-3).
-- A-12 PM-1 to PM-15 apply as written (clar 0.1 and 3, approved in clar 4). PM-16 and PM-17 apply as written (clar 5, delegated by the user, marked as proposals until confirmed by the user; BUILD uses them).
-- A-13 U-1 (final bullet): a GET /api/config failure on S4 and O1 shows a Banner at the top of the content with `error.load` and a BigButton `common.retry` (PM-17), not N4; lists stay visible; owner persona cards and `owner.new` are disabled with `KeyNotSetBadge`; retry calls GET /api/config again (clar 4, clar 5, des S4, des O1). The superseded U-1 "details" bullet is not used (clar 5.1 AS-C8).
-- A-14 U-2: no server-side block on an owner persona opened from a /practice URL while the LLM is inactive (clar 4, arch 0.1).
-- A-15 U-3: an owner situation saved with no personas stays on O1 with 0 guests (clar 4).
-- A-16 Separate Blob stores for preview and production, each with its own `BLOB_READ_WRITE_TOKEN` (clar 4 Q-A2, arch IR-6). Code impact: none beyond reading the token from the environment the code runs in.
-- A-17 AD-1 to AD-12, AA-5 and IR-1 to IR-12 apply as written (clar 4, arch 0.2, 0.3, 0.4).
-- A-18 Design layout choices in design.md (marked "Layout") are followed as written (des A-7).
-
-### 1.4 Constraints from the main session
-
-- A-19 Docker is the main run path, with Node 24 (main session; spec 1.3, clar 4).
-- A-20 T20 is code and config only: the `vercel-blob` adapter, adapter selection, tests against an in-memory fake of the Blob SDK, `maxDuration = 35` on the two Flow 1 routes, the `@vercel/blob` dependency, and the README Live link section only if a step differs. No Vercel project, Blob store or deployment is created (main session). AC-48 is therefore UNVERIFIABLE in this build.
-- A-21 No provider keys exist. Keyed-mode code (T14 to T19) is built and unit-tested with mocks of the provider adapters and of `fetch`. Any criterion that needs a real provider response is marked UNVERIFIABLE in the task report (main session). AC-44 is verifiable as written, because it allows "a test double that delays 9 seconds".
-- A-22 Real-voice criteria that need a person speaking into desktop Chrome or an Android phone (for example AC-13 spoken part, AC-50, AC-48 Android) cannot be completed by an agent. They are covered as far as possible by the sim tests (spec 4.15, D-42) and are reported as needing the user (spec OQ-5, AS-6).
-
-### 1.5 Technical readings of the spec (each backed by a section)
-
-- A-23 Seed persona `opening` equals its `script.opening` (spec 2.5 Persona has both; spec 4.7 gives one opening per persona). Persona `description.hinglishDeva` equals `hi` (spec 2.5).
-- A-24 The seed is copied into the store on first start or first read, and after that situations and scripts are read only from the store (arch IR-3, spec D-26).
-- A-25 `features` in /api/config: `ownerFlow`, `llmGuest`, `llmScoring` = `llm.active`; `premiumStt` = `stt.active`; `premiumTts` = `tts.active` (arch AA-6). Reason order per AD-9.
-- A-26 GET /api/health on storage failure returns HTTP 500 with `{ status: "ok", db: "error", time }` (arch AA-5).
-- A-27 T2 implements the full /api/config shape and the full 2.7 resolution, including wispr (spec T2 "per 2.7 and 2.9"). T14 and T17 then only add adapters and check that config already reports them.
-- A-28 Unit tests that exercise `src/lib/server/*` mock the `server-only` package in vitest.config.ts (needed to import those files in Node tests; spec AC-51 requires storage tests). This is test configuration only.
-- A-29 The sim feed is selected only when `process.env.NEXT_PUBLIC_SIM_SPEECH === "1"` at build time, so it is dead code in normal builds and `window.__abhyaasSim` is undefined (spec D-42, 4.15, arch 8).
-- A-30 `data-voice-state` is added to each voice screen when that screen is built (T10, T12, T18), because spec 3.1 is binding; T24 adds it only if missing (spec T24).
+Abbreviations: "spec x" = spec.md section; "arch x" = architecture.md section; "des x" = design.md section; WP-x = an architecture work package (arch R2-22.2). Writing style: no em-dashes, no emojis.
 
 ---
 
-## 2. Build plan: task groups
+## 1. Environment facts (checked read-only in this session)
 
-Order is the spec 7 order (T24 right after T13, spec 7 intro), grouped so each group can be built by passing only the sections listed. The user's prompt named T1 to T20; spec 7 also has T21, T22 (P2), T23 (release check) and T24 (P0 sim tests). They are included so the whole spec is covered (see Q-2).
+- E-1 Working branch `claude/inspiring-pascal-9q38l0` at commit 9b17ffc. Round-1 worktrees `g5` to `g21` and two `agent-*` worktrees exist under `.claude/worktrees/`.
+- E-2 Default `node` is v22.23.5. Node 24 is at `/opt/node24/bin`. Every npm and npx command in BUILD runs with `PATH=/opt/node24/bin:$PATH` (Dockerfile uses `node:24-alpine`).
+- E-3 npm registry reachable. Current versions seen: `pg` 8.23.1, `@electric-sql/pglite` 0.6.3, `@electric-sql/pglite-socket` 0.3.3, `web-push` 4.0.0. Each package pins the exact version it installs (arch R2-1).
+- E-4 The Docker daemon is not running in this environment (`docker info` fails). No Postgres server binary is installed (only `psql`). Consequence: the "demo setup" checks (AC-1, AC-2 restart part, AC-26, AC-62 and the Docker header check of AC-18) cannot be run here; they are covered by PGlite tests plus a check on a machine with Docker (see Q-9).
+- E-5 `/usr/bin/google-chrome` and `java` exist. Android SDK is not checked (WP-Q is deferred).
+- E-6 Baseline `npm test` today: 26 of 27 files pass; `tests/copy.test.ts` fails 2 tests. Reproduction: `PATH=/opt/node24/bin:$PATH npx vitest run tests/copy.test.ts` gives "has exactly the spec 3.5 keys: expected 3 to be greater than 100" and "call.pttButton ... to deeply equal { en: 'Tap to talk' }". Cause: the test parses section "3.5 UI copy" of `spec.md`, which moved to `spec-round1.md` when the Round 2 spec replaced `spec.md`. Not a code bug; the fix is planned in WP-G0 (section 4) and needs Q-8.
+- E-7 The Vercel cron docs reachable here do not state the Hobby plan's cron job count. WP-M checks it at build (spec OQ-36); see section 4, WP-M.
 
-### 2.0 Common pack (pass with every group)
+## 2. Assumptions
 
-- CLAUDE.md (five rules) and the developer role rules.
-- spec 1.5 (how to use, writing style), 1.7 D-32, 2.2, 2.3, 2.4, and spec 7 intro paragraph plus the group's own task entries.
-- clar 4 (final user decisions: Node 24, Blob stores, U-1 to U-3, approvals).
-- arch 0.2 (IR-1 to IR-12), arch 0.4 (AD-1 to AD-12), arch 1.
-- This file, section 1 and the group's entry.
+### 2.1 Precedence and scope
 
-UI groups (G4, G6, G10, G12) also get: spec 3.1, 3.2, 3.4, spec 3.5 (copy table, at least the keys named for the group), des 0.2, des 0.3, des 1.1, des 1.2, clar 5 (PM-17 and G-3 amend the des 1.2 rows). Voice UI groups (G6, G10) also get des 1.3.
+- A-1 spec.md (Round 2) is authoritative; spec-round1.md and spec-clarifications.md apply where Round 2 does not change them (spec 0). design.md and architecture.md are followed without deviation, except where section 6 lists a conflict with the spec; those wait for an answer (Q-1).
+- A-2 Packages built now are only those that need no user input (main session instruction, arch R2-22.1 phases 0 to 2 plus WP-T and the code part of WP-S). Deferred: WP-R (Vercel and Neon), WP-Q (APK), and the live checks of WP-C (Brevo, AC-7 live), WP-N (production VAPID keys), WP-O (live Sarvam languages), WP-P (Sentry DSN, Web Analytics, Blob backups live), AC-38 on a device, AC-52, AC-59, AC-60, AC-65.
+- A-3 Code paths for deferred services are built and tested with fakes where the architecture says so: Brevo sender with a fake `fetch` (WP-C), `web-push` fake and locally generated test keys (WP-N), Vercel Blob fake (WP-P backups), Sentry scrub as a pure unit test and initialisation only when `SENTRY_DSN` is set (WP-P). No real key is written anywhere.
+- A-4 All seven business types are built (`SHIPPED_TYPES` has all 7). The cut order of spec 3 (Gym, then Clinic, then Salon) is applied only if the main session says time is short.
+- A-5 The "Install Android app" link is not shown in this build: the APK is deferred, and spec 5.6, OQ-28 and AC-40 say the link is hidden when the APK is deferred. WP-Q adds the link on A1 and O1 (OQ-26) if and when the APK is built. README gets the iPhone steps now (WP-S).
+- A-6 The Hobby plan (spec OQ-36) and the Neon/Vercel region (OQ-38) affect only `vercel.json` and project settings. `vercel.json` is written by WP-M with the three crons; the function region line is added by WP-R once the Neon region is known (needs the user).
+- A-7 Tests are written only for acceptance criteria, plus the edits needed to keep existing round-1 tests passing (AC-57) after their routes change shape. `npm test` and `npm run build` (Node 24) must pass on every package branch before it is merged.
+- A-8 No commits to `main`, no pushes, no deploys by developer instances. Each package works in its own git worktree and branch; the main session merges (Q-10).
 
-### G1 Scaffold, Docker and config (P0): T1, T2
+### 2.2 Technical readings (each backed by a source)
 
-- Depends on: nothing.
-- Files: per spec T1 and T2.
-- Acceptance: T1 build and trivial test; AC-1 (placeholder page), AC-2 (db "ok" placeholder), AC-3, AC-4, AC-7.
-- Spec: 1.3 (P0 list), 1.6 AS-1, 1.7 D-22, D-23, D-24, D-25 (path only), D-32; 1.10 AC-1 to AC-4, AC-7; 2.1; 2.7; 2.8 (full, including the exact .env.example); 2.9 intro, rows GET /api/health and GET /api/config, the /api/config example and the paragraph after it; 2.10 format line and events `server_start`, `config_invalid_value`; 2.11 (full, with node:24 per clar 4); 2.12 last bullet.
-- Clarifications: 4 Q-A1.
-- Design: none (placeholder page only).
-- Architecture: 0.3 AA-5, AA-6; 0.4 AD-9; 0.5 N-3 (report only); 4.1 last two rows; 5.1; 5.2 rows health and config plus the config fields paragraph; 6; 8; 10.1.
+- A-9 Migrations: one `0001_init` with every R2-2 table, written by WP-A (arch R2-5.1). A package that finds a schema gap adds `0002_*` and reports it. Only one package may add a migration per batch; the number is taken at merge time (section 5 merge rules).
+- A-10 The hotel pack `src/lib/seed/packs/hotel.ts` re-exports the existing seed unchanged (arch R2-5.2). It is created by WP-A, because WP-A's seed needs it (deviation D-5).
+- A-11 Every new API route uses the `route()` wrapper of `src/lib/server/http.ts` (arch R2-8.1) and adds its entries to the route registry used by the AC-15 to AC-17 tests.
+- A-12 The route registry is one file per package, `tests/helpers/routes/<wp>.ts`, collected by `tests/helpers/routes.ts` (written by WP-A) with `import.meta.glob`, so parallel packages never edit the same registry file (deviation D-7).
+- A-13 Rate limiting is called from the wrapper; WP-A writes `src/lib/server/rateLimit.ts` as a stub that always allows, with the final function signatures (section 3, C-2). WP-E replaces the body. This keeps B, C and E parallel.
+- A-14 OTP email text is exactly spec 5.3 (OQ-24): subject `Abhyaas code: {code}`, body `Your Abhyaas login code is {code}. It expires in 5 minutes. If you did not ask for it, ignore this email.` This replaces the arch Q-R2-4 placeholder.
+- A-15 POST /api/attempts over the AI limit saves and meters the attempt, scores with keywords and logs `rate_limited`, no 429 (spec OQ-34, AC-19). This closes arch Q-R2-1 "PENDING".
+- A-16 Clinic content (WP-G5) follows spec 5.1 and OQ-11: no medicine name, dose or diagnosis; one required action per situation refers to the doctor or pharmacist. AC-29 gets a checklist test plus a listed item for manual review.
+- A-17 Privacy notice: consent version stays "1" (OQ-35). The text p1 to p6 is in design.md R2-1 copy (commit 407ef59).
+- A-18 Demo OTP mode login (spec OQ-41, AC-66): an unregistered number or a staff number with no email gets no code and one demo-only message; a registered number with email gets the on-screen code. Email mode keeps the generic `auth.loginSent` behaviour (OQ-31, des A3, A5). The message text exists in English only (spec OQ-41); its Hindi and Hinglish text is needed from the designer (Q-4).
+- A-19 Certificate language (spec OQ-42, AC-66): drawn in the current UI language of whoever opens it (staff or owner). Nothing new is stored; GET /api/certificate needs no language field.
+- A-20 Customer wording (spec 5.1, OQ-37, AC-63): the variant texts are in design.md R2-2 "Customer wording" (round-1 keys listed there plus the feedback template change). They apply on every screen with a business in context when the type is not Hotel; A1 keeps the round-1 text; copy keys and voice commands do not change (des RA-6, R2-2).
 
-### G2 Types, seed and storage (P0): T3
+## 3. Contracts fixed before batch 1 starts (so parallel packages compile against them)
 
-- Depends on: G1.
-- Files: per spec T3.
-- Acceptance: AC-5, AC-6, AC-51 (file part, and "STORAGE unset uses file").
-- Spec: 1.6 AS-4; 1.7 D-25, D-26, D-43 (interface and `file` adapter only); 1.10 AC-5, AC-6, AC-51; 2.5 (full); 2.6 `Storage` interface only; 2.7 storage line; 2.9 rows GET /api/health, GET /api/staff, GET /api/situations, GET /api/situations/:id; 2.10 events `db_seeded`, `storage_error`; 3.5 seed briefing table; 4.7 (full); 4.9 (full); 6 row "Storage failure".
-- Clarifications: none beyond the common pack.
-- Design: none.
-- Architecture: 0.2 IR-1 to IR-4; 2; 3; 4.1; 4.3 file adapter; 5.1 storage failure bullet; 5.2 rows health, staff, situations, situations/:id; 7 (items 1, 2, 4, 6).
+WP-A writes these signatures (bodies may be stubs where marked). Names are proposals inside WP-A's files; packages import, never redefine.
 
-### G3 Pure logic: detection, engine, scoring, feedback (P0): T4, T5, T6
+- C-1 `src/lib/server/auth/context.ts`: `getContext(request)` returning `{ kind: "demo" | "owner" | "staffMode" | "staff", businessId, business, user, sessionTokenHash }` per arch R2-7.1; and a permission helper taking the R2-7.6 matrix row.
+- C-2 `src/lib/server/rateLimit.ts` (stub by A, body by E): `checkPaid(kind: "speech" | "ai", ip, businessId, now)` returning `{ ok: true } | { ok: false }`; `tryConsumeAiForScoring(ip, businessId, now)` returning boolean (OQ-34); `checkOtpIp(ip, now)` for the per-IP OTP send limit (OQ-25; needs Q-1 item 4).
+- C-3 `src/lib/metering.ts` and `src/lib/server/db/usage.ts` (WP-F): `isMetered(turns)`, `minutesFor(turns, durationSec)`, `istMonth(date)`, `includedMinutes(plan)`, `DEMO_CAP`, `usageFlags(used, included)`, `getUsage(businessId, isDemo, plan, now)` returning `Usage` (arch R2-8.2). WP-F merges first in batch 1; WP-B and WP-C rebase onto it.
+- C-4 `src/lib/server/db/users.ts` (WP-A): staff list, get by id, `findActiveUserByPhone(phone)`, owner PIN state read. `src/lib/server/db/businesses.ts` (WP-A): get, demo list, `createBusinessWithOwner(...)` (signup transaction including `copyStarterPack`).
+- C-5 `src/lib/types.ts` (WP-A, written once): all Round 2 type changes, including `Attempt.customerLang`, `Result.passed` comment (60), STT and TTS `lang` unions with `ta-IN`, `te-IN`, `mr-IN`, `bn-IN`, `Usage`, `BusinessType`, `RoleKey`, `PlanKey`, `CustomerLang`. `Db` and `Storage` stay until WP-B deletes the storage code (D-1).
+- C-6 `src/lib/validation.ts` (WP-A): shared zod fields of arch R2-9.2 and `PRIVACY_NOTICE_VERSION = "1"`.
+- C-7 `src/lib/businessTypes.ts` (WP-A): type keys, role keys per type, labels (des R2-2), `SHIPPED_TYPES`, and the pack map `type -> Situation[]` importing `src/lib/seed/packs/*`. WP-A creates `packs/{restaurant,retail,salon,clinic,gym,custom}.ts` each exporting an empty list; each G package then owns and fills its file.
 
-- Depends on: G2 (types, seed, keywords).
-- Files: per spec T4, T5, T6.
-- Acceptance: 4.14 detection rows and the 4.10 command table; AC-19, AC-20, AC-21 and 4.14 engine vectors; AC-31 (word limit unit test), AC-32, AC-33 (templates, seed strings, scripts and composed text), AC-34; the unit part of AC-54 (score unchanged with or without interruption).
-- Spec: 1.7 D-7, D-8, D-9, D-10, D-12, D-28, D-29, D-45 (score unchanged); 1.10 AC-19 to AC-21, AC-31, AC-32 to AC-34, AC-54; 2.4 rows detection, commands, engine, scoring, feedback; 2.5 types; 4.6; 4.7; 4.8; 4.9; 4.10; 4.11; 4.12; 4.14.
-- Clarifications: none.
-- Design: none.
-- Architecture: 4.1 rows on scoring (`result.actions` order, counted turns, score range).
+## 4. Batch plan
 
-### G4 Copy, staff screens and owner shell (P0): T7 (plus Q-4)
+Rules for every batch:
+- Each package runs in its own worktree and branch off the integration branch as it stands after the previous batch merged.
+- A package edits only the files in its "Owns" column. Any other needed change is reported, not made.
+- Before merging, the branch is rebased on the integration branch, then `npm test` and `npm run build` are re-run (Node 24).
+- `src/lib/copy.ts`: each package appends one contiguous block of new keys, opened by a comment `// WP-x` (arch R2-22). Existing keys are changed only by the package named for that key below. Merge conflicts between blocks are resolved by keeping both blocks in merge order.
+- `package.json` / `package-lock.json`: a package adds only its own dependencies or scripts. When merging a second package that changed them, take both `package.json` edits and regenerate the lock with `npm install` (Node 24); never hand-merge the lock.
 
-- Depends on: G1 (config), G2 (staff and situations routes).
-- Files: per spec T7. If Q-4 is approved: also `src/lib/client/log.ts` and `src/app/api/log/route.ts` moved forward from T10.
-- Acceptance: AC-1 (real start screen), AC-8, AC-9, AC-10, AC-11, AC-12, AC-39, AC-40, AC-46 (badge and message part).
-- Spec: 1.4 (no login, no editing); 1.7 D-5, D-23, D-36, D-37, D-39; 1.10 AC-1, AC-8 to AC-12, AC-39, AC-40, AC-46; 2.5 `Situation`, `Persona`, `Staff`; 2.9 rows GET /api/config, GET /api/staff, GET /api/situations (and POST /api/log row if Q-4); 2.10 events `unsupported_browser`, `insecure_context`; 3.1; 3.2; 3.3 S1, S2, S3, S4, N1, N2, N4, O1; 3.5 full copy table (lib/copy.ts holds all of it); 6 rows "Unsupported browser", "Insecure context", "No keys".
-- Clarifications: 0.1 PM-5, PM-6, PM-7, PM-8, PM-9; 0.2 Q-10; 3 Q-1 (overlay part), Q-2, Q-3, Q-4, Q-10; 4 U-1 (final bullet); 5 (PM-16, PM-17, G-3).
-- Design: 0.2, 0.3 (A-5, A-6); 1.1; 1.2; 2.1 steps 1 to 4; 2.2 step 2; 3; 4 S1, S2, S3, S4, N1, N2, N4, O1.
-- Architecture: 5.3 rows Header, S1, S2, S3, S4, O1; 6.
+### Batch 0 (parallel; no dependencies)
 
-### G5 Voice wrappers and call machine (P0): T8, T9
+| Package | Owns (create, edit or delete) | Tests (AC) |
+|---|---|---|
+| WP-A DB and context foundation | add `pg`, `@types/pg`, `@electric-sql/pglite` to `package.json` and lock; `src/lib/server/db/client.ts`, `db/migrate.ts`, `db/migrations/index.ts`, `db/migrations/0001_init.ts`, `db/seed.ts` (`seedDemoIfMissing`, `copyStarterPack`, exported insert helpers), `db/businesses.ts` (C-4), `db/users.ts` (C-4), `db/auth.ts` (session lookup only); `src/lib/server/clock.ts`, `src/lib/time/ist.ts`, `src/lib/server/env.ts`, `src/lib/server/http.ts`, `src/lib/server/auth/context.ts`, `src/lib/server/rateLimit.ts` (stub, C-2); `src/lib/types.ts`, `src/lib/businessTypes.ts`, `src/lib/validation.ts`; `src/lib/seed/packs/hotel.ts` and the six empty pack files; `src/lib/server/config.ts` (`storage: "postgres"`, `auth`, `push`, `features.customerLanguages`); `src/instrumentation.ts` (migrate and seed); `docker-compose.yml`, `.env.example`; `tests/helpers/testDb.ts`, `tests/helpers/routes.ts` (glob collector), `tests/foundation.test.ts` (new); `tests/timeout.test.ts` only if the config change breaks it | AC-1 config and schema part (`/api/config` storage `postgres`, OTP mode `demo`), AC-2 seed contents and idempotent re-seed on PGlite, AC-21 schema part (no `bytea`), AC-44 data part (Pooja's 7 passing attempts seeded) |
+| WP-G0 Pass mark 60 | `src/lib/scoring/score.ts`, `src/lib/feedback/templates.ts`, the existing key `result.passRule` in `src/lib/copy.ts`, `tests/scoring.test.ts`, `tests/feedback.test.ts`, `tests/copy.test.ts` (E-6 fix, Q-8) | AC-31 |
+| WP-L PWA | `src/app/manifest.ts`, `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/sw.js` (install, activate, pass-through fetch, push and notificationclick handlers of arch R2-12), new `src/components/ServiceWorkerRegister.tsx`, `src/app/layout.tsx` (one line to render it) | AC-38 desktop part: a unit test that the manifest has the spec 5.6 fields; DevTools installability is a QA check |
 
-- Depends on: G3 (engine, commands, normalisation), G4 (copy, support).
-- Files: per spec T8 and T9.
-- Acceptance: AC-41 (wrapper part); AC-17, AC-22, AC-24, AC-27, AC-28, AC-29, AC-30 (engine restore, unit test).
-- Spec: 1.7 D-2, D-4, D-6, D-14, D-15, D-16, D-17, D-18, D-31; 1.10 AC-17, AC-22, AC-24, AC-27 to AC-30, AC-41; 2.4 rows call, recognizer, synth; 2.5 `Turn`, `Persona.voice`, `Script`; 2.6 last bullet (TTS role); 2.10 events `unclear_turn`, `push_to_talk_on`, `silence_nudge`, `call_paused`, `undo_turn`, `recognizer_error`, `no_hindi_voice`, `mic_denied`; 3.4; 4.1; 4.2; 4.3; 4.4; 4.5; 4.6 (interface and step 7); 4.10 end row and the last paragraph.
-- Clarifications: 0.3 (undo guard); 0.1 PM-10, PM-11, PM-13, PM-14 (as machine flags the UI reads); 3 Q-5, Q-6, Q-9.
-- Design: 1.2 MicIndicator row; 1.3; 4 S6 "States" list.
-- Architecture: 0.3 AA-3.
+Merge order: WP-A, WP-G0, WP-L (files are disjoint; order only for a predictable history). `src/lib/types.ts` comment "score >= 80" is changed by WP-A, not WP-G0.
 
-### G6 Practice page: briefing, call, result, attempts (P0): T10, T11, T12
+### Batch 1 (parallel, after batch 0 merged; API and content, no UI except G7)
 
-- Depends on: G2, G3, G4, G5.
-- Files: per spec T10, T11, T12 (log files already present if Q-4 is approved).
-- Acceptance: AC-13, AC-14, AC-15, AC-16, AC-18, AC-23; AC-25, AC-26, AC-27 (UI), AC-28 (UI), AC-29 (UI), AC-30, AC-38; AC-31, AC-35, AC-36, AC-37, AC-54.
-- Spec: 1.7 D-11, D-13, D-14, D-16, D-17, D-18, D-33, D-38, D-39, D-40, D-45; 1.10 AC-13 to AC-18, AC-23, AC-25 to AC-31, AC-35 to AC-38, AC-54; 2.5 `Attempt`, `Turn`, `Result`; 2.9 rows GET /api/situations/:id, POST /api/attempts, GET /api/attempts, POST /api/log; 2.10 (full table, client events and `attempt_saved`, `attempt_save_failed`); 3.3 S5, S6, S7 (without `result.share`), N3, N4; 3.5 keys `briefing.*`, `call.*`, `paused.*`, `ended.*`, `result.*`, `mic.*`, `error.*`, `voice.noHindi`, `common.*`, `difficulty.*`; 4.1 to 4.5; 4.10; 4.11; 4.12; 4.15 first four bullets (`data-voice-state` contract only); 6 rows Noise, Misheard input, Silence, Barge-in, Echo, Mic denied, No Hindi voice, Recogniser network error, Attempt save fails.
-- Clarifications: 0.3; 0.1 PM-1, PM-2, PM-4, PM-5, PM-7, PM-9, PM-10 to PM-14; 3 Q-1, Q-3, Q-4, Q-5, Q-6, Q-7, Q-8, Q-9, Q-11; 4 U-2.
-- Design: 1.3; 2.1 steps 5 to 9; 4 S5, S6, S7, N3, N4.
-- Architecture: 0.4 AD-2, AD-8, AD-10; 4.1 attempt and turn rows; 5.2 rows situations/:id, attempts, log; 5.3 rows /practice load, S6 demo, S7.
+| Package | Owns | Tests (AC) |
+|---|---|---|
+| WP-F Plans and minutes | `src/lib/metering.ts`, `src/lib/server/db/usage.ts`, `src/app/api/calls/start/route.ts`, `tests/helpers/routes/f.ts`, `tests/metering.test.ts`, `tests/minutes.test.ts` | AC-33 server part (plan change applies at once, via `includedMinutes`), AC-34, AC-35, AC-36 server part (409 `minutes_used_up`, next month allowed), AC-37 |
+| WP-E Rate limits, headers | `src/lib/server/rateLimit.ts` (body), `src/lib/server/db/rateLimit.ts`, `next.config.mjs` (headers, `/sw.js` headers), `tests/rateLimit.test.ts`, `tests/headers.test.ts`, `tests/secrets.test.ts`, `tests/routeMatrix.test.ts` (meta-test over the registry) | AC-18 (config part), AC-19 limiter part (the POST /api/attempts part is run after WP-B merges, same test file), AC-20, the per-IP OTP limit of AC-6 (limiter part), AC-15 to AC-17 table tests (they cover whatever routes are registered; re-run after every later merge) |
+| WP-H Type-aware prompts | `src/lib/server/prompts/extraction.ts`, `prompts/personas.ts`, `prompts/guest.ts`, `tests/typePrompts.test.ts`; prompt-assertion lines only in `tests/flow1.test.ts` and `tests/llmGuest.test.ts` if the prompt change breaks them | AC-30 |
+| WP-G7 Hotel pack wiring | delete `src/lib/seed/llmSeedIds.ts`; `src/app/staff/situations/page.tsx` (script-null rule only); `tests/seedSituations.test.ts` | AC-27 rule part, R1 PM-68 test kept |
+| WP-G1 Restaurant | `src/lib/seed/packs/restaurant.ts` (and `packs/restaurant.*.ts` siblings if split), `tests/packs/restaurant.test.ts` | AC-24 count, AC-25, AC-28, AC-63 content part for this pack |
+| WP-G2 Retail | same pattern, `retail` | same |
+| WP-G3 Salon | same pattern, `salon` | same |
+| WP-G4 Clinic | same pattern, `clinic` | same plus AC-29 |
+| WP-G5 Gym | same pattern, `gym` | same |
+| WP-G6 Custom | same pattern, `custom` | same |
+| WP-M Jobs | `src/lib/server/jobs/{runJob,demoReset,reminders,backup,cleanup}.ts` (`reminders` and `backup` as no-op bodies with the final signature, filled by WP-N and WP-P), `src/lib/server/db/jobs.ts`, `src/app/api/cron/{demo-reset,reminders,backup}/route.ts`, `src/instrumentation.ts` (ticker block only), `vercel.json` (three crons; one daily route instead if the Hobby limit is below 3, OQ-36), `tests/helpers/routes/m.ts`, `tests/jobs.test.ts` | AC-32 |
+| WP-D Staff, audit, business settings | `src/app/api/staff/route.ts` (GET rewrite and POST; deviation D-2), `src/app/api/staff/[id]/route.ts`, `src/app/api/business/plan/route.ts`, `src/app/api/business/delete/route.ts`, `src/lib/server/db/audit.ts`, `db/users.ts` (add and remove functions only), `db/businesses.ts` (plan change and delete functions only), `tests/helpers/routes/d.ts`, `tests/staff.test.ts`, `tests/businessDelete.test.ts` | AC-11 staff part, AC-12, AC-22, AC-33 API part (PATCH plan) |
+| WP-C Auth and OTP | `src/lib/server/auth/otp.ts`, `auth/otpSender.ts`, `auth/cookies.ts` (new), `db/auth.ts` (everything except session lookup; also the owner PIN-state writes, deviation D-3), `src/app/api/auth/**`, `src/app/api/me/route.ts`, `src/app/api/consent/route.ts`, `src/app/api/owner/email/**`, `src/app/api/session/**`, `tests/helpers/routes/c.ts`, `tests/otp.test.ts`, `tests/auth.test.ts`, `tests/staffMode.test.ts` | AC-5 API part, AC-6, AC-7 (fake Brevo: recipient, exact subject and body, no code in responses or logs, strict body), AC-8, AC-9, AC-10, AC-11 signup part (after the code, OQ-32), AC-13 API part (same status and body, OQ-31), AC-14 API part (incl. Staff-mode consent, OQ-33), AC-66 API part (demo mode, OQ-41) |
+| WP-B Round-1 routes on Postgres | `src/app/api/{health,situations,attempts,dashboard,guest,stt,tts}/**`, `src/app/api/owner/extract/route.ts`, `src/app/api/owner/personas/route.ts`, new `src/app/api/demo-businesses/route.ts` (deviation D-6), `src/lib/server/db/situations.ts`, `db/attempts.ts`, `src/lib/client/api.ts`; delete `src/lib/server/db.ts`, `src/lib/server/storage/*`, `tests/db.test.ts`, `tests/storage.test.ts`, and the `Db` and `Storage` types in `src/lib/types.ts` (deviation D-1); route-calling parts of `tests/attemptsRoute.test.ts`, `tests/dashboard.test.ts`, `tests/flow1.test.ts`, `tests/llmGuest.test.ts`, `tests/premium.test.ts`, `tests/providerFallback.test.ts`; `tests/helpers/routes/b.ts`, `tests/health.test.ts` | AC-1 health part, AC-15 data for these routes, AC-21 STT part (no fs or db write spies), AC-47 server part of the existing dashboard filters (`staffId`, `situationId`, dates), AC-48 server part (`usage`, `lastPracticeAt`), R1 tests kept (AC-57) |
 
-### G7 README, keyless end-to-end and simulated user tests (P0): T13, T24
+Merge order in batch 1 (shared files in brackets):
+1. WP-F (B and C import C-3).
+2. WP-E (`rateLimit.ts` body; B and C only call the A signatures).
+3. WP-H (before B, because both may touch `tests/flow1.test.ts` and `tests/llmGuest.test.ts`).
+4. WP-G7 (`tests/seedSituations.test.ts`, `staff/situations/page.tsx`).
+5. WP-G1 to WP-G6 in any order (disjoint files).
+6. WP-M (`instrumentation.ts`, after A's block).
+7. WP-D (`db/users.ts`, `db/businesses.ts` additions).
+8. WP-C (`db/auth.ts`).
+9. WP-B (rebases on all of the above; deletes the old storage code last, when nothing imports it).
+Then WP-E re-runs its AC-15 to AC-17 and AC-19 attempts tests on the merged tree (no new files).
 
-- Depends on: G1 to G6.
-- Files: per spec T13 and T24.
-- Acceptance: AC-42, AC-50 dry run (see B-1, A-22); AC-52.
-- Spec: 1.7 D-42; 1.10 AC-42, AC-50, AC-52; 2.8 `NEXT_PUBLIC_SIM_SPEECH`; 2.12 last bullet; 3.1 `data-voice-state` bullet; 4.15 (full); 8 (full README).
-- Clarifications: 4 Q-A1 (README says Node 24).
-- Design: 0.1 (`data-voice-state` values).
-- Architecture: 0.5 N-4; 8 last paragraph; 10.2.
+### Batch 2 (parallel, after batch 1 merged and design.md is final; UI and step 5 to 8 server work)
 
-### G8 Provider plumbing, keyed guest and LLM scoring (P1): T14, T15
+| Package | Owns | Tests (AC) |
+|---|---|---|
+| WP-I Step 1 UI (including the OQ-33 Staff-mode A7 and the OQ-41 demo login message) | `src/app/page.tsx` (A1), new `src/app/{demo,signup,login,consent,staff-mode}/**`, `src/app/owner/page.tsx`, new `src/app/owner/{staff,settings}/**`, `src/app/staff/page.tsx`, `src/app/staff/language/page.tsx`, `src/app/staff/situations/page.tsx` (step 1 changes), `src/app/practice/page.tsx` (S5 `minutes_used_up` and calling POST /api/calls/start), new components (`PlanPicker`, `UsageLine`, `PhoneField`, `CodeEntry`, `ConsentNotice`, `PinOverlay`), `copy.ts` block `// WP-I` (des R2-1 and R2-3 copy) | AC-3, AC-4, AC-5 UI, AC-13 UI, AC-14 UI, AC-66 login UI, AC-33 UI, AC-35 UI, AC-36 UI, AC-64 (copy test of p1 to p6 in three languages); UI flows checked by QA in the browser |
+| WP-J Progress and certificate | `src/app/api/progress/route.ts`, `src/app/api/certificate/route.ts`, `src/lib/server/db/progress.ts` (new, deviation D-4), `src/lib/certificate.ts` (rule, pure), new `src/app/progress/**`, `src/app/certificate/**`, `src/components/CertificateCanvas.tsx`, one-line link insertions in `src/app/staff/situations/page.tsx` and `src/app/owner/page.tsx`, `copy.ts` block `// WP-J`, `tests/helpers/routes/j.ts`, `tests/progress.test.ts`, `tests/certificate.test.ts` | AC-41, AC-42, AC-43 (share-or-download logic as a unit with a stubbed `navigator`; owner entry on P1 per OQ-30), AC-44, AC-66 certificate part (drawn in the viewer's UI language, OQ-42) |
+| WP-K Dashboard and export | `src/app/owner/dashboard/page.tsx`, `src/components/DashboardTable.tsx` (only if needed), new `src/components/{DashboardFilters,StaffLastPractice,WhatsAppButton}.tsx`, `src/app/api/export/route.ts`, `src/lib/csv.ts`, `copy.ts` block `// WP-K`, `tests/helpers/routes/k.ts`, `tests/csv.test.ts`, `tests/whatsapp.test.ts` | AC-46, AC-47, AC-48, AC-49 |
+| WP-N Web push and reminders | add `web-push`, `@types/web-push`; `src/lib/server/push.ts`, `src/lib/server/db/push.ts`, `src/app/api/push/subscribe/route.ts`, `src/lib/server/jobs/reminders.ts` (body), new `src/components/ReminderBox.tsx`, one-line insertion in `src/app/staff/situations/page.tsx`, `copy.ts` block `// WP-N`, `tests/helpers/routes/n.ts`, `tests/reminders.test.ts` | AC-45 (fake web-push, fake clock, locally generated test keys) |
+| WP-O Customer languages | `src/lib/server/providers/stt/sarvam.ts`, `providers/tts/sarvam.ts`, `src/lib/server/prompts/scoring.ts`, `src/lib/server/llmScoring.ts`, `customerLang` lines in `src/app/api/attempts/route.ts`, `src/app/api/guest/reply/route.ts`, `src/app/api/stt/route.ts`, `src/app/api/tts/route.ts`, S5 select part of `src/app/practice/page.tsx`, `copy.ts` block `// WP-O`, `tests/customerLang.test.ts`; existing assertions in `tests/llmScoring.test.ts` only if changed prompts break them | AC-50, AC-51 with mocked providers; Sarvam language codes checked against Sarvam docs (spec AS-4) or reported |
+| WP-P Analytics, Sentry, backups | add `@sentry/nextjs`, `@vercel/analytics`, `tsx`; `src/app/layout.tsx` (Analytics only when `VERCEL` is set), `src/instrumentation.ts` (Sentry block), `src/lib/server/sentryScrub.ts`, `src/lib/server/jobs/backup.ts` (body), `src/lib/server/db/backup.ts`, `src/lib/server/backup/restore.ts`, `scripts/restore-backup.ts`, `tests/sentryScrub.test.ts`, `tests/backup.test.ts` | AC-53 scrub and "not initialised when empty" parts, AC-54 with a fake Blob and PGlite restore; AC-52 Docker part (Analytics not rendered without `VERCEL`) |
 
-- Depends on: G6 (useCall, attempts route).
-- Files: per spec T14 and T15.
-- Acceptance: AC-3 still passes; config reports an active LLM when set; AC-33 (prompt part, for 5.1 and 5.2); AC-43 (mock only, UNVERIFIABLE against a real provider); AC-44 (verifiable with a 9 s test double and an invalid-key mock).
-- Spec: 1.7 D-21, D-22, D-23, D-33, D-34, D-35; 1.10 AC-3, AC-33, AC-43, AC-44; 2.6 `LlmProvider`, the OpenAI and Anthropic adapter bullet, `withTimeout`, fallback logging bullet; 2.7; 2.9 rows POST /api/guest/reply, POST /api/attempts; 2.10 `provider_fallback`; 4.3 last note (keyed REPLY_READY); 4.4 provider timeouts; 4.12 last paragraph; 5 intro; 5.1; 5.2; 6 rows "Provider failure or timeout (guest reply)" and "(scoring)".
-- Clarifications: none beyond the common pack.
-- Design: none (no new UI).
-- Architecture: 0.4 AD-2, AD-6; 0.5 N-2; 5.1; 5.2 rows guest/reply, attempts; 5.3 row S6 keyed; 9 rows OpenAI, Anthropic.
+Merge order in batch 2 (shared files in brackets):
+1. WP-I (`staff/situations/page.tsx`, `practice/page.tsx`, `owner/page.tsx`, `copy.ts`).
+2. WP-J (`staff/situations/page.tsx`, `owner/page.tsx` link lines, `copy.ts`).
+3. WP-N (`staff/situations/page.tsx` line, `copy.ts`, `package.json`).
+4. WP-K (`copy.ts`).
+5. WP-O (`practice/page.tsx`, `api/attempts/route.ts`, `copy.ts`).
+6. WP-P (`layout.tsx`, `instrumentation.ts`, `package.json`; lock regenerated).
 
-### G9 Premium TTS and STT (P1): T16, T17
+WP-J, WP-N, WP-K and WP-O may start their server parts at once, but their edits to pages owned by WP-I are made on top of WP-I's merged pages (rebase before merge), as one-line insertions or a separate component.
 
-- Depends on: G8 (withTimeout, fallback logging), G5 (synth, recognizer), G6 (useCall).
-- Files: per spec T16 and T17.
-- Acceptance: AC-45 (mock only); AC-53 (config part verifiable; Wispr adapter depends on B-2).
-- Spec: 1.7 D-21, D-27, D-44; 1.8 OQ-4; 1.10 AC-45, AC-53; 2.6 `SttProvider`, `TtsProvider`, `TtsRole`, the Wispr bullet, role bullet; 2.8 rows STT_MODEL, TTS_MODEL, SARVAM_TTS_SPEAKERS, ELEVENLABS_VOICE_IDS and the paragraph after the table; 2.9 rows POST /api/stt, POST /api/tts; 4.2 role table; 6 rows STT and TTS provider failure.
-- Clarifications: none beyond the common pack.
-- Design: none.
-- Architecture: 0.4 AD-7; 5.2 rows stt, tts; 5.3 row S6 keyed; 9.
+### Batch 3 (after batch 2 merged)
 
-### G10 Flow 1: owner creates a situation (P1): T18, T19
+| Package | Owns | Tests (AC) |
+|---|---|---|
+| WP-W "customer" wording (spec 5.1, OQ-37, des R2-2) | `src/lib/copy.ts` block `// WP-W` (customer variants of the des R2-2 keys) and a type-aware lookup next to `t()`, `src/lib/feedback/templates.ts` (customer variants of both templates, selected by type), `src/lib/feedback/build.ts` and `src/lib/server/llmScoring.ts` only to pass the type to the template, and the lines in the pages that call `t()` for those keys (`staff/situations`, `practice`, `owner/page`, `owner/new`, `demo`; all merged by then); `tests/wording.test.ts`. Exact mechanism needs Q-3 | AC-63 |
+| WP-T Sim tests | add `@electric-sql/pglite-socket`; `package.json` `test:sim` script, `playwright.config.ts`, `sim/sim.spec.ts`, `sim/personas.ts`, new `sim/types.spec.ts` (or added to `sim.spec.ts`) | AC-61, AC-26 through the sim runs, AC-62 as a sim run if Docker is not available (Q-9) |
+| WP-S README (code-independent part) | `README.md` (two-container quick start, demo-mode sign-up, iPhone Add to Home Screen steps, env table, backup restore steps; Neon restore and live-link details marked for WP-R) | AC-56, AC-58 checks |
 
-- Depends on: G4 (O1, S4), G8 (LLM adapters, withTimeout), G5 (voice wrappers).
-- Files: per spec T18 and T19.
-- Acceptance: AC-46; AC-47 (mock only, UNVERIFIABLE against a real LLM); AC-33 (prompt part, for 5.3 and 5.4).
-- Spec: 1.4 (no editing after save); 1.7 D-19, D-20, D-21, D-35; 1.10 AC-33, AC-46, AC-47; 2.5 `Situation`, `Persona`; 2.9 rows POST /api/situations, PATCH /api/situations/:id, POST /api/owner/extract, POST /api/owner/personas, and Draft and PersonaDraft; 3.3 O1, O2, S4 (owner situation cards); 3.5 `owner.*` keys and the spoken hinglishDeva table; 4.2 generated persona rows; 4.10 rows yes, keepAll, pickEasy, pickMedium, pickHard and the last paragraph; 4.13; 5 intro; 5.3; 5.4; 6 row "Provider failure or timeout (Flow 1)".
-- Clarifications: 0.1 PM-3, PM-4, PM-13, PM-15, PM-16; 3 Q-1 (O2 part), Q-8, Q-12; 4 U-1, U-3.
-- Design: 1.3; 2.2; 4 O1, O2, S4.
-- Architecture: 0.4 AD-1, AD-3, AD-4, AD-5; 4.1 situation and persona rows; 5.2 rows situations POST and PATCH, owner extract, owner personas; 5.3 rows O1, O2.
+Merge order: WP-W, WP-T (its sim runs must see the final wording), WP-S. Then release checks AC-55, AC-56, AC-57, AC-58 on the merged tree.
 
-### G11 Live link code and config only (P1): T20
+### Deferred (need the user; not built now)
 
-- Depends on: G2 (storage interface), G10 (the two Flow 1 route files, for `maxDuration`).
-- Files: per spec T20. No Vercel project, store or deployment (A-20).
-- Acceptance: AC-51 (vercel-blob part, against an in-memory fake of the Blob SDK; and STORAGE=vercel-blob with no token gives health `"db":"error"` and `storage_error`). AC-48: UNVERIFIABLE (no deployment).
-- Spec: 1.7 D-41, D-43; 1.10 AC-48, AC-51; 2.6 `Storage`; 2.8 rows STORAGE, BLOB_READ_WRITE_TOKEN; 2.12; 6 row "Storage failure (live link)"; 8 "Live link" section.
-- Clarifications: 4 Q-A1, Q-A2.
-- Design: none.
-- Architecture: 0.2 IR-5, IR-6; 0.4 AD-12; 0.5 N-1; 4.3; 7 item 3; 8 rows STORAGE, BLOB_READ_WRITE_TOKEN; 10.3.
+| Item | Waits for |
+|---|---|
+| WP-R Vercel and Neon: Neon integration, region (OQ-38) and `vercel.json` function region, env vars, preview database, Web Analytics switch, production deploy | Neon account, region, Vercel settings, the user's OK for production |
+| WP-Q Android APK, `assetlinks.json`, Install link on A1 and O1 | Android toolchain on the user's side, keystore custody (OQ-28) |
+| Live checks: AC-7 (Brevo, Gmail sender), AC-45 live push (VAPID keys), AC-51 live (Sarvam), AC-52, AC-53 live event, AC-54 live upload, AC-38 device, AC-39, AC-40, AC-59, AC-60, AC-65 | the matching keys and settings |
 
-### G12 P2: owner dashboard and WhatsApp share: T21, T22
+## 5. How packages are tested
 
-- Depends on: G6 (attempts, Scorecard), G4 (O1).
-- Files: per spec T21 and T22 (see Q-3 for the O1 `owner.dashboard` link).
-- Acceptance: AC-49.
-- Spec: 1.10 AC-49; 2.9 row GET /api/dashboard; 3.3 O1 (`owner.dashboard` link), O3, S7 (`result.share`); 3.5 `dash.*`, `owner.dashboard`, `result.share`, `common.yes`, `common.no`, the WhatsApp summary block; 4.12 (miss selection, for `{miss}`).
-- Clarifications: 0.1 PM-7 (O3 loading).
-- Design: 2.3; 4 O1, O3, S7 (`result.share`).
-- Architecture: 0.4 AD-11; 5.2 row dashboard; 5.3 row O3.
+- `npm test` (Vitest, Node 24) with PGlite per test file via `tests/helpers/testDb.ts` and the fake clock of `clock.ts` (arch R2-20, AD-R2-17, AD-R2-18). No Docker and no network.
+- Route tests call the handlers directly with `Request` objects, as `tests/attemptsRoute.test.ts` does today.
+- Each package runs the full `npm test` and `npm run build` before merge, and the main session re-runs both after each merge.
+- Outside services are fakes injected through their adapters: Brevo (`fetch`), web-push, Vercel Blob, Sentry, LLM, Sarvam.
+- UI acceptance (AC-3, AC-4, AC-13, AC-14, AC-36 UI, AC-62) is checked by QA in Chrome against `npm run build && npm start` with a Postgres reached through `DATABASE_URL` or the WP-T PGlite socket server, and through the sim runs.
 
-### G13 Release check (P0): T23 without the push
+## 6. Conflicts between architecture.md and the approved spec (OQ-24 to OQ-40)
 
-- Depends on: all groups.
-- Steps: per spec T23, except the push (A-8). The fresh clone is made from the local repo into a scratch folder. Docker parts depend on B-1; real-voice calls need the user (A-22).
-- Acceptance: AC-1 to AC-42, AC-50, AC-51 (file part), AC-52, AC-54, as far as A-20 to A-22 and B-1 allow.
-- Spec: 1.9; 1.10 (full); 7 T23; 8.
-- Clarifications: 4.
-- Architecture: 0.2 IR-11.
+architecture.md was written before the PM decisions OQ-24 to OQ-42 and has not been updated (design.md has, commit 407ef59). These server-side places differ. The spec and the updated design win (A-1), but BUILD may not deviate from architecture.md without an answer (Q-1).
 
----
+1. Login start (arch R2-7.3, R2-8.3): 404 `no_account` and 409 `staff_no_email`. Spec OQ-31 and AC-13: in `email` mode, one generic message, same status and body for unknown numbers, staff without email and registered numbers. design.md A3 and A5 are updated (`auth.loginSent`). Demo mode is now spec OQ-41 (A-18): the API needs a distinct demo-only response for "cannot log in here" (code and status not designed in arch). Affects WP-C and WP-I.
+2. Signup start (arch R2-7.3): checks `phone_in_use` before sending the code. Spec OQ-32, AC-11 and des A3: the check runs only after the code is verified, so verify (not start) returns 409 `phone_in_use`. Affects WP-C, WP-I.
+3. Same rate limits for unregistered numbers (spec 5.3, OQ-31): arch counts sends by `otp_challenges` rows, which do not exist for numbers that get no code. A way to count them is needed (for example a row with no recipient that sends nothing). Affects WP-C.
+4. Per-IP OTP send limit 10 per hour (spec OQ-25, AC-6): not designed in arch (Q-R2-5 left it open). The limiter has only 60-second windows and no `ip:<ip>:otp` bucket. Affects WP-E, WP-C.
+5. POST /api/attempts and the AI limit (arch R2-8.2, R2-9.1 PENDING Q-R2-1): answered by OQ-34 (A-15). No conflict in substance; listed so BUILD may proceed.
+6. Consent in Staff mode (spec OQ-33, AC-14): arch R2-7.6 says POST /api/consent is "no" in staff mode, and the consent gate covers only the staff context. Needed: POST /api/consent accepting a `staffId` in staff mode, and a server rule that refuses POST /api/calls/start (and POST /api/attempts?) for a picked staff member without consent, with an error code. design.md A7 and M1 are updated (A7 after the name tap). Affects WP-C, WP-F, WP-I.
+7. Owner certificate (spec OQ-30, OQ-42, AC-43, AC-66): arch already allows GET /api/certificate for the owner, and des P1 now shows `cert.view` under each staff table. No conflict; listed as resolved.
+8. Privacy notice p6 and the changed p2, p4 (OQ-35): design.md updated. Resolved.
+9. "guest" wording for non-Hotel types (spec 5.1, OQ-37, AC-63): design.md R2-2 now gives the texts (A-20), but arch R2-22 has no package and no mechanism (how each client screen gets the business type, how `t()` picks the variant, how server-built keyword feedback in `llmScoring.ts` and `feedback/build.ts` gets the type). Planned as WP-W in batch 3 (Q-3).
+10. Install Android app (OQ-26, OQ-28): arch and des place it on A1 only; spec adds O1 and hides it while the APK is deferred. Handled by A-5; no build change now.
+11. Vercel region (OQ-38) and Hobby crons (OQ-36): only WP-M (`vercel.json`) and WP-R; handled by A-6 and the WP-M rule.
 
-## 3. Blockers and questions
+## 7. Deviations from arch R2-22 file lists (need approval)
 
-Each item says what BUILD assumes meanwhile and whether it truly blocks.
+- D-1 WP-A does not delete `src/lib/server/db.ts`, `src/lib/server/storage/*`, `tests/db.test.ts`, `tests/storage.test.ts` or the `Db` and `Storage` types. Reason: every round-1 route imports `db.ts` until WP-B rewrites them, so deleting them in WP-A breaks `npm run build` and `npm test` between batch 0 and the end of batch 1. WP-B deletes them as its last step.
+- D-2 `src/app/api/staff/route.ts` holds GET (arch: WP-B) and POST (arch: WP-D). The whole file goes to WP-D so two parallel packages never edit it.
+- D-3 Owner PIN-state writes (failed count, lock) go in `db/auth.ts` (WP-C) instead of `db/users.ts` (arch R2-6), because WP-D edits `db/users.ts` in the same batch.
+- D-4 Progress and certificate queries go in a new `db/progress.ts` (WP-J) instead of `db/attempts.ts` (arch R2-6, owned by WP-B), so WP-J does not edit a WP-B file.
+- D-5 `src/lib/seed/packs/hotel.ts` is created by WP-A (its seed needs it), not WP-G7. WP-G7 keeps the `LLM_SEED_SITUATION_IDS` removal and the S4 rule.
+- D-6 GET /api/demo-businesses (arch R2-8.3) has no package in R2-22; assigned to WP-B.
+- D-7 Route registry split into `tests/helpers/routes/<wp>.ts` files (A-12).
+- D-8 `resetDemo` lives in `jobs/demoReset.ts` (WP-M) using WP-A's exported seed helpers, instead of `db/seed.ts` (arch R2-6), so WP-M does not edit a WP-A file in batch 1.
+- D-9 `tests/copy.test.ts` (E-6) is assigned to WP-G0, the first package to change an existing copy key.
+- D-10 WP-W (customer wording) is a new package not in arch R2-22 (see section 6 item 9).
 
-### 3.1 Blockers (environment)
+## 8. Questions (answer before BUILD; the packages each one blocks are named)
 
-- B-1 Docker daemon not running (E-4). Assume meanwhile: all code and tests are built and run on the host with Node 24; at the first Docker verification (G1, G7, G13) BUILD tries to start the daemon once (`dockerd` is installed). If it cannot start, the Docker parts of AC-1 to AC-6 and AC-50 are reported UNVERIFIABLE and the same checks are run on the host instead (`npm run build`, `node .next/standalone/server.js`). Blocks: Docker verification only, not the code. The main session may need to change the environment.
-- B-2 Wispr docs unreachable (E-5). Spec D-44 and T17 say: if the official Wispr docs cannot be reached, stop the Wispr part and report; do not guess. Assume meanwhile: config resolution for `wispr` is built (already in spec 2.7, T2), the Wispr adapter file is not written, `STT_PROVIDER=wispr` with a key resolves as active per 2.7, and a Wispr call fails and falls back per D-27 as "provider not implemented". Blocks: the Wispr adapter and the adapter part of AC-53. Needs the main session to allow api-docs.wisprflow.ai or decide otherwise.
-- B-3 Vercel docs unreachable (E-5). T20 must check Blob access modes, the token name and read-after-write (AD-12) against Vercel docs; AD-12 says stop if the docs offer no way. Assume meanwhile: use the `@vercel/blob` package's own README and TypeScript types from the npm registry (reachable) as the documentation source, and cite the package version. If they do not show how to get read-after-write, T20 stops on AD-12 and reports. Blocks: possibly AD-12 only. PM to confirm that the package's bundled docs count as "Vercel docs".
-- B-4 Provider docs unreachable (E-5). T16 and T17 must check default model and speaker names (spec 2.8) against provider docs. Assume meanwhile: use the spec 2.8 defaults as given and mark them "not checked against provider docs" in code comments and the task report; the spec already covers a rejected default (adapter fails, fallback applies, README tells users to set STT_MODEL or TTS_MODEL). Not blocking.
-- B-5 Playwright browser download blocked (E-5, E-6). Spec 4.15 says "headless Chromium". Assume meanwhile: try `npx playwright install chromium` once; if blocked, point Playwright at the installed `/usr/bin/google-chrome` (headless, `channel: "chrome"` or `executablePath`) in playwright.config.ts. PM to confirm this is acceptable. Blocks: running AC-52 only if neither works.
-
-### 3.2 Questions (spec gaps or conflicts)
-
-- Q-1 Commits in BUILD. Spec 7 says commit at the end of every task; the main session said "Commit nothing" for this run. Assume meanwhile: BUILD makes local commits per task only if the main session says so; otherwise it leaves changes uncommitted for the main session. Never pushes. Not blocking.
-- Q-2 Task range. The prompt says "T1 to T20" but also "the WHOLE spec (P0, P1 and P2)". Spec 7 also has T21, T22 (P2), T23 (release) and T24 (P0 sim tests, runs after T13). Assume meanwhile: all of T1 to T24 are in scope, as in section 2. Not blocking.
-- Q-3 Owner of the O1 situation list and the `owner.dashboard` link. Spec 3.2 marks O1 "P0 shell, P1 content"; T7 lists `src/app/owner/page.tsx` as a shell with `owner.new` and the badge; no later task lists that file, so no task owns the O1 situation list (with `owner.personaCount`), the "LLM active: N1 or O2" tap branch, or the P2 `owner.dashboard` link. Assume meanwhile: T7 builds the whole O1 page as specified except the dashboard link (all of it uses existing routes and is fully specified in spec 3.3 and des O1), and T21 adds the `owner.dashboard` link to `src/app/owner/page.tsx`. Not blocking.
-- Q-4 Client logging before T10. T7 shows N1 and N2, which spec 6 and 2.10 say log `unsupported_browser` and `insecure_context`, but `src/lib/client/log.ts` and `/api/log` are T10 files. Assume meanwhile: move those two files forward into G4 (built at the start of T7, exactly per spec 2.9 log row, 2.10 and AD-10), so T7 can log without later editing T7 files from T10. Not blocking.
-- Q-5 Fetch helpers before T12. `src/lib/client/api.ts` is a T12 file, but T7 and T10 pages already load data. Assume meanwhile: T7 and T10 pages call `fetch` directly; T12 creates `api.ts` for the attempts calls and does not refactor earlier pages (rule 3). Not blocking.
-- Q-6 FullScreenNotice ownership. T7 and T11 both list `FullScreenNotice.tsx`. S3, S4 and O1 need N4 (`error.load`) in T7 (PM-7, PM-9). Assume meanwhile: T7 builds the component with the N1, N2 and N4 variants; T11 adds N3 and the voice-screen uses of N4. Not blocking.
-- Q-7 README `cd abhyaas`. The repo is `Abhyas`, so the Quick start command differs (arch N-4). T13 allows changing a README command only together with spec section 8, but spec.md must not be edited. Assume meanwhile: README is exactly spec 8 with the Node 24 change (clar 4 Q-A1), keeping `cd abhyaas` and the `<live link URL>` placeholder, until the PM decides. Not blocking.
-- Q-8 Vercel Node version. Clar 4 Q-A1 says Vercel uses Node 24, but no listed file sets it (it is usually a project setting or a `package.json` `engines` field). Assume meanwhile: no `engines` field is added (not in any task's file list); T20's report states that the Vercel project must be set to Node 24. Not blocking.
-- Q-9 Local unit tests and Node version. Assume meanwhile: all `npm` commands run with Node 24 from `/opt/node24/bin` (E-2), so host results match the Docker runtime. Not blocking.
-- Q-10 Headphones localStorage helper. `abhyaas.headphones` (D-17) has no named module; `lib/lang.ts` is "language helpers, localStorage". Assume meanwhile: the read and write live in `src/app/practice/page.tsx` (a T10 file), with try/catch as for `abhyaas.lang`. Not blocking.
-
-### 3.3 Unrelated problems noticed (reported, not fixed)
-
-- N-a `.dockerignore` in spec 2.11 omits `.env.local` (arch N-3). Built exactly as the spec says.
-- N-b The live link exposes all attempts and any keys set on Vercel (arch N-1, N-2). No change.
+- Q-1 (blocks WP-C, WP-E OTP part, WP-F consent rule, WP-I) Section 6 items 1 to 4 and 6: will the architect update architecture.md for OQ-24 to OQ-40 before BUILD, or may BUILD follow the spec directly with the designs stated there? Items 3, 4 and 6 need a concrete design (where unregistered-number sends are counted; the OTP IP bucket and window; the staff-mode consent API, gate and error code).
+- Q-2 (blocks batch 2 UI packages) design.md R2 was updated for OQ-24 to OQ-40 (commit 407ef59), but RQ-8 and RQ-9 there are still "open" although spec OQ-41 and OQ-42 answer them. Confirm that the designer will mark them answered and add the OQ-41 message (Q-4) before batch 2, and that batches 0 and 1 may start now.
+- Q-3 (blocks WP-W) The design gives the customer texts, but not the mechanism: how each screen learns the business type (GET /api/me on every business screen, or the type passed in situation and config responses), how keyword feedback built on the server (`llmScoring.ts`, `feedback/build.ts`) gets the type, and whether the LLM guest and scoring prompts (`prompts/guest.ts`, `prompts/scoring.ts`) must say "customer" for non-Hotel types (AC-63 covers "feedback shown"; LLM feedback text cannot be checked word by word). Needs an architect decision or approval of the WP-W file list in section 4.
+- Q-4 (blocks WP-C and WP-I login part) Spec OQ-41 gives the demo-only "cannot log in here" message in English only. Need its Hinglish and Hindi text (designer) and its copy key, plus the API response for it (status and error code; not in architecture.md).
+- Q-5 (blocks batch 0 start) Approve the deviations D-1 to D-9 in section 7.
+- Q-6 (blocks nothing now) `.dockerignore` lacks `.env.local` (N2-4); reported, not fixed (spec OQ-40).
+- Q-7 (blocks BUILD of every package) `qa-report.md` and `review.md` in the repo root are round-1 files (no failures, APPROVED). The developer BUILD rule says "If qa-report.md or review.md exist, fix only the issues listed there." Confirm that Round 2 BUILD ignores these round-1 files (or that the main session moves them aside, as it did with `spec-round1.md`).
+- Q-8 (blocks WP-G0) `tests/copy.test.ts` (E-6): change it to read section 3.5 from `spec-round1.md`, to check that every round-1 key is present and equal except the keys Round 2 changes (`result.passRule`, and the WP-W keys), instead of "exactly the spec 3.5 keys"? Without this the AC-55 run cannot pass. Note the customer variants (WP-W) must not change the round-1 entries themselves, so the round-1 comparison stays valid for Hotel.
+- Q-9 (affects QA, not BUILD) Docker is not available here (E-4). Who runs the demo-setup checks AC-1, AC-2 restart, AC-18 Docker headers, AC-26 and AC-62 in Docker: the user on their machine, or another environment?
+- Q-10 (blocks batch 0 start) Which integration branch do package branches start from and merge into (the current `claude/inspiring-pascal-9q38l0`, or `ready-for-live` as in round 1), and does the main session do the merges in the orders of section 4?

@@ -235,3 +235,43 @@ There are no other source changes and no regressions: 770 unit tests, tsc, build
 ### Issues a developer must fix (round 2)
 
 1. M-2 (major): make SIM-6 "onend 1,500 ms early" pass reliably. Find out why the attempt count read right after the scorecard can be lower than before the call: check the PGlite multiplexer in `sim/run.mjs`, and the timing of the scorecard against the save. Re-run with `npm run test:sim -- -g "SIM-6 Chrome quirk: onend" --repeat-each 6`, then the full `npm run test:sim`.
+
+## Round 3
+
+Commit `db36833` (= `ready-for-live`), checked against `7a581ad`. The only change is `sim/run.mjs` (+11 lines). No app code or test changed.
+
+### Fix review (M-2)
+
+- Correct. `sim/run.mjs:24-30` applies `0001_init` and records it in `schema_migrations`, using the same table definition and columns as `src/lib/server/db/migrate.ts:17,24`. It then inserts a `job_runs` row `('demo-reset', istDate(now), status 'ok')`. `runJob` uses the key `istDate(now)` (`src/lib/server/jobs/runJob.ts:31-32`), and `claimJobRun` re-claims a row only if its status is `failed`, or `running` and stale (`src/lib/server/db/jobs.ts:19`). So the ticker skips the reset for the rest of that IST day. A run that crosses IST midnight is also safe, because the ticker only resets after 03:00 IST (`runJob.ts:61`).
+- Minimal and safe. It runs only in the in-memory PGlite branch (no `DATABASE_URL`). No test was skipped, loosened or edited, and the "+1 attempt" assertion is unchanged. App behaviour does not change.
+- Coupling: the sim launcher now depends on migration `0001` and on the `job_runs` / run-key format. The developer's comment in the code documents this. Nothing further to flag.
+
+### Runs
+
+| Check | Result |
+|---|---|
+| `npm run test:sim -- -g "SIM-6 Chrome quirk: onend" --repeat-each 6` | 6 passed (2.9 min). Round 2 failed repetition 3 in 2 of 2 runs |
+| `npm run test:sim` | 30 passed, exit 0, 14.9 min |
+| `npx vitest run` | 60 files, 770 tests passed |
+| `npx tsc --noEmit` | exit 0 (`tsconfig.tsbuildinfo` restored, tree clean) |
+| `npm run test:standalone` | 1 passed |
+
+### Status changes
+
+| AC | Round 2 | Round 3 | Evidence |
+|---|---|---|---|
+| AC-57 | FAIL | PASS | R1 AC-75 (SIM-6 "onend 1,500 ms early") passed 6/6 in repeats and in the full run. The Docker path was already verified in round 2 |
+| AC-61 | FAIL | PASS | `npm run test:sim` 30/30, exit 0 |
+
+Counts (66 criteria): PASS 52, FAIL 0, DEFERRED 12, NOT TESTABLE HERE 2.
+
+M-2 is fixed. The cause was the Docker minute ticker's daily demo reset, not the PGlite multiplexer suspected in round 2.
+
+### New findings
+
+- No blocker, major or minor findings.
+- **n-3** Informational: on startup, `npm run test:sim` now prints a Node `MODULE_TYPELESS_PACKAGE_JSON` warning, because `sim/run.mjs:24` imports `0001_init.ts` and `package.json` has no `"type"`. It is harmless and only affects log noise.
+
+### Verdict
+
+**PASS.** No blocker or major issue remains among the criteria testable here. The deferred live and APK criteria do not block.

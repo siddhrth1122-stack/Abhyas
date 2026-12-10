@@ -1,6 +1,6 @@
 import { withBiz } from "../client/api";
 import { logEvent } from "../client/log";
-import type { Line, TtsRole } from "../types";
+import type { CustomerLang, Line, TtsRole } from "../types";
 import { installSimFeed, simSetRole } from "./simFeed";
 
 // Sim speech feed selection (4.15): only in builds made with NEXT_PUBLIC_SIM_SPEECH=1.
@@ -133,13 +133,18 @@ export function setPremiumTts(provider: "sarvam" | "elevenlabs" | null): void {
   premiumTts = provider;
 }
 
-export type TtsRequest = { text: string; lang: "hi-IN" | "en-IN"; role: TtsRole };
+export type TtsRequest = { text: string; lang: "hi-IN" | "en-IN" | "ta-IN" | "te-IN" | "mr-IN" | "bn-IN"; role: TtsRole };
+
+// WP-O (spec 5.9): Sarvam code of a customer language.
+export const customerSpeechCode = (c: CustomerLang): "ta-IN" | "te-IN" | "mr-IN" | "bn-IN" => `${c}-IN`;
 
 // Request body for a line. The TTS role is `ttsRole` for a guest (2.6 role bullet) or the app or coach role.
 // A Hindi line sends its Devanagari text when it has one (4.2 text choice); English sends Roman text.
-export function ttsRequestFor(line: Line, role: SynthRole, lang: SpeechLang, ttsRole?: TtsRole): TtsRequest | null {
+export function ttsRequestFor(line: Line, role: SynthRole, lang: SpeechLang, ttsRole?: TtsRole, customerLang?: CustomerLang | null): TtsRequest | null {
   const r = ttsRole ?? (typeof role === "string" ? role : null);
   if (r === null) return null;
+  // WP-O: a customer-language line is spoken from its own text (no Devanagari field) in that language.
+  if (customerLang) return { text: line.roman, lang: customerSpeechCode(customerLang), role: r };
   const ttsLang = lang === "hi-IN" ? "hi-IN" : "en-IN";
   const text = ttsLang === "hi-IN" && line.deva ? line.deva : line.roman;
   return { text, lang: ttsLang, role: r };
@@ -242,11 +247,11 @@ export async function speak(
   text: Line,
   role: SynthRole,
   lang: SpeechLang,
-  opts: { onStart?: (source: TtsSource) => void; ttsRole?: TtsRole } = {},
+  opts: { onStart?: (source: TtsSource) => void; ttsRole?: TtsRole; customerLang?: CustomerLang | null } = {},
 ): Promise<void> {
   cancel();
   const gen = generation;
-  const req = premiumTts ? ttsRequestFor(text, role, lang, opts.ttsRole) : null;
+  const req = premiumTts ? ttsRequestFor(text, role, lang, opts.ttsRole, opts.customerLang) : null;
   if (req && premiumTts) {
     const source = premiumTts;
     const r = await playPremium(req, gen, () => opts.onStart?.(source));

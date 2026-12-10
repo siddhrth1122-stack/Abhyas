@@ -116,7 +116,7 @@ export type Attempt = {
   pushToTalkUsed: boolean;
   turns: Turn[];
   result: Result;
-  feedback: { text: string; lang: Lang };
+  feedback: { text: string; lang: Lang | CustomerLang }; // WP-O: the customer language code when the coach feedback is in it
   scoringSource: "keyword" | "llm";
   customerLang?: CustomerLang | null; // Round 2 (spec 5.9); optional until every route sets it
 };

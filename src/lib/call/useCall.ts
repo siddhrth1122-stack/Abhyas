@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson, withBiz } from "../client/api";
 import { logEvent } from "../client/log";
-import type { Lang, Persona, Situation, Turn, TtsRole } from "../types";
+import type { CustomerLang, Lang, Persona, Situation, Turn, TtsRole } from "../types";
 import { createRecognizer, type Recognizer, type RecognizerLang } from "../voice/recognizer";
-import { cancel as cancelSpeech, speak } from "../voice/synth";
+import { cancel as cancelSpeech, customerSpeechCode, speak } from "../voice/synth";
 import {
   type CallEffect,
   type CallEvent,
@@ -44,6 +44,7 @@ export async function keyedReply(
   interrupted: boolean,
   lang: Lang,
   post: typeof postJson = postJson,
+  customerLang: CustomerLang | null = null,
 ): Promise<ReplyReadyInput> {
   try {
     const body = await post<GuestReplyBody>(
@@ -60,6 +61,7 @@ export async function keyedReply(
           insistsUsed: state.engineState.insistsUsed,
         },
         interrupted,
+        customerLang, // WP-O
       },
       GUEST_CLIENT_TIMEOUT_MS,
     );
@@ -85,7 +87,7 @@ const STT_SOURCES: readonly PremiumTranscript["source"][] = ["wispr", "sarvam", 
 
 export async function premiumTranscript(
   audio: Blob,
-  lang: RecognizerLang,
+  lang: RecognizerLang | `${CustomerLang}-IN`, // WP-O: a customer language sends its Sarvam code
   fetchImpl: typeof fetch = fetch,
 ): Promise<PremiumTranscript | null> {
   const ctrl = new AbortController();
@@ -218,6 +220,7 @@ export function useCall(opts: {
   lang: Lang; // staff language, sent with keyed requests
   llmGuest: boolean; // /api/config features.llmGuest: replies from POST /api/guest/reply
   premiumStt: boolean; // /api/config features.premiumStt: turn audio to POST /api/stt (T17)
+  customerLang?: CustomerLang | null; // WP-O (spec 5.9): guest TTS, STT and replies use this language
   onEnded: (call: EndedCall) => void;
 }) {
   const stateRef = useRef<CallState>(
@@ -270,6 +273,7 @@ export function useCall(opts: {
           const v = s.persona.voice;
           void speak(effect.line, { pitch: v.pitch, rate: v.rate }, v.prefer, {
             ttsRole: ttsRoleFor(s.persona),
+            customerLang: optsRef.current.customerLang ?? null,
             onStart: (ttsSource) => dispatch({ type: "SPEECH_STARTED", now: performance.now(), speakId: id, ttsSource }),
           }).then(() => dispatch({ type: "SPEECH_DONE", now: performance.now(), speakId: id }));
           break;
@@ -306,15 +310,15 @@ export function useCall(opts: {
             const o = optsRef.current;
             void (async () => {
               const audio = await rec.finish();
-              const stt = audio ? await premiumTranscript(audio, o.recLang) : null;
+              const stt = audio ? await premiumTranscript(audio, o.customerLang ? customerSpeechCode(o.customerLang) : o.recLang) : null;
               const ev = o.llmGuest
-                ? await keyedReply(withPremiumText(s, turnId, stt), turnId, interrupted, o.lang)
+                ? await keyedReply(withPremiumText(s, turnId, stt), turnId, interrupted, o.lang, postJson, o.customerLang ?? null)
                 : ({ type: "REPLY_READY", turnId } as const);
               dispatch({ ...ev, now: performance.now(), ...(stt ? { stt } : {}) });
             })();
           } else if (optsRef.current.llmGuest) {
             // Keyed: the machine waits in `thinking`; a late reply for an undone turn is ignored by the machine.
-            void keyedReply(s, effect.turnId, effect.interrupted, optsRef.current.lang).then((ev) =>
+            void keyedReply(s, effect.turnId, effect.interrupted, optsRef.current.lang, postJson, optsRef.current.customerLang ?? null).then((ev) =>
               dispatch({ ...ev, now: performance.now() }),
             );
           } else {

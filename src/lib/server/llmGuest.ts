@@ -40,7 +40,7 @@ export async function llmGuestReply(
     if (out.kind === "accept" && input.state.pushbacksDone < input.persona.pushbacks) {
       throw new ProviderError("guard", "Guest accepted before the required pushbacks.");
     }
-    return { ok: true, reply: { text: out.reply_roman.trim(), deva: out.reply_devanagari, kind: out.kind } };
+    return { ok: true, reply: { text: out.reply_roman.trim(), deva: input.customerLang ? null : out.reply_devanagari, kind: out.kind } }; // WP-O: no Devanagari field for a customer language
   } catch (err) {
     const reason = fallbackReason(err);
     logProviderFallback("llm_guest", llm.name, reason, Date.now() - started);

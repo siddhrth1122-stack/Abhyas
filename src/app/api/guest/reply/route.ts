@@ -4,6 +4,7 @@ import { getSituation } from "@/lib/server/db/situations";
 import { errorResponse, route } from "@/lib/server/http";
 import { llmGuestReply } from "@/lib/server/llmGuest";
 import { log } from "@/lib/server/log";
+import { customerLangField } from "@/lib/validation";
 import { checkPaid } from "@/lib/server/rateLimit";
 
 export const runtime = "nodejs";
@@ -26,6 +27,7 @@ const Body = z.object({
   turns: z.array(z.object({ speaker: z.enum(["staff", "guest"]), text: z.string() })).refine((turns) => turns.reduce((n, t) => n + t.text.length, 0) <= 100_000),
   state: z.object({ pushbacksDone: Count, escalationsUsed: Count, insistsUsed: Count }),
   interrupted: z.boolean().optional(),
+  customerLang: customerLangField.nullish(), // WP-O: spec 5.9
 });
 
 export const POST = route(
@@ -63,6 +65,7 @@ export const POST = route(
       turns: input.turns,
       state: input.state,
       interrupted: input.interrupted ?? false,
+      customerLang: input.customerLang ?? null,
     });
     if (!out.ok) {
       if (out.reason === "timeout") return errorResponse(504, "provider_timeout", "The LLM timed out.");

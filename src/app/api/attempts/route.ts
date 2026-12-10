@@ -12,6 +12,7 @@ import { scoreOnServer } from "@/lib/server/llmScoring";
 import { log } from "@/lib/server/log";
 import { tryConsumeAiForScoring } from "@/lib/server/rateLimit";
 import type { Attempt } from "@/lib/types";
+import { customerLangField } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,6 +47,7 @@ const Body = z.object({
   durationSec: z.number().nonnegative(),
   endReason: z.enum(["guest_closed", "guest_unhappy", "staff_command", "end_button", "timeout"]),
   pushToTalkUsed: z.boolean(),
+  customerLang: customerLangField.nullish(), // WP-O: spec 5.9
   turns: z.array(Turn).refine((turns) => new Set(turns.map((t) => t.id)).size === turns.length, "Turn ids must be unique.").refine((turns) => turns.reduce((n, t) => n + t.text.length, 0) <= 100_000),
 });
 
@@ -81,12 +83,13 @@ export const POST = route(
       log("warn", "rate_limited", { kind: "ai" });
       llm = null;
     }
-    const scored = await scoreOnServer(input.turns, situation, input.lang, llm);
+    const scored = await scoreOnServer(input.turns, situation, input.lang, llm, input.customerLang ?? null);
     const attempt: Attempt = {
       id: `att_${randomBytes(8).toString("hex")}`,
       ...input,
+      customerLang: input.customerLang ?? null,
       result: scored.result,
-      feedback: { text: scored.feedbackText, lang: input.lang },
+      feedback: { text: scored.feedbackText, lang: scored.feedbackLang },
       scoringSource: scored.scoringSource,
     };
     // R2-10: metering from the turn sources; month from the server save time (AD-R2-9). Never refused for minutes

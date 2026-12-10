@@ -3,7 +3,7 @@ import { z } from "zod";
 import { buildFeedback } from "../feedback/build";
 import { failSentence, fill, MAX_FEEDBACK_WORDS, passSentence, templateA, templateB, templateC } from "../feedback/templates";
 import { BANNED_PENALTY, countedTurns, PASS_SCORE, scoreAttempt } from "../scoring/score";
-import type { Attempt, Lang, LlmProvider, Result, Situation, Turn } from "../types";
+import type { Attempt, CustomerLang, Lang, LlmProvider, Result, Situation, Turn } from "../types";
 import { buildScoringPrompt } from "./prompts/scoring";
 import { fallbackReason, logProviderFallback, ProviderError, withTimeout } from "./timeout";
 
@@ -30,7 +30,8 @@ const CallScore = z.object({
 type CallScore = z.infer<typeof CallScore>;
 
 // `feedbackTts` (PM-58): the Hinglish Devanagari form of LLM feedback for the coach; null otherwise. Not stored.
-export type ServerScore = { result: Result; feedbackText: string; feedbackTts: string | null; scoringSource: Attempt["scoringSource"] };
+// `feedbackLang` (WP-O): the customer language code when the feedback text is in it, else the interface language.
+export type ServerScore = { result: Result; feedbackText: string; feedbackLang: Lang | CustomerLang; feedbackTts: string | null; scoringSource: Attempt["scoringSource"] };
 
 function invalid(message: string): never {
   throw new ProviderError("invalid_json", message);
@@ -105,6 +106,21 @@ export function composeLlmFeedback(result: Result, situation: Situation, lang: L
   return text;
 }
 
+// WP-O (spec 5.9, architecture R2-8.2): feedback in the customer language. The 4.12 frames exist only in the interface
+// languages, so the text is the three LLM slots joined (praise, miss, line), or the praise alone when nothing was
+// missed. Null when a needed slot is empty, the text is over the word limit or has a forbidden term (the keyword
+// feedback in the interface language is used then, AS-6).
+export function composeCustomerLangFeedback(result: Result, fb: CallScore["feedback"], noCountedTurns: boolean): string | null {
+  if (noCountedTurns) return null;
+  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done);
+  const parts = missExists ? [fb.well_done, fb.biggest_miss, fb.better_line] : [fb.well_done];
+  const trimmed = parts.map((p) => p.trim());
+  if (trimmed.some((p) => p === "")) return null;
+  const text = trimmed.join(" ");
+  if (wordCount(text) > MAX_FEEDBACK_WORDS || hasForbiddenTerm(text)) return null;
+  return text;
+}
+
 // PM-58: template A's Hinglish Devanagari frame (4.12) from the `*_devanagari` slots. Null when any slot is
 // null or empty, or when the shown text is not the LLM template A text.
 export function composeLlmFeedbackDeva(result: Result, fb: CallScore["feedback"]): string | null {
@@ -121,27 +137,39 @@ function keywordScore(turns: Turn[], situation: Situation, lang: Lang): ServerSc
   const result = scoreAttempt(turns, situation);
   // G3-Q2, PM-32: template C when there are no counted staff turns.
   const fb = buildFeedback(result, situation, lang, { noCountedTurns: countedTurns(turns).length === 0 });
-  return { result, feedbackText: fb.text, feedbackTts: null, scoringSource: "keyword" };
+  return { result, feedbackText: fb.text, feedbackLang: lang, feedbackTts: null, scoringSource: "keyword" };
 }
 
 // Keyword scoring when `llm` is null (LLM inactive); otherwise LLM scoring with keyword fallback.
-export async function scoreOnServer(turns: Turn[], situation: Situation, lang: Lang, llm: LlmProvider | null): Promise<ServerScore> {
+export async function scoreOnServer(
+  turns: Turn[],
+  situation: Situation,
+  lang: Lang,
+  llm: LlmProvider | null,
+  customerLang: CustomerLang | null = null,
+): Promise<ServerScore> {
   if (llm === null) return keywordScore(turns, situation, lang);
   const started = Date.now();
   const counted = countedTurns(turns);
   try {
-    const prompt = buildScoringPrompt({ situation, lang, counted });
+    const prompt = buildScoringPrompt({ situation, lang, counted, customerLang });
     const raw = await withTimeout((signal) => llm.completeJson(prompt, signal), SCORING_TIMEOUT_MS);
     const parsed = CallScore.safeParse(raw);
     if (!parsed.success) invalid("Score does not match the schema.");
     const result = toResult(parsed.data, situation, counted);
     const noCounted = counted.length === 0;
+    if (customerLang !== null) {
+      const customerText = composeCustomerLangFeedback(result, parsed.data.feedback, noCounted);
+      if (customerText !== null) return { result, feedbackText: customerText, feedbackLang: customerLang, feedbackTts: null, scoringSource: "llm" };
+      const fb = buildFeedback(result, situation, lang, { noCountedTurns: noCounted });
+      return { result, feedbackText: fb.text, feedbackLang: lang, feedbackTts: null, scoringSource: "llm" };
+    }
     const llmText = composeLlmFeedback(result, situation, lang, parsed.data.feedback, noCounted);
     const text = llmText ?? buildFeedback(result, situation, lang, { noCountedTurns: noCounted }).text;
     const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done);
     const feedbackTts =
       lang === "hinglish" && llmText !== null && !noCounted && missExists ? composeLlmFeedbackDeva(result, parsed.data.feedback) : null;
-    return { result, feedbackText: text, feedbackTts, scoringSource: "llm" };
+    return { result, feedbackText: text, feedbackLang: lang, feedbackTts, scoringSource: "llm" };
   } catch (err) {
     logProviderFallback("llm_scoring", llm.name, fallbackReason(err), Date.now() - started);
     return keywordScore(turns, situation, lang);

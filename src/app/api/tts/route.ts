@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getTtsProvider } from "@/lib/server/config";
+import { getConfig, getTtsProvider } from "@/lib/server/config";
 import { errorResponse, route } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
 import { NoVoiceForRoleError } from "@/lib/server/providers/tts/elevenlabs";
@@ -16,9 +16,11 @@ export const maxDuration = 15;
 
 const TTS_TIMEOUT_MS = 8000;
 
+const CUSTOMER_CODES: readonly string[] = ["ta-IN", "te-IN", "mr-IN", "bn-IN"]; // WP-O: spec 5.9, AS-4
+
 const Body = z.object({
   text: z.string().trim().min(1).max(1000),
-  lang: z.enum(["hi-IN", "en-IN"]),
+  lang: z.enum(["hi-IN", "en-IN", "ta-IN", "te-IN", "mr-IN", "bn-IN"]),
   role: z.enum(["app", "coach", "guest_male", "guest_female", "guest_en"]),
 });
 
@@ -32,6 +34,10 @@ export const POST = route(
     }
     const parsed = Body.safeParse(json);
     if (!parsed.success) return errorResponse(400, "bad_request", "Invalid TTS request.");
+    // WP-O: the four customer-language codes only when Sarvam STT, Sarvam TTS and the LLM are all active (R2-8.2).
+    if (CUSTOMER_CODES.includes(parsed.data.lang) && !getConfig().features.customerLanguages) {
+      return errorResponse(400, "bad_request", "Customer languages are not active.");
+    }
 
     // R2-9.1: counted once validation passes, whether or not a provider is then called.
     const limit = await checkPaid("speech", ip, ctx.businessId, now);

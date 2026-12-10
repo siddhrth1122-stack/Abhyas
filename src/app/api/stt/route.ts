@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getSttProvider } from "@/lib/server/config";
+import { getConfig, getSttProvider } from "@/lib/server/config";
 import { errorResponse, route } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
 import { checkPaid } from "@/lib/server/rateLimit";
@@ -15,7 +15,8 @@ export const maxDuration = 15;
 
 const STT_TIMEOUT_MS = 8000;
 
-const Lang = z.enum(["hi-IN", "en-IN"]);
+const Lang = z.enum(["hi-IN", "en-IN", "ta-IN", "te-IN", "mr-IN", "bn-IN"]);
+const CUSTOMER_CODES: readonly string[] = ["ta-IN", "te-IN", "mr-IN", "bn-IN"]; // WP-O: spec 5.9, AS-4
 
 export const POST = route(
   async ({ ctx, request, ip, now }) => {
@@ -29,6 +30,8 @@ export const POST = route(
     const lang = Lang.safeParse(form.get("lang"));
     if (!(audio instanceof Blob) || audio.size === 0 || audio.size > 1_000_000 || !lang.success) return errorResponse(400, "bad_request", "Invalid STT request.");
     // Without parameters: Sarvam rejects "audio/webm;codecs=opus" but accepts the same bytes as "audio/webm".
+    // WP-O: the four customer-language codes only when Sarvam STT, Sarvam TTS and the LLM are all active (R2-8.2).
+    if (CUSTOMER_CODES.includes(lang.data) && !getConfig().features.customerLanguages) return errorResponse(400, "bad_request", "Customer languages are not active.");
     const mime = audio.type.toLowerCase().split(";")[0].trim();
     if (!/^(audio|video)\/(webm|ogg)\b/.test(mime)) return errorResponse(400, "bad_request", "Audio must be webm or ogg.");
 

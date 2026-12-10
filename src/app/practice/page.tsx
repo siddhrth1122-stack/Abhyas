@@ -26,11 +26,11 @@ import { type Command, matchCommand } from "@/lib/detection/commands";
 import { buildFeedback } from "@/lib/feedback/build";
 import { isLang } from "@/lib/lang";
 import { countedTurns, scoreAttempt } from "@/lib/scoring/score";
-import type { Difficulty, Lang, Line, Persona, Result, Situation, Usage } from "@/lib/types";
+import type { CustomerLang, Difficulty, Lang, Line, Persona, Result, Situation, Usage } from "@/lib/types";
 import { usageBlockedText } from "@/lib/usageText";
 import { checkMicPermission, createRecognizer, type Recognizer, type RecognizerLang } from "@/lib/voice/recognizer";
 import { missingVoiceSupport, isSecure } from "@/lib/voice/support";
-import { cancel as cancelSpeech, onNoHindiVoice, setPremiumTts, speak, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
+import { cancel as cancelSpeech, customerSpeechCode, onNoHindiVoice, setPremiumTts, speak, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
 
 // /practice: S5 briefing, S6 call and S7 result as phases of one client page (spec 3.2, 3.3, design S5 to S7).
 // Practice state is in the URL query: staff, lang, situation, persona (D-39).
@@ -53,6 +53,17 @@ type StartOutcome = { status: "ok" } | { status: "blocked"; usage: Usage } | { s
 
 // D-4: briefing and scorecard listen in hi-IN for Hindi and Hinglish, en-IN for English.
 const uiRecLang = (lang: Lang): RecognizerLang => (lang === "en" ? "en-IN" : "hi-IN");
+// WP-O (spec 5.9, AC-50): fixed English label and option names of the S5 customer language select.
+const CUSTOMER_LANG_LABEL = "Customer language";
+const CUSTOMER_LANG_OPTIONS: { value: "" | CustomerLang; label: string }[] = [
+  { value: "", label: "Default" },
+  { value: "ta", label: "Tamil (தமிழ்)" },
+  { value: "te", label: "Telugu (తెలుగు)" },
+  { value: "mr", label: "Marathi (मराठी)" },
+  { value: "bn", label: "Bengali (বাংলা)" },
+];
+const isCustomerLang = (v: string): v is CustomerLang => v === "ta" || v === "te" || v === "mr" || v === "bn";
+
 // 4.2: app and coach voices use the language of the UI or feedback.
 const uiVoiceLang = (lang: Lang): SpeechLang => (lang === "en" ? "en-IN" : "hi-IN");
 
@@ -138,12 +149,12 @@ function useCommandVoice(recLang: RecognizerLang, allowed: Command[], onCommand:
   }, [recLang]);
 
   const say = useCallback(
-    (line: Line, role: SynthRole, lang: SpeechLang) => {
+    (line: Line, role: SynthRole, lang: SpeechLang, customerLang?: CustomerLang | null) => {
       const my = ++token.current;
       clear();
       rec.current?.stop();
       setVs("speaking");
-      void speak(line, role, lang).then(() => {
+      void speak(line, role, lang, { customerLang }).then(() => {
         if (my !== token.current) return;
         setVs("idle"); // spec-clarifications.md 15.4 PM-84: the mic stays closed after app or coach speech
       });
@@ -156,7 +167,7 @@ function useCommandVoice(recLang: RecognizerLang, allowed: Command[], onCommand:
   return { vs, setVs, micOn, say, listen, stopAll };
 }
 
-function PracticeInner({ restart }: { restart: () => void }) {
+function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: () => void; customerLang: CustomerLang | null; setCustomerLang: (c: CustomerLang | null) => void }) {
   const router = useRouter();
   const params = useSearchParams();
   const staffId = params.get("staff");
@@ -252,6 +263,9 @@ function PracticeInner({ restart }: { restart: () => void }) {
         lang={lang}
         situation={situation}
         persona={persona}
+        customerLanguages={config.features.customerLanguages === true}
+        customerLang={customerLang}
+        onCustomerLang={setCustomerLang}
         banner={noHindiBanner("briefing")}
         onBack={() => router.push(s4Url)}
         onStart={async () => {
@@ -271,6 +285,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
         persona={persona}
         llmGuest={config.features.llmGuest}
         premiumStt={config.features.premiumStt}
+        customerLang={config.features.customerLanguages === true ? customerLang : null}
         noHindi={noHindiOn === "call"}
         onLeave={() => router.push(s4Url)}
         onEnded={(call) => {
@@ -295,6 +310,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
       persona={persona}
       mode={config.mode}
       call={ended!}
+      customerLang={config.features.customerLanguages === true ? customerLang : null}
       banner={noHindiBanner("result")}
       onBack={() => router.push(s4Url)}
       onRetry={restart}
@@ -310,7 +326,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
 type ScreenProps = { header: React.ReactNode; lang: Lang; situation: Situation; persona: Persona };
 
 // S5 Briefing.
-function Briefing({ header, lang, situation, persona, banner, onBack, onStart }: ScreenProps & { banner: React.ReactNode; onBack: () => void; onStart: () => Promise<StartOutcome> }) {
+function Briefing({ header, lang, situation, persona, customerLanguages, customerLang, onCustomerLang, banner, onBack, onStart }: ScreenProps & { customerLanguages: boolean; customerLang: CustomerLang | null; onCustomerLang: (c: CustomerLang | null) => void; banner: React.ReactNode; onBack: () => void; onStart: () => Promise<StartOutcome> }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [headphones, setHeadphones] = useState(false);
   const [ready, setReady] = useState(false); // voice checks passed and the briefing has started
@@ -379,6 +395,24 @@ function Briefing({ header, lang, situation, persona, banner, onBack, onStart }:
         {t("briefing.guest", lang, { name: persona.name, difficulty: t(`difficulty.${persona.difficulty}`, lang) })}
       </p>
       <p className="text-base" data-testid="briefing-text">{situation.briefing[lang]}</p>
+      {customerLanguages ? (
+        <label className="flex flex-col gap-1 text-base">
+          {CUSTOMER_LANG_LABEL}
+          <select
+            className="min-h-12 rounded-lg border border-slate-400 px-3 py-2 text-base"
+            data-testid="customer-language"
+            value={customerLang ?? ""}
+            onChange={(e) => onCustomerLang(isCustomerLang(e.target.value) ? e.target.value : null)}
+          >
+            {CUSTOMER_LANG_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <span className="text-slate-600">{t("custlang.hint", lang)}</span>
+        </label>
+      ) : null}
       <label className="flex min-h-12 items-start gap-3 text-base">
         <input
           type="checkbox"
@@ -418,12 +452,12 @@ const STATUS: Partial<Record<CallState["name"], "call.speaking" | "call.listenin
 };
 
 // S6 Call. A retry after a fatal error starts a new call (machine `error` has no exit, 4.3).
-function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void }) {
+function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void }) {
   const [run, setRun] = useState(0);
   return <CallRun key={run} {...props} onRestart={() => setRun((n) => n + 1)} />;
 }
 
-function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHindi, onEnded, onLeave, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void; onRestart: () => void }) {
+function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, customerLang, noHindi, onEnded, onLeave, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void; onRestart: () => void }) {
   const headphones = useMemo(() => readHeadphones(), []);
   const callId = useMemo(() => `call_${Math.random().toString(36).slice(2, 10)}`, []);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -437,6 +471,7 @@ function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, noHin
     lang,
     llmGuest,
     premiumStt,
+    customerLang,
     onEnded: (call) => {
       endedRef.current = call;
       setTimeout(() => onEnded(call), ENDED_MS); // 4.4: ended banner before the result screen
@@ -554,6 +589,7 @@ function ResultScreen({
   persona,
   mode,
   call,
+  customerLang,
   banner,
   onBack,
   onRetry,
@@ -564,13 +600,14 @@ function ResultScreen({
   home: string;
   mode: "demo" | "keyed";
   call: EndedCall;
+  customerLang: CustomerLang | null;
   banner: React.ReactNode;
   onBack: () => void;
   onRetry: () => void;
   onNext: () => void;
 }) {
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [saved, setSaved] = useState<{ result: Result; text: string; tts: string; failed: boolean } | null>(null);
+  const [saved, setSaved] = useState<{ result: Result; text: string; tts: string; failed: boolean; fbLang: CustomerLang | null } | null>(null);
   const leaving = useRef(false);
   const onCommand = (c: Command) => {
     if (leaving.current) return;
@@ -582,7 +619,8 @@ function ResultScreen({
   const voice = useCommandVoice(uiRecLang(lang), ["retry", "next"], onCommand, (kind) =>
     setNotice(kind === "mic" ? { kind: "mic", onRetry: retry } : { kind: "error", message: kind === "network" ? "error.network" : "error.generic", onRetry: retry }),
   );
-  const coach = (line: Line) => voice.say(line, "coach", uiVoiceLang(lang)); // PM-12
+  // WP-O: only the feedback line is spoken in the customer language (`fbLang`); every other coach line uses the UI language.
+  const coach = (line: Line, fbLang: CustomerLang | null = null) => voice.say(line, "coach", uiVoiceLang(lang), fbLang); // PM-12
 
   async function retry() {
     const n = await voiceCheck(retry);
@@ -602,6 +640,7 @@ function ResultScreen({
       mode,
       startedAt: call.startedAt,
       endedAt: call.endedAt,
+      customerLang,
       durationSec: Math.round(call.state.callMs / 1000),
       endReason: call.state.endReason!,
       pushToTalkUsed: call.state.pushToTalk,
@@ -609,19 +648,20 @@ function ResultScreen({
     };
     let live = true;
     void (async () => {
-      let next: { result: Result; text: string; tts: string; failed: boolean };
+      let next: { result: Result; text: string; tts: string; failed: boolean; fbLang: CustomerLang | null };
       try {
         const { attempt, feedbackTts } = await saveAttempt(input);
         const local = buildFeedback(attempt.result, situation, lang, { noCountedTurns });
         // PM-58: LLM-scored Hinglish feedback comes with its Devanagari form for a hi voice.
         const tts = feedbackTts ?? (local.text === attempt.feedback.text ? local.ttsText : attempt.feedback.text);
-        next = { result: attempt.result, text: attempt.feedback.text, tts, failed: false };
+        const fbLang = isCustomerLang(attempt.feedback.lang) ? attempt.feedback.lang : null;
+        next = { result: attempt.result, text: attempt.feedback.text, tts, failed: false, fbLang };
       } catch (err) {
         // D-33: client keyword scoring with the same shared module (PM-32 for template C).
         const result = scoreAttempt(turns, situation);
         const fb = buildFeedback(result, situation, lang, { noCountedTurns });
         logEvent("attempt_save_failed", { reason: err instanceof Error ? err.message : "unknown" });
-        next = { result, text: fb.text, tts: fb.ttsText, failed: true };
+        next = { result, text: fb.text, tts: fb.ttsText, failed: true, fbLang: null };
       }
       if (!live) return;
       setSaved(next);
@@ -632,7 +672,7 @@ function ResultScreen({
         voice.setVs("error");
         return;
       }
-      coach({ roman: next.text, deva: lang === "en" ? null : next.tts });
+      coach({ roman: next.text, deva: lang === "en" || next.fbLang ? null : next.tts }, next.fbLang);
     })();
     return () => {
       live = false;
@@ -657,7 +697,7 @@ function ResultScreen({
         <p className="text-base" data-testid="scoring">{t("result.scoring", lang)}</p>
       ) : (
         <>
-          <CoachPanel text={saved.text} lang={lang} onReplay={() => coach({ roman: saved.text, deva: lang === "en" ? null : saved.tts })} />
+          <CoachPanel text={saved.text} lang={lang} onReplay={() => coach({ roman: saved.text, deva: lang === "en" || saved.fbLang ? null : saved.tts }, saved.fbLang)} />
           <Scorecard result={saved.result} situation={situation} turns={call.state.turns} lang={lang} onReplay={coach} />
         </>
       )}
@@ -684,8 +724,10 @@ function ResultScreen({
 function PracticePage() {
   const params = useSearchParams();
   const [run, setRun] = useState(0);
+  // WP-O (design.md R2-7): held here so "Phir se" and "Agla" keep the choice; opening S5 from S4 mounts this page afresh (Default).
+  const [customerLang, setCustomerLang] = useState<CustomerLang | null>(null);
   // A new run (retry, or next to another persona) starts again at S5 (D-13, AC-36).
-  return <PracticeInner key={`${params.get("persona")}-${run}`} restart={() => setRun((n) => n + 1)} />;
+  return <PracticeInner key={`${params.get("persona")}-${run}`} restart={() => setRun((n) => n + 1)} customerLang={customerLang} setCustomerLang={setCustomerLang} />;
 }
 
 export default function Page() {

@@ -1,6 +1,6 @@
 import "server-only";
 import { wordingFor } from "../../businessTypes";
-import type { Lang, Persona, Situation } from "../../types";
+import type { CustomerLang, Lang, Persona, Situation } from "../../types";
 import { businessTypeName, CUSTOMER_WORDING_RULE, type PromptBusiness } from "./extraction";
 
 // Guest system prompt, user message and response schema `guest_reply` from spec 5.1.
@@ -8,6 +8,13 @@ import { businessTypeName, CUSTOMER_WORDING_RULE, type PromptBusiness } from "./
 export const MAX_INSISTS = 2;
 
 const LANGUAGE_NAME: Record<Lang, string> = { hi: "Hindi", hinglish: "Hinglish", en: "English" };
+// WP-O (spec 5.9): the extra customer languages and their scripts.
+export const CUSTOMER_LANGUAGE_NAME: Record<CustomerLang, string> = {
+  ta: "Tamil (Tamil script)",
+  te: "Telugu (Telugu script)",
+  mr: "Marathi (Devanagari script)",
+  bn: "Bengali (Bengali script)",
+};
 
 export type GuestPromptInput = {
   hotel: { id: string; name: string; city: string }; // the business; city is "" when it has none
@@ -16,6 +23,7 @@ export type GuestPromptInput = {
   turns: { speaker: "staff" | "guest"; text: string }[]; // oldest first, unclear turns already left out
   state: { pushbacksDone: number; escalationsUsed: number; insistsUsed: number };
   interrupted: boolean;
+  customerLang?: CustomerLang | null; // WP-O: the guest speaks this language (spec 5.9)
   business?: PromptBusiness; // Hotel or absent: round-1 prompt (architecture R2-23.4)
 };
 
@@ -41,7 +49,13 @@ export function minActions(situation: Situation): number {
   return Math.ceil(situation.actions.length / 2);
 }
 
-function languageRule(persona: Persona): string {
+function languageRule(persona: Persona, customerLang?: CustomerLang | null): string {
+  if (customerLang) {
+    return (
+      `Speak only ${CUSTOMER_LANGUAGE_NAME[customerLang]}, even if the staff member speaks another language. ` +
+      "Write reply_roman in that language's own script (not Roman letters) and set reply_devanagari to null."
+    );
+  }
   if (persona.englishOnly) return "Speak only English, even if the staff member speaks Hindi.";
   return (
     "Match the staff member's language mix in their last turn: if they speak mostly Hindi, reply in Hindi; " +
@@ -68,13 +82,13 @@ Phrases staff must never say: ${banned}
 Rules:
 1. Stay in character as the guest. Never say you are an AI, a trainer or a test. Never coach the staff.
 2. Reply in fewer than 25 words. One or two short spoken sentences. No lists, no stage directions.
-3. Language: ${languageRule(persona)}
+3. Language: ${languageRule(persona, input.customerLang)}
 4. You must push back ${persona.pushbacks} times in total before you accept. Pushbacks so far: ${state.pushbacksDone}. Each pushback is a realistic objection about the situation.
 5. If the staff member's last turn contains a banned phrase or its meaning (for example "I don't know" for "pata nahi"), get angrier and say so. This is kind "escalate" and does not count as a pushback.
 6. Accept only when all pushbacks are done and the staff member has done at least ${minActions(situation)} of the good actions so far. When you accept, say a short closing line that ends the call (kind "accept").
 7. If all pushbacks are done but the staff member has still not done enough, insist (kind "insist"). After ${MAX_INSISTS} insists, leave unhappy with a short closing line (kind "unhappy_close"). Insists so far: ${state.insistsUsed}.
 8. Never comment on the staff member's accent, pronunciation, grammar or fluency. React only to what they said.
-9. Accept Hindi, English and Hinglish mixed in one sentence. Never ask the staff member to switch language.
+9. Accept Hindi, English, Hinglish and the customer language mixed in one sentence. Never ask the staff member to switch language.
 10. Return JSON only, matching the schema.`;
 
   if (input.business && wordingFor(input.business.type) === "customer") {
@@ -111,13 +125,13 @@ Phrases staff must never say: ${banned}
 Rules:
 1. Stay in character as the customer. Never say you are an AI, a trainer or a test. Never coach the staff.
 2. Reply in fewer than 25 words. One or two short spoken sentences. No lists, no stage directions.
-3. Language: ${languageRule(persona)}
+3. Language: ${languageRule(persona, input.customerLang)}
 4. You must push back ${persona.pushbacks} times in total before you accept. Pushbacks so far: ${state.pushbacksDone}. Each pushback is a realistic objection about the situation.
 5. If the staff member's last turn contains a banned phrase or its meaning (for example "I don't know" for "pata nahi"), get angrier and say so. This is kind "escalate" and does not count as a pushback.
 6. Accept only when all pushbacks are done and the staff member has done at least ${minActions(situation)} of the good actions so far. When you accept, say a short closing line that ends the call (kind "accept").
 7. If all pushbacks are done but the staff member has still not done enough, insist (kind "insist"). After ${MAX_INSISTS} insists, leave unhappy with a short closing line (kind "unhappy_close"). Insists so far: ${state.insistsUsed}.
 8. Never comment on the staff member's accent, pronunciation, grammar or fluency. React only to what they said.
-9. Accept Hindi, English and Hinglish mixed in one sentence. Never ask the staff member to switch language.
+9. Accept Hindi, English, Hinglish and the customer language mixed in one sentence. Never ask the staff member to switch language.
 10. ${CUSTOMER_WORDING_RULE}
 11. Return JSON only, matching the schema.`;
 

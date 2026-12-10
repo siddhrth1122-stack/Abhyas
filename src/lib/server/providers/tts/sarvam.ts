@@ -8,6 +8,9 @@ import { ProviderError } from "../../timeout";
 // against provider docs (docs host blocked at build time, B-4). A rejected model or speaker makes the call
 // fail, and the client uses browser speech.
 
+// WP-O (RA2-5): ta-IN, te-IN, mr-IN and bn-IN are accepted by bulbul:v3 (and v4-flash), checked against
+// https://docs.sarvam.ai/api-reference-docs/text-to-speech/convert . That page lists one speaker set per model, not per
+// language, so the same role speakers are used for every language (codes passed through unchanged).
 const URL = "https://api.sarvam.ai/text-to-speech";
 export const SARVAM_TTS_DEFAULT_MODEL = "bulbul:v3";
 

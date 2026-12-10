@@ -266,6 +266,8 @@ export const COPY = {
   "dash.exportNeedsDates": { hinglish: "CSV ke liye dono tareekh chuniye.", hi: "CSV के लिए दोनों तारीखें चुनिए।", en: "Choose both dates to download the CSV." },
   "dash.dateOrder": { hinglish: "\"Se\" wali tareekh \"Tak\" ke baad nahi ho sakti.", hi: "\"से\" वाली तारीख \"तक\" के बाद नहीं हो सकती।", en: "The From date cannot be after the To date." },
   "dash.noMatch": { hinglish: "Is filter mein koi practice nahi.", hi: "इस फ़िल्टर में कोई अभ्यास नहीं।", en: "No practice matches these filters." },
+  // WP-O: design.md R2-7 (customer language hint). The label and option names are fixed English (spec 5.9, AC-50).
+  "custlang.hint": { hinglish: "Customer is bhasha mein bolenge. Coach ka feedback bhi isi bhasha mein hoga.", hi: "ग्राहक इस भाषा में बोलेंगे। कोच का फ़ीडबैक भी इसी भाषा में होगा।", en: "The customer speaks this language. The coach feedback uses it too." },
 } satisfies Record<string, CopyEntry>;
 
 export type CopyKey = keyof typeof COPY;

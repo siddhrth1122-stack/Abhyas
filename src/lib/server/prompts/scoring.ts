@@ -1,5 +1,6 @@
 import "server-only";
-import type { Lang, Situation, Turn } from "../../types";
+import type { CustomerLang, Lang, Situation, Turn } from "../../types";
+import { CUSTOMER_LANGUAGE_NAME } from "./guest";
 
 // Scoring prompt, user message and response schema `call_score` from spec 5.2.
 
@@ -60,20 +61,27 @@ export const callScoreSchema = {
 } as const;
 
 // `counted` = the counted staff turns (4.11): only these are sent.
-export function buildScoringPrompt(input: { situation: Situation; lang: Lang; counted: Turn[] }): {
+export function buildScoringPrompt(input: { situation: Situation; lang: Lang; counted: Turn[]; customerLang?: CustomerLang | null }): {
   system: string;
   user: string;
   schemaName: string;
   schema: object;
 } {
   const { situation } = input;
+  // WP-O (spec 5.9): feedback in the customer language, in its own script; the *_devanagari fields are null.
+  const feedbackRule = input.customerLang
+    ? `${CUSTOMER_LANGUAGE_NAME[input.customerLang]}, and set the *_devanagari fields to null`
+    : FEEDBACK_LANGUAGE_RULE[input.lang];
+  const staffLanguageLine = input.customerLang
+    ? `\nThe staff member speaks ${CUSTOMER_LANGUAGE_NAME[input.customerLang]} in this call: judge meaning in that language, and treat a banned phrase in that language the same way.`
+    : "";
   const system = `You score a spoken training call between a hotel front-desk staff member and a guest.
 Judge only whether the staff member did each required action and whether they used a banned phrase, based on what they said.
-Accept Hindi, English, Hinglish and Devanagari or Roman script. Judge meaning, not exact words: "maaf kijiye" and "sorry" are both an apology.
+Accept Hindi, English, Hinglish and Devanagari or Roman script. Judge meaning, not exact words: "maaf kijiye" and "sorry" are both an apology.${staffLanguageLine}
 A banned phrase counts if the staff member said it or a direct equivalent in another language (for example "I don't know" for "pata nahi").
 Never comment on or score accent, pronunciation, grammar or fluency.
 Evidence must be copied exactly from the staff turn text.
-Write the feedback fields in ${FEEDBACK_LANGUAGE_RULE[input.lang]}. Each feedback field is short: well_done under 8 words, biggest_miss under 12 words, better_line under 20 words and is a line the staff member could say to this guest.
+Write the feedback fields in ${feedbackRule}. Each feedback field is short: well_done under 8 words, biggest_miss under 12 words, better_line under 20 words and is a line the staff member could say to this guest.
 If there is no miss, biggest_miss and better_line are empty strings.
 Use only the situation facts given below for any time, price, rule or policy in better_line. Never invent one.
 Return JSON only, matching the schema.`;

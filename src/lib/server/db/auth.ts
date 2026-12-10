@@ -187,6 +187,18 @@ export async function phoneLockedUntil(phone: string, at: Date, sql?: Sql): Prom
   return until && until.getTime() > at.getTime() ? until : null;
 }
 
+// Inside a verify transaction (review B-1): makes sure the phone's state row exists, locks it `for update` and
+// returns whether the phone is locked at `at`.
+export async function lockPhoneState(phone: string, at: Date, sql: Sql): Promise<boolean> {
+  await sql.query("insert into otp_phone_state (phone) values ($1) on conflict (phone) do nothing", [phone]);
+  const rows = await sql.query<{ locked_until: Date | null }>(
+    "select locked_until from otp_phone_state where phone = $1 for update",
+    [phone],
+  );
+  const until = rows[0]?.locked_until ?? null;
+  return until !== null && until.getTime() > at.getTime();
+}
+
 // A wrong code: failed_count + 1; at `lockAt`, locked_until = now + lockMs and the count resets (R2-7.2).
 export async function recordWrongCode(phone: string, at: Date, lockAt: number, lockMs: number, sql: Sql): Promise<void> {
   await sql.query(

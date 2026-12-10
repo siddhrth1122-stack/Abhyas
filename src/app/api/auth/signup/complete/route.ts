@@ -35,6 +35,8 @@ export const POST = route(
     const pinHash = await hashSecret(body.pin);
     const token = newToken();
     const sql = await getSql();
+    // Review N-4: a parallel completion for the same phone can pass the count check and then trip the unique index
+    // users_active_phone (23505); the transaction is rolled back and that is phone_in_use too.
     const created = await sql.tx(async (tx) => {
       const made = await createBusinessWithOwner(
         tx,
@@ -55,6 +57,10 @@ export const POST = route(
       await createSession({ tokenHash: hashSessionToken(token), userId: made.user.id, businessId: made.business.id }, now, tx);
       await deleteSignupTicket(ticket.tokenHash, tx);
       return made;
+    }).catch((err: unknown) => {
+      const e = err as { code?: unknown; constraint?: unknown } | null;
+      if (e?.code === "23505" && e.constraint === "users_active_phone") return { error: "phone_in_use" as const };
+      throw err;
     });
     if ("error" in created) throw new HttpError(409, "phone_in_use", "This number is already in use.");
     return jsonWithCookies({ business: created.business, user: created.user }, [

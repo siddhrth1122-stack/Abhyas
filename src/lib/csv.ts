@@ -9,6 +9,12 @@ export function csvField(value: string | number | boolean): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+// OQ-49: a text field (staff, situation, persona) that starts with = + - @, a tab or a CR gets a leading ', added
+// before quoting, so a spreadsheet does not run it as a formula.
+export function csvText(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 export function encodeCsv(rows: ReadonlyArray<ReadonlyArray<string | number | boolean>>): string {
   return rows.map((r) => r.map(csvField).join(",") + "\r\n").join("");
 }

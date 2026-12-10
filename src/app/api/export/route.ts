@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CSV_HEADER, encodeCsv, istIso } from "@/lib/csv";
+import { CSV_HEADER, csvText, encodeCsv, istIso } from "@/lib/csv";
 import { csvRows } from "@/lib/server/db/attempts";
 import { route } from "@/lib/server/http";
 import { istDateField } from "@/lib/validation";
@@ -15,7 +15,7 @@ export const GET = route(
     const rows = await csvRows(ctx.businessId, query.from, query.to);
     const body = encodeCsv([
       [...CSV_HEADER],
-      ...rows.map((r) => [r.staff, r.situation, r.persona, r.score, r.pass, istIso(r.startedAt), r.durationSec]),
+      ...rows.map((r) => [csvText(r.staff), csvText(r.situation), csvText(r.persona), r.score, r.pass, istIso(r.startedAt), r.durationSec]),
     ]);
     return new Response(body, {
       headers: {

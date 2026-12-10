@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { verifySecret } from "@/lib/server/auth/otp";
 import { recordWrongPin, resetWrongPins, setSessionStaffMode } from "@/lib/server/db/auth";
+import { getSql } from "@/lib/server/db/client";
 import { getOwnerPinState } from "@/lib/server/db/users";
 import { HttpError, route } from "@/lib/server/http";
 import { pinField } from "@/lib/validation";
@@ -17,17 +18,24 @@ const PIN_LOCK_MS = 15 * 60_000;
 
 export const POST = route(
   async ({ ctx, body, now }) => {
-    const state = await getOwnerPinState(ctx.businessId);
-    if (!state) throw new HttpError(403, "forbidden", "Not allowed.");
-    if (state.lockedUntil && state.lockedUntil.getTime() > now.getTime()) {
-      throw new HttpError(429, "pin_locked", "Too many wrong PINs. Please wait 15 minutes.");
-    }
-    if (!(await verifySecret(body.pin, state.pinHash))) {
-      await recordWrongPin(ctx.businessId, state.userId, now, PIN_WRONG_LIMIT, PIN_LOCK_MS);
-      throw new HttpError(400, "pin_wrong", "Wrong PIN.");
-    }
-    await resetWrongPins(ctx.businessId, state.userId);
-    await setSessionStaffMode(ctx.sessionTokenHash as string, false);
+    // One transaction that starts by locking the owner row, so parallel guesses are counted one after another
+    // (review B-2).
+    const sql = await getSql();
+    const outcome = await sql.tx(async (tx) => {
+      const state = await getOwnerPinState(ctx.businessId, tx, true);
+      if (!state) return "forbidden" as const;
+      if (state.lockedUntil && state.lockedUntil.getTime() > now.getTime()) return "locked" as const;
+      if (!(await verifySecret(body.pin, state.pinHash))) {
+        await recordWrongPin(ctx.businessId, state.userId, now, PIN_WRONG_LIMIT, PIN_LOCK_MS, tx);
+        return "wrong" as const;
+      }
+      await resetWrongPins(ctx.businessId, state.userId, tx);
+      await setSessionStaffMode(ctx.sessionTokenHash as string, false, tx);
+      return "ok" as const;
+    });
+    if (outcome === "forbidden") throw new HttpError(403, "forbidden", "Not allowed.");
+    if (outcome === "locked") throw new HttpError(429, "pin_locked", "Too many wrong PINs. Please wait 15 minutes.");
+    if (outcome === "wrong") throw new HttpError(400, "pin_wrong", "Wrong PIN.");
     return Response.json({ ok: true });
   },
   { context: { demo: "no", owner: "no", staffMode: "yes", staff: "no" }, body: z.strictObject({ pin: pinField }) },

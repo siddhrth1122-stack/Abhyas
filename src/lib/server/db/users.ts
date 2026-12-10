@@ -85,9 +85,13 @@ export async function hasConsent(userId: string, sql?: Sql): Promise<boolean> {
 export type OwnerPinState = { userId: string; pinHash: string; failedCount: number; lockedUntil: Date | null };
 
 // The owner's PIN hash and lock state (architecture R2-7.5), or null for a business with no owner (demo).
-export async function getOwnerPinState(businessId: string, sql?: Sql): Promise<OwnerPinState | null> {
+// `forUpdate` locks the owner row; use it with a transaction-bound Sql (review B-2).
+export async function getOwnerPinState(businessId: string, sql?: Sql, forUpdate = false): Promise<OwnerPinState | null> {
   const db = sql ?? (await getSql());
-  const rows = await db.query<UserRow>("select * from users where business_id = $1 and role = 'owner'", [businessId]);
+  const rows = await db.query<UserRow>(
+    `select * from users where business_id = $1 and role = 'owner'${forUpdate ? " for update" : ""}`,
+    [businessId],
+  );
   const r = rows[0];
   if (!r || r.pin_hash === null) return null;
   return { userId: r.id, pinHash: r.pin_hash, failedCount: r.pin_failed_count, lockedUntil: r.pin_locked_until };

@@ -17,7 +17,7 @@ import { log } from "../log";
 // pathname, url, uploadedAt, plus hasMore and cursor; del(urlOrPathname, { token }).
 
 export const BACKUP_PREFIX = "abhyaas/backups/";
-export const BACKUP_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export const BACKUP_RETENTION_MS = 142 * 60 * 60 * 1000; // OQ-50: 142 hours, so backups expire within 7 days
 
 export type BlobEntry = { pathname: string; url: string; uploadedAt: Date };
 export type BlobStore = {

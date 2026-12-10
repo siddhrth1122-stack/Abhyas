@@ -4,6 +4,7 @@ import {
   countChallengesSince,
   deleteChallenge,
   insertChallenge,
+  lockPhoneState,
   markChallengeUsed,
   newestOpenChallenge,
   phoneLockedUntil,
@@ -173,6 +174,8 @@ export async function verifyCode(
   }
   const sql = await getSql();
   const outcome = await sql.tx(async (tx) => {
+    // Every verify for the phone takes this row lock first, so the lock is re-checked after earlier guesses commit.
+    if (await lockPhoneState(phone, at, tx)) return "locked" as const;
     const row = await newestOpenChallenge(phone, purpose, tx);
     if (row && row.expiresAt.getTime() <= at.getTime()) return "expired" as const;
     const match = row && row.codeHash !== null && (await verifySecret(code, row.codeHash)) && (await accept(row, tx));
@@ -184,6 +187,10 @@ export async function verifyCode(
     await resetWrongCodes(phone, tx);
     return row;
   });
+  if (outcome === "locked") {
+    rejected(purpose, "locked");
+    throw new HttpError(429, "otp_locked", "Too many wrong codes. Please wait 15 minutes.");
+  }
   if (outcome === "expired") {
     rejected(purpose, "expired");
     throw new HttpError(400, "otp_expired", "This code has expired. Ask for a new one.");

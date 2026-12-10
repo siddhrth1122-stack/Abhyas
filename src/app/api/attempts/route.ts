@@ -45,7 +45,7 @@ const Body = z.object({
   mode: z.enum(["demo", "keyed"]),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime(),
-  durationSec: z.number().nonnegative(),
+  durationSec: z.number().min(0).max(300), // OQ-48: finite, 0 to 300 inclusive; anything else is 400
   endReason: z.enum(["guest_closed", "guest_unhappy", "staff_command", "end_button", "timeout"]),
   pushToTalkUsed: z.boolean(),
   customerLang: customerLangField.nullish(), // WP-O: spec 5.9

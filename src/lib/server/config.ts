@@ -1,5 +1,6 @@
 import "server-only";
 import type { LlmProvider, SttProvider, TtsProvider, TtsRole } from "../types";
+import { otpMode, signInOn, vapidKeys, type OtpMode } from "./env";
 import { log } from "./log";
 import { createAnthropicLlm } from "./providers/llm/anthropic";
 import { createOpenAiLlm } from "./providers/llm/openai";
@@ -31,12 +32,15 @@ export type AppConfig = {
   tts: ProviderStatus<"browser" | TtsName, "browser" | TtsName>;
   llm: ProviderStatus<"none" | LlmName, "none" | LlmName> & { model: string | null };
   storage: "file" | "vercel-blob";
+  auth: { otpMode: OtpMode; signIn: boolean }; // Round 2 (architecture R2-8.2)
+  push: { enabled: boolean; publicKey: string | null };
   features: {
     ownerFlow: boolean;
     llmGuest: boolean;
     llmScoring: boolean;
     premiumStt: boolean;
     premiumTts: boolean;
+    customerLanguages: boolean; // Sarvam STT, Sarvam TTS and the LLM all active (spec 5.9)
   };
 };
 
@@ -105,18 +109,23 @@ export function getConfig(): AppConfig {
     reason: llmReason,
   };
 
+  const vapid = vapidKeys();
+
   return {
     mode: sttActive || ttsActive || llmActive ? "keyed" : "demo",
     stt,
     tts,
     llm,
     storage,
+    auth: { otpMode: otpMode(), signIn: signInOn() },
+    push: { enabled: vapid !== null, publicKey: vapid ? vapid.publicKey : null },
     features: {
       ownerFlow: llmActive,
       llmGuest: llmActive,
       llmScoring: llmActive,
       premiumStt: sttActive,
       premiumTts: ttsActive,
+      customerLanguages: sttActive && stt.provider === "sarvam" && ttsActive && tts.provider === "sarvam" && llmActive,
     },
   };
 }

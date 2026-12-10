@@ -11,12 +11,26 @@ export async function register() {
     llm: config.llm.provider,
     storage: config.storage,
   });
-  // With the vercel-blob adapter, seeding happens only lazily on the first read (D-26).
-  if (config.storage !== "file") return;
-  const { ensureDb } = await import("./lib/server/db");
-  try {
-    await ensureDb();
-  } catch {
-    // storage_error is already logged; the first read seeds lazily.
-  }
+  // Migrate and seed (architecture R2-5.1, R2-5.2). Not awaited: the first data access also waits for the schema.
+  // If the database is not reachable, retry every 2 seconds for up to 60 seconds.
+  const { rawSql } = await import("./lib/server/db/client");
+  const { ensureSchema } = await import("./lib/server/db/migrate");
+  const { seedDemoIfMissing } = await import("./lib/server/db/seed");
+  const startDatabase = async () => {
+    const deadline = Date.now() + 60_000;
+    for (;;) {
+      try {
+        const sql = rawSql();
+        await ensureSchema(sql);
+        await seedDemoIfMissing(sql);
+        return;
+      } catch (err) {
+        const code = (err as { code?: unknown } | null)?.code;
+        log("error", "db_error", { operation: "start", code: typeof code === "string" ? code : "unknown" });
+        if (code === "no_database_url" || Date.now() >= deadline) return;
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+      }
+    }
+  };
+  void startDatabase();
 }

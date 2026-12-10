@@ -99,7 +99,7 @@ export type Result = {
   actions: { actionId: string; done: boolean; turnId: string | null; line: string | null }[];
   banned: { bannedId: string; turnId: string; line: string }[];
   score: number; // 0 to 100, integer
-  passed: boolean; // score >= 80
+  passed: boolean; // score >= 60 (spec 5.1)
 };
 
 export type Attempt = {
@@ -118,6 +118,7 @@ export type Attempt = {
   result: Result;
   feedback: { text: string; lang: Lang };
   scoringSource: "keyword" | "llm";
+  customerLang?: CustomerLang | null; // Round 2 (spec 5.9); optional until every route sets it
 };
 
 export type Db = {
@@ -136,7 +137,7 @@ export type PersonaDraft = Omit<Persona, "id" | "script" | "pushbacks" | "interr
 export interface SttProvider {
   name: "wispr" | "sarvam" | "elevenlabs" | "openai";
   transcribe(
-    input: { audio: Buffer; mime: string; lang: "hi-IN" | "en-IN" },
+    input: { audio: Buffer; mime: string; lang: SpeechLang },
     signal: AbortSignal,
   ): Promise<{ text: string; confidence: number | null }>;
 }
@@ -145,7 +146,7 @@ export type TtsRole = "app" | "coach" | "guest_male" | "guest_female" | "guest_e
 export interface TtsProvider {
   name: "sarvam" | "elevenlabs";
   synthesize(
-    input: { text: string; lang: "hi-IN" | "en-IN"; role: TtsRole },
+    input: { text: string; lang: SpeechLang; role: TtsRole },
     signal: AbortSignal,
   ): Promise<{ audio: Buffer; mime: string }>;
 }
@@ -164,3 +165,55 @@ export interface Storage {
   read(): Promise<Db | null>; // null if nothing is stored yet
   write(db: Db): Promise<void>;
 }
+
+// Round 2 (architecture R2-2, AD-R2-3). Stored enum values are IRREVERSIBLE (IR2-2).
+export type BusinessType = "hotel" | "restaurant" | "retail" | "salon" | "clinic" | "gym" | "custom";
+export type RoleKey =
+  | "front_desk"
+  | "waiter"
+  | "counter_staff"
+  | "cashier"
+  | "floor_stock"
+  | "receptionist"
+  | "stylist_therapist"
+  | "pharmacy_counter"
+  | "trainer"
+  | "staff";
+export type PlanKey = "lite" | "starter" | "growth";
+export type CustomerLang = "ta" | "te" | "mr" | "bn"; // spec 5.9
+// Speech language codes for STT and TTS adapters (spec 5.9, AS-4)
+export type SpeechLang = "hi-IN" | "en-IN" | "ta-IN" | "te-IN" | "mr-IN" | "bn-IN";
+
+export type Business = {
+  id: string;
+  name: string;
+  city: string | null; // demo businesses only
+  type: BusinessType;
+  customTypeName: string | null; // custom only
+  plan: PlanKey | null; // null for demo businesses
+  isDemo: boolean;
+  demoOrder: number | null;
+  createdAt: string; // ISO UTC
+};
+
+export type User = {
+  id: string;
+  businessId: string;
+  role: "owner" | "staff";
+  name: string | null; // owner: null
+  roleKey: RoleKey | null; // owner: null
+  phone: string | null; // 10 digits; null only for demo staff
+  email: string | null;
+  removedAt: string | null;
+  createdAt: string;
+};
+
+// architecture R2-8.2
+export type Usage = {
+  used: number;
+  included: number;
+  pool: "business" | "demo";
+  warn: boolean;
+  blocked: boolean;
+  nextMonthStart: string; // YYYY-MM-DD
+};

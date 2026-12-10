@@ -1,0 +1,98 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { SHIPPED_TYPES } from "../../businessTypes";
+import type { Business, BusinessType, PlanKey, User } from "../../types";
+import { getSql, type Sql } from "./client";
+import { copyStarterPack } from "./seed";
+import { mapUser, type UserRow } from "./users";
+
+// Businesses (architecture R2-6): get, demo list, signup create. Plan change and delete are added by WP-D.
+
+export type BusinessRow = {
+  id: string;
+  name: string;
+  city: string | null;
+  type: BusinessType;
+  custom_type_name: string | null;
+  plan: PlanKey | null;
+  is_demo: boolean;
+  demo_order: number | null;
+  created_at: Date;
+};
+
+export function mapBusiness(r: BusinessRow): Business {
+  return {
+    id: r.id,
+    name: r.name,
+    city: r.city,
+    type: r.type,
+    customTypeName: r.custom_type_name,
+    plan: r.plan,
+    isDemo: r.is_demo,
+    demoOrder: r.demo_order,
+    createdAt: r.created_at.toISOString(),
+  };
+}
+
+export async function getBusiness(businessId: string, sql?: Sql): Promise<Business | null> {
+  const db = sql ?? (await getSql());
+  const rows = await db.query<BusinessRow>("select * from businesses where id = $1", [businessId]);
+  return rows[0] ? mapBusiness(rows[0]) : null;
+}
+
+// Demo businesses of shipped types, in demo_order (A1 cards, GET /api/demo-businesses).
+export async function listDemoBusinesses(sql?: Sql): Promise<Business[]> {
+  const db = sql ?? (await getSql());
+  const rows = await db.query<BusinessRow>(
+    "select * from businesses where is_demo and type = any($1::text[]) order by demo_order, id",
+    [SHIPPED_TYPES],
+  );
+  return rows.map(mapBusiness);
+}
+
+export type NewBusinessWithOwner = {
+  name: string;
+  type: BusinessType;
+  customTypeName: string | null;
+  plan: PlanKey;
+  phone: string;
+  email: string;
+  pinHash: string;
+  noticeVersion: string;
+  consentedAt: Date;
+};
+
+// Signup (architecture R2-7.3, AD-R2-11): business, owner, consent row and the starter copy. Run it with the
+// transaction-bound Sql of the signup transaction (the caller adds the session and deletes the ticket in the same
+// transaction). The phone is checked again here (AC-11): an active user with the phone gives "phone_in_use" and
+// nothing is created.
+export async function createBusinessWithOwner(
+  tx: Sql,
+  input: NewBusinessWithOwner,
+  at: Date,
+): Promise<{ business: Business; user: User } | { error: "phone_in_use" }> {
+  const used = await tx.query<{ n: number }>(
+    "select count(*)::int as n from users where phone = $1 and removed_at is null",
+    [input.phone],
+  );
+  if (used[0].n > 0) return { error: "phone_in_use" };
+  const businessId = `biz_${randomBytes(8).toString("hex")}`;
+  const userId = `usr_${randomBytes(8).toString("hex")}`;
+  const [b] = await tx.query<BusinessRow>(
+    `insert into businesses (id, name, city, type, custom_type_name, plan, is_demo, demo_order, created_at)
+     values ($1, $2, null, $3, $4, $5, false, null, $6) returning *`,
+    [businessId, input.name, input.type, input.customTypeName, input.plan, at],
+  );
+  const [u] = await tx.query<UserRow>(
+    `insert into users (id, business_id, role, name, role_key, phone, email, pin_hash, created_at)
+     values ($1, $2, 'owner', null, null, $3, $4, $5, $6) returning *`,
+    [userId, businessId, input.phone, input.email, input.pinHash, at],
+  );
+  await tx.query("insert into consents (user_id, notice_version, consented_at) values ($1, $2, $3)", [
+    userId,
+    input.noticeVersion,
+    input.consentedAt,
+  ]);
+  await copyStarterPack(tx, businessId, input.type, at);
+  return { business: mapBusiness(b), user: mapUser(u) };
+}

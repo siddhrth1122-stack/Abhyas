@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import { Analytics } from "@vercel/analytics/next";
+import { isVercel } from "@/lib/server/env";
 
 export const metadata: Metadata = {
   title: "Abhyaas",
   description: "Voice practice for hotel front-desk staff.",
 };
 
+// Vercel Web Analytics, page views only, on the live link only (spec 5.10, AC-52, architecture R2-14.1). Setup from
+// https://vercel.com/docs/analytics/quickstart (checked 10 December 2026).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="lg:bg-slate-100!">{children}<ServiceWorkerRegister /></body>
+      <body className="lg:bg-slate-100!">{children}<ServiceWorkerRegister />{isVercel() && <Analytics />}</body>
     </html>
   );
 }

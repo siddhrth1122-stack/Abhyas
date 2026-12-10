@@ -6,11 +6,12 @@ import { Banner } from "@/components/Banner";
 import { BigButton } from "@/components/BigButton";
 import { FullScreenNotice } from "@/components/FullScreenNotice";
 import { PageShell } from "@/components/PageShell";
+import { wordingFor, type Wording } from "@/lib/businessTypes";
 import { callApi, pageUrl, type Me } from "@/lib/client/authApi";
 import { t } from "@/lib/copy";
 import { missingVoiceSupport, type Missing } from "@/lib/voice/support";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ok"; name: string; city: string | null };
+type Load = { status: "loading" } | { status: "error" } | { status: "ok"; name: string; city: string | null; wording: Wording };
 
 // D1 Demo business start (design.md R2-1): round-1 S1 for one demo business. An unknown or missing id gives N4.
 function DemoStart() {
@@ -37,7 +38,7 @@ function DemoStart() {
         return;
       }
       const city = list.data?.businesses.find((b) => b.id === me.data?.business.id)?.city ?? null;
-      setLoad({ status: "ok", name: me.data.business.name, city });
+      setLoad({ status: "ok", name: me.data.business.name, city, wording: wordingFor(me.data.business.type) });
     });
     return () => {
       live = false;
@@ -61,9 +62,9 @@ function DemoStart() {
               <h2 className="text-xl font-semibold" data-testid="demo-heading">
                 {load.city ? `${load.name}, ${load.city}` : load.name}
               </h2>
-              <p className="text-base">{t("app.tagline", lang)}</p>
+              <p className="text-base">{t("app.tagline", lang, {}, load.wording)}</p>
               <BigButton label={t("start.owner", lang)} subtitle={t("start.ownerSub", lang)} onClick={() => router.push(pageUrl("/owner"))} />
-              <BigButton label={t("start.staff", lang)} subtitle={t("start.staffSub", lang)} onClick={onStaff} />
+              <BigButton label={t("start.staff", lang)} subtitle={t("start.staffSub", lang, {}, load.wording)} onClick={onStaff} />
             </>
           ) : null}
           {load.status === "error" ? (

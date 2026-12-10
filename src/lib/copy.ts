@@ -1,5 +1,6 @@
 // UI copy from spec 3.5. Every UI string comes from here (spec 3.1).
 // Spoken strings carry `hinglishDeva` (Devanagari for Hinglish text-to-speech) from the spoken table in 3.5.
+import type { Wording } from "./businessTypes";
 import type { Lang } from "./types";
 
 export type CopyEntry = { hinglish: string; hi: string; en: string; hinglishDeva?: string };
@@ -272,9 +273,36 @@ export const COPY = {
 
 export type CopyKey = keyof typeof COPY;
 
-// Returns the text for `key` in `lang` and fills `{var}` slots from `vars`.
-export function t(key: CopyKey, lang: Lang, vars: Record<string, string | number> = {}): string {
-  const entry: CopyEntry = COPY[key];
+// WP-W: customer wording (spec 5.1, OQ-37, AC-63; design.md R2-2). Variants of round-1 keys for every business type
+// except Hotel. Round-1 entries above are never edited. Where design.md says "(round-1)", the round-1 text is copied.
+export const customerCopy: Partial<Record<CopyKey, CopyEntry>> = {
+  "app.tagline": { hinglish: "Customer se baat ki practice, awaaz se.", hi: "ग्राहक से बात का अभ्यास, आवाज़ से।", en: "Practise customer conversations by voice." },
+  "start.staffSub": { hinglish: "Practice kijiye", hi: "अभ्यास कीजिए", en: "Practise a customer call" },
+  "persona.title": { hinglish: "Customer chuniye", hi: "ग्राहक चुनिए", en: "Pick a customer" },
+  "briefing.guest": { hinglish: "Customer: {name} ({difficulty})", hi: "ग्राहक: {name} ({difficulty})", en: "Customer: {name} ({difficulty})" },
+  "briefing.headphonesHint": { hinglish: "On karne par aap customer ki baat beech mein kaat sakte hain.", hi: "चालू करने पर आप ग्राहक की बात बीच में काट सकते हैं।", en: "When on, you can talk over the customer." },
+  "call.thinking": { hinglish: "Customer soch rahe hain", hi: "ग्राहक सोच रहे हैं", en: "Customer is thinking" },
+  "call.speaking": { hinglish: "Customer bol rahe hain. Beech mein bolne ke liye bubble dabaiye.", hi: "ग्राहक बोल रहे हैं। बीच में बोलने के लिए बबल दबाइए।", en: "Customer is speaking. Tap the bubble to cut in." },
+  "ended.guest_closed": { hinglish: "Customer maan gaye", hi: "ग्राहक मान गए", en: "The customer agreed" },
+  "ended.guest_unhappy": { hinglish: "Customer naraz hokar chale gaye", hi: "ग्राहक नाराज़ होकर चले गए", en: "The customer left unhappy" },
+  "result.interrupted": { hinglish: "Customer ne beech mein toka. Uske baad aapne kaha:", hi: "ग्राहक ने बीच में टोका। उसके बाद आपने कहा:", en: "The customer cut in. After that you said:" },
+  "result.interruptedNoReply": { hinglish: "Customer ne beech mein toka. Uske baad aapne kuch nahi kaha.", hi: "ग्राहक ने बीच में टोका। उसके बाद आपने कुछ नहीं कहा।", en: "The customer cut in. You did not speak after that." },
+  "result.next": { hinglish: "Agla", hi: "अगला", en: "Next customer" },
+  "result.voiceHint": { hinglish: "'Phir se' ya 'Agla' boliye", hi: "'फिर से' या 'अगला' बोलिए", en: "Say 'Phir se' to retry or 'Agla' for the next customer" },
+  "owner.personaCount": { hinglish: "{n} customer", hi: "{n} ग्राहक", en: "{n} customers" },
+  "owner.personasThinking": { hinglish: "Customer bana rahe hain", hi: "ग्राहक बना रहे हैं", en: "Creating customers" },
+  "owner.personasPrompt": { hinglish: "Teen customer taiyaar hain. 'Teeno rakho' boliye ya ek ka naam boliye.", hi: "तीन ग्राहक तैयार हैं। 'तीनों रखो' बोलिए या एक का नाम बोलिए।", en: "Three customers are ready. Say 'Teeno rakho' or say one name.", hinglishDeva: "तीन कस्टमर तैयार हैं। 'तीनों रखो' बोलिए या एक का नाम बोलिए।" },
+};
+
+// The entry for `key` under `wording`: the customer variant when one exists, else the round-1 entry.
+export function copyEntry(key: CopyKey, wording: Wording = "hotel"): CopyEntry {
+  return (wording === "customer" ? customerCopy[key] : undefined) ?? COPY[key];
+}
+
+// Returns the text for `key` in `lang` and fills `{var}` slots from `vars`. `wording` (WP-W) is "customer" for a
+// business that is not a Hotel; the default keeps the round-1 text.
+export function t(key: CopyKey, lang: Lang, vars: Record<string, string | number> = {}, wording: Wording = "hotel"): string {
+  const entry: CopyEntry = copyEntry(key, wording);
   return entry[lang].replace(/\{(\w+)\}/g, (slot, name: string) =>
     name in vars ? String(vars[name]) : slot,
   );

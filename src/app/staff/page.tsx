@@ -5,13 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { NavLink } from "@/components/NavLink";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
+import { ROLE_LABELS } from "@/lib/businessTypes";
 import { pageUrl } from "@/lib/client/authApi";
 import { withBiz } from "@/lib/client/api";
 import { t } from "@/lib/copy";
 import { useLang } from "@/lib/lang";
-import type { Staff } from "@/lib/types";
+import type { RoleKey, Staff } from "@/lib/types";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ok"; staff: Staff[] };
+type Load = { status: "loading" } | { status: "error" } | { status: "ok"; staff: (Staff & { roleKey: RoleKey })[] };
 
 // S2 Staff picker (spec 3.3, design S2).
 export default function StaffPage() {
@@ -23,7 +24,7 @@ export default function StaffPage() {
   const fetchStaff = useCallback(() => {
     setLoad({ status: "loading" });
     fetch(withBiz("/api/staff"))
-      .then((res) => (res.ok ? (res.json() as Promise<{ staff: Staff[] }>) : Promise.reject(new Error("staff"))))
+      .then((res) => (res.ok ? (res.json() as Promise<{ staff: (Staff & { roleKey: RoleKey })[] }>) : Promise.reject(new Error("staff"))))
       .then((body) => setLoad({ status: "ok", staff: body.staff }))
       .catch(() => setLoad({ status: "error" }));
   }, []);
@@ -51,6 +52,7 @@ export default function StaffPage() {
             <BigButton
               key={s.id}
               label={s.name}
+              subtitle={ROLE_LABELS[s.roleKey][lang]}
               onClick={() => router.push(pageUrl("/staff/language", { staff: s.id }))}
             />
           ))

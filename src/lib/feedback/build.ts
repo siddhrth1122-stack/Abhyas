@@ -1,3 +1,4 @@
+import type { Wording } from "../businessTypes";
 import type { Lang, Result, Situation, Text3 } from "../types";
 import {
   failSentence,
@@ -5,8 +6,8 @@ import {
   fill,
   genericPraise,
   passSentence,
-  templateA,
-  templateB,
+  templateAFor,
+  templateBFor,
   templateC,
 } from "./templates";
 
@@ -14,7 +15,7 @@ import {
 // `text` is shown on screen. `ttsText` is the Devanagari form for Hinglish (hi voice); for Hindi and
 // English it equals `text`. On an en voice the client speaks `text` instead (4.2).
 
-function compose(result: Result, situation: Situation, form: FeedbackForm, noCountedTurns: boolean): string {
+function compose(result: Result, situation: Situation, form: FeedbackForm, noCountedTurns: boolean, wording: Wording): string {
   if (noCountedTurns) return templateC[form];
 
   const pick = (t: Text3): string => t[form];
@@ -39,10 +40,10 @@ function compose(result: Result, situation: Situation, form: FeedbackForm, noCou
   }
 
   if (miss && line) {
-    return fill(templateA[form], { praise, miss: pick(miss), line: pick(line), score: result.score, pass });
+    return fill(templateAFor(wording)[form], { praise, miss: pick(miss), line: pick(line), score: result.score, pass });
   }
   const labels = situation.actions.map((a) => pick(a.label)).join(", ");
-  return fill(templateB[form], { labels, score: result.score });
+  return fill(templateBFor(wording)[form], { labels, score: result.score });
 }
 
 // `opts.noCountedTurns` is true when the attempt has no staff turn with status ok or interrupted (template C).
@@ -50,10 +51,11 @@ export function buildFeedback(
   result: Result,
   situation: Situation,
   lang: Lang,
-  opts: { noCountedTurns?: boolean } = {},
+  opts: { noCountedTurns?: boolean; wording?: Wording } = {},
 ): { text: string; ttsText: string } {
   const noCounted = opts.noCountedTurns === true;
-  const text = compose(result, situation, lang, noCounted);
-  const ttsText = lang === "hinglish" ? compose(result, situation, "hinglishDeva", noCounted) : text;
+  const wording = opts.wording ?? "hotel"; // WP-W: "customer" for every type except Hotel
+  const text = compose(result, situation, lang, noCounted, wording);
+  const ttsText = lang === "hinglish" ? compose(result, situation, "hinglishDeva", noCounted, wording) : text;
   return { text, ttsText };
 }

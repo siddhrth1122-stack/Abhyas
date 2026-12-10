@@ -10,7 +10,7 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { NavLink } from "@/components/NavLink";
 import { UsageLine } from "@/components/UsageLine";
-import { TYPE_LABELS } from "@/lib/businessTypes";
+import { TYPE_LABELS, wordingFor } from "@/lib/businessTypes";
 import { callApi, pageUrl, useMe } from "@/lib/client/authApi";
 import { t } from "@/lib/copy";
 import { useLang } from "@/lib/lang";
@@ -104,13 +104,13 @@ export default function OwnerPage() {
         <h1 className="text-2xl font-semibold lg:col-span-2">{t("owner.title", lang)}</h1>
       )}
       <h2 className="text-xl font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
-      {load.status === "loading" ? <p className="text-base lg:col-start-1">{t("common.loading", lang)}</p> : null}
-      {load.status === "ok" ? (
+      {load.status === "loading" || (load.status === "ok" && me.status === "loading") ? <p className="text-base lg:col-start-1">{t("common.loading", lang)}</p> : null}
+      {load.status === "ok" && me.status === "ok" ? (
         <ul className="flex flex-col gap-2 lg:col-start-1">
           {load.situations.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3 text-base">
               <span>{s.title[lang]}</span>
-              <span className="shrink-0 text-slate-600">{t("owner.personaCount", lang, { n: s.personas.length })}</span>
+              <span className="shrink-0 text-slate-600">{t("owner.personaCount", lang, { n: s.personas.length }, wordingFor(me.me.business.type))}</span>
             </li>
           ))}
         </ul>

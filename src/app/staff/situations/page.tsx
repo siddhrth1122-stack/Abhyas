@@ -12,6 +12,7 @@ import { ReminderBox } from "@/components/ReminderBox";
 import { SituationCard } from "@/components/SituationCard";
 import { withBiz } from "@/lib/client/api";
 import { buildUrl } from "@/lib/client/authApi";
+import { useBusiness } from "@/lib/client/business";
 import { resolveStaff, staffUrl } from "@/lib/client/staffContext";
 import { t } from "@/lib/copy";
 import { isLang, useLang } from "@/lib/lang";
@@ -37,6 +38,7 @@ function SituationsPage() {
   const langParam = params.get("lang");
   const lang = isLang(langParam) ? langParam : storedLang;
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const biz = useBusiness(); // WP-W: wording by business type
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const fetchAll = useCallback(() => {
@@ -65,6 +67,7 @@ function SituationsPage() {
 
   useEffect(fetchAll, [fetchAll]);
 
+  const status = load.status === "ok" ? biz.status : load.status; // WP-W: show the lists only once the business type is known
   const situations = load.status === "ok" ? load.situations : [];
   const selected = situations.find((s) => s.id === selectedId) ?? situations[0];
   const personas = selected
@@ -88,8 +91,8 @@ function SituationsPage() {
         </Banner>
       ) : null}
       <h1 className="text-2xl font-semibold lg:col-span-2">{t("situ.title", lang)}</h1>
-      {load.status === "loading" ? <p className="text-base lg:col-span-2">{t("common.loading", lang)}</p> : null}
-      {load.status === "ok" ? (
+      {status === "loading" ? <p className="text-base lg:col-span-2">{t("common.loading", lang)}</p> : null}
+      {status === "ok" ? (
         <>
           <div className="contents lg:flex lg:flex-col lg:gap-4">
           {situations.map((s) => (
@@ -97,7 +100,7 @@ function SituationsPage() {
           ))}
           </div>
           <div className="contents lg:flex lg:flex-col lg:gap-4">
-          <h2 className="text-xl font-semibold">{t("persona.title", lang)}</h2>
+          <h2 className="text-xl font-semibold">{t("persona.title", lang, {}, biz.wording)}</h2>
           {personas.map((p) => {
             const owner = selected !== undefined && needsLlm(selected);
             // PM-16 while loading; U-1 on failure; spec 3.3 S4 when the LLM is inactive.
@@ -122,12 +125,12 @@ function SituationsPage() {
           </div>
         </>
       ) : null}
-      {load.status === "invalid" || load.status === "error" ? (
+      {status === "invalid" || status === "error" ? (
         <FullScreenNotice
           notice={{
             kind: "error",
             message: "error.load",
-            onRetry: load.status === "invalid" ? () => window.location.reload() : fetchAll,
+            onRetry: status === "invalid" ? () => window.location.reload() : fetchAll,
           }}
           lang={lang}
           onBack={() => router.push(staffUrl("/staff/language", staffId))}

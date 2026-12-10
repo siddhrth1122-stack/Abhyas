@@ -19,8 +19,10 @@ import { type CallState, callMsAt, canUndo } from "@/lib/call/callMachine";
 import { type EndedCall, useCall } from "@/lib/call/useCall";
 import { saveAttempt, withBiz } from "@/lib/client/api";
 import { buildUrl, callApi } from "@/lib/client/authApi";
+import { useBusiness } from "@/lib/client/business";
 import { resolveStaff, staffHome, staffUrl, type StaffRef } from "@/lib/client/staffContext";
 import { logEvent } from "@/lib/client/log";
+import type { Wording } from "@/lib/businessTypes";
 import { t } from "@/lib/copy";
 import { type Command, matchCommand } from "@/lib/detection/commands";
 import { buildFeedback } from "@/lib/feedback/build";
@@ -176,6 +178,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
   const personaId = params.get("persona");
   const lang: Lang = isLang(langParam) ? langParam : "hinglish";
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const biz = useBusiness(); // WP-W
   const [phase, setPhase] = useState<Phase>("briefing");
   const phaseRef = useRef<Phase>(phase);
   phaseRef.current = phase;
@@ -236,15 +239,16 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
     </header>
   );
 
-  if (load.status !== "ok") {
+  if (load.status !== "ok" || biz.status !== "ok") {
+    const failed = load.status !== "ok" ? load.status : biz.status; // WP-W: the business type must be known before any wording shows
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state="idle">
         {header}
         <NavLink href={buildUrl("/staff/situations", { staff: staffId, lang })}>{t("common.back", lang)}</NavLink>
-        {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-        {load.status === "invalid" || load.status === "error" ? (
+        {failed === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+        {failed === "invalid" || failed === "error" ? (
           <FullScreenNotice
-            notice={{ kind: "error", message: "error.load", onRetry: load.status === "invalid" ? () => window.location.reload() : fetchAll }}
+            notice={{ kind: "error", message: "error.load", onRetry: failed === "invalid" ? () => window.location.reload() : fetchAll }}
             lang={lang}
             onBack={() => router.push(s4Url)}
           />
@@ -261,6 +265,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
       <Briefing
         header={header}
         lang={lang}
+        wording={biz.wording}
         situation={situation}
         persona={persona}
         customerLanguages={config.features.customerLanguages === true}
@@ -281,6 +286,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
       <CallScreen
         header={header}
         lang={lang}
+        wording={biz.wording}
         situation={situation}
         persona={persona}
         llmGuest={config.features.llmGuest}
@@ -303,6 +309,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
     <ResultScreen
       header={header}
       lang={lang}
+      wording={biz.wording}
       staffId={staff.id}
       staffName={staff.name}
       home={staffHome(staff)}
@@ -323,10 +330,10 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
   );
 }
 
-type ScreenProps = { header: React.ReactNode; lang: Lang; situation: Situation; persona: Persona };
+type ScreenProps = { header: React.ReactNode; lang: Lang; situation: Situation; persona: Persona; wording: Wording };
 
 // S5 Briefing.
-function Briefing({ header, lang, situation, persona, customerLanguages, customerLang, onCustomerLang, banner, onBack, onStart }: ScreenProps & { customerLanguages: boolean; customerLang: CustomerLang | null; onCustomerLang: (c: CustomerLang | null) => void; banner: React.ReactNode; onBack: () => void; onStart: () => Promise<StartOutcome> }) {
+function Briefing({ header, lang, wording, situation, persona, customerLanguages, customerLang, onCustomerLang, banner, onBack, onStart }: ScreenProps & { customerLanguages: boolean; customerLang: CustomerLang | null; onCustomerLang: (c: CustomerLang | null) => void; banner: React.ReactNode; onBack: () => void; onStart: () => Promise<StartOutcome> }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [headphones, setHeadphones] = useState(false);
   const [ready, setReady] = useState(false); // voice checks passed and the briefing has started
@@ -392,7 +399,7 @@ function Briefing({ header, lang, situation, persona, customerLanguages, custome
       {banner}
       <h1 className="text-2xl font-semibold">{t("briefing.title", lang)}</h1>
       <p className="text-base font-semibold" data-testid="briefing-guest">
-        {t("briefing.guest", lang, { name: persona.name, difficulty: t(`difficulty.${persona.difficulty}`, lang) })}
+        {t("briefing.guest", lang, { name: persona.name, difficulty: t(`difficulty.${persona.difficulty}`, lang) }, wording)}
       </p>
       <p className="text-base" data-testid="briefing-text">{situation.briefing[lang]}</p>
       {customerLanguages ? (
@@ -426,7 +433,7 @@ function Briefing({ header, lang, situation, persona, customerLanguages, custome
         />
         <span className="flex flex-col">
           <span>{t("briefing.headphones", lang)}</span>
-          <span className="text-slate-600">{t("briefing.headphonesHint", lang)}</span>
+          <span className="text-slate-600">{t("briefing.headphonesHint", lang, {}, wording)}</span>
         </span>
       </label>
       <div className="flex items-center gap-4">
@@ -457,7 +464,7 @@ function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolea
   return <CallRun key={run} {...props} onRestart={() => setRun((n) => n + 1)} />;
 }
 
-function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, customerLang, noHindi, onEnded, onLeave, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void; onRestart: () => void }) {
+function CallRun({ header, lang, wording, situation, persona, llmGuest, premiumStt, customerLang, noHindi, onEnded, onLeave, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void; onRestart: () => void }) {
   const headphones = useMemo(() => readHeadphones(), []);
   const callId = useMemo(() => `call_${Math.random().toString(36).slice(2, 10)}`, []);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -558,7 +565,7 @@ function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, custo
         <div className="flex items-center gap-4">
           <MicIndicator on={state.recRunning} lang={lang} />
           <span className="text-base" data-testid="status">
-            {isEnded && state.endReason ? `${t("ended.title", lang)}. ${t(`ended.${state.endReason}`, lang)}` : statusKey ? t(statusKey, lang) : ""}
+            {isEnded && state.endReason ? `${t("ended.title", lang)}. ${t(`ended.${state.endReason}`, lang, {}, wording)}` : statusKey ? t(statusKey, lang, {}, wording) : ""}
           </span>
         </div>
         <span className="text-sm text-slate-600">{t("call.endHint", lang)}</span>
@@ -582,6 +589,7 @@ function CallRun({ header, lang, situation, persona, llmGuest, premiumStt, custo
 function ResultScreen({
   header,
   lang,
+  wording,
   staffId,
   staffName,
   home,
@@ -651,7 +659,7 @@ function ResultScreen({
       let next: { result: Result; text: string; tts: string; failed: boolean; fbLang: CustomerLang | null };
       try {
         const { attempt, feedbackTts } = await saveAttempt(input);
-        const local = buildFeedback(attempt.result, situation, lang, { noCountedTurns });
+        const local = buildFeedback(attempt.result, situation, lang, { noCountedTurns, wording });
         // PM-58: LLM-scored Hinglish feedback comes with its Devanagari form for a hi voice.
         const tts = feedbackTts ?? (local.text === attempt.feedback.text ? local.ttsText : attempt.feedback.text);
         const fbLang = isCustomerLang(attempt.feedback.lang) ? attempt.feedback.lang : null;
@@ -659,7 +667,7 @@ function ResultScreen({
       } catch (err) {
         // D-33: client keyword scoring with the same shared module (PM-32 for template C).
         const result = scoreAttempt(turns, situation);
-        const fb = buildFeedback(result, situation, lang, { noCountedTurns });
+        const fb = buildFeedback(result, situation, lang, { noCountedTurns, wording });
         logEvent("attempt_save_failed", { reason: err instanceof Error ? err.message : "unknown" });
         next = { result, text: fb.text, tts: fb.ttsText, failed: true, fbLang: null };
       }
@@ -698,15 +706,15 @@ function ResultScreen({
       ) : (
         <>
           <CoachPanel text={saved.text} lang={lang} onReplay={() => coach({ roman: saved.text, deva: lang === "en" || saved.fbLang ? null : saved.tts }, saved.fbLang)} />
-          <Scorecard result={saved.result} situation={situation} turns={call.state.turns} lang={lang} onReplay={coach} />
+          <Scorecard result={saved.result} situation={situation} turns={call.state.turns} lang={lang} wording={wording} onReplay={coach} />
         </>
       )}
       <div className="flex items-center gap-4">
         <MicIndicator on={voice.micOn} lang={lang} />
       </div>
-      {voice.vs === "listening" ? <span className="text-base text-slate-600">{t("result.voiceHint", lang)}</span> : null}
+      {voice.vs === "listening" ? <span className="text-base text-slate-600">{t("result.voiceHint", lang, {}, wording)}</span> : null}
       <BigButton label={t("result.retry", lang)} onClick={() => tap("retry")} />
-      <BigButton label={t("result.next", lang)} onClick={() => tap("next")} />
+      <BigButton label={t("result.next", lang, {}, wording)} onClick={() => tap("next")} />
       {saved !== null ? <ShareButton staffName={staffName} situation={situation} persona={persona} result={saved.result} lang={lang} /> : null}
       <Link href={home} onClick={() => voice.stopAll()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
         {t("result.home", lang)}

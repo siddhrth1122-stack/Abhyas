@@ -1,5 +1,7 @@
 // Feedback templates from spec 4.12. Keys: hinglish (Roman, shown), hinglishDeva (Hinglish TTS), hi, en.
 
+import type { Wording } from "../businessTypes";
+
 export type FeedbackForm = "hinglish" | "hinglishDeva" | "hi" | "en";
 
 type Forms = Record<FeedbackForm, string>;
@@ -44,6 +46,29 @@ export const templateB: Forms = {
   hi: "बहुत बढ़िया! आपने सब कुछ किया: {labels}। आपका स्कोर {score} है। आप पास हो गए। दोबारा करने के लिए 'फिर से' बोलिए, अगले मेहमान के लिए 'अगला'।",
   en: "Very good! You did everything: {labels}. Your score is {score}. You passed. Say 'Phir se' to try again, or 'Agla' for the next guest.",
 };
+
+// WP-W (spec 5.1, OQ-37, AC-63): customer variants of templates A and B for every business type except Hotel.
+export const customerTemplateA: Forms = {
+  hinglish: templateA.hinglish.replace("agle guest ke liye", "agle customer ke liye"),
+  hinglishDeva: templateA.hinglishDeva.replace("अगले गेस्ट के लिए", "अगले कस्टमर के लिए"),
+  hi: templateA.hi.replace("अगले मेहमान के लिए", "अगले ग्राहक के लिए"),
+  en: templateA.en.replace("for the next guest", "for the next customer"),
+};
+
+export const customerTemplateB: Forms = {
+  hinglish: templateB.hinglish.replace("agle guest ke liye", "agle customer ke liye"),
+  hinglishDeva: templateB.hinglishDeva.replace("अगले गेस्ट के लिए", "अगले कस्टमर के लिए"),
+  hi: templateB.hi.replace("अगले मेहमान के लिए", "अगले ग्राहक के लिए"),
+  en: templateB.en.replace("for the next guest", "for the next customer"),
+};
+
+// Template A or B for the wording of the business ("hotel" is the round-1 text).
+export function templateAFor(wording: Wording): Forms {
+  return wording === "customer" ? customerTemplateA : templateA;
+}
+export function templateBFor(wording: Wording): Forms {
+  return wording === "customer" ? customerTemplateB : templateB;
+}
 
 // Template C: no counted staff turns.
 export const templateC: Forms = {

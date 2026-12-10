@@ -1,5 +1,6 @@
 import { BigButton } from "@/components/BigButton";
 import { ScoreRow } from "@/components/ScoreRow";
+import type { Wording } from "@/lib/businessTypes";
 import { t } from "@/lib/copy";
 import { countedTurns } from "@/lib/scoring/score";
 import type { Lang, Line, Persona, Result, Situation, Text3, Turn } from "@/lib/types";
@@ -82,12 +83,14 @@ export function Scorecard({
   situation,
   turns,
   lang,
+  wording = "hotel",
   onReplay,
 }: {
   result: Result;
   situation: Situation;
   turns: Turn[];
   lang: Lang;
+  wording?: Wording;
   onReplay: (line: Line) => void;
 }) {
   const notes = interruptionNotes(turns);
@@ -140,7 +143,7 @@ export function Scorecard({
 
       {notes.map((n) => (
         <div key={n.turnId} className="flex flex-col gap-1 rounded-lg bg-slate-100 p-4 text-base text-slate-700" data-testid="interruption-note">
-          <span>{t(n.line !== null ? "result.interrupted" : "result.interruptedNoReply", lang)}</span>
+          <span>{t(n.line !== null ? "result.interrupted" : "result.interruptedNoReply", lang, {}, wording)}</span>
           {n.line !== null ? <span className="text-slate-900">{n.line}</span> : null}
           <span className="text-sm">{t("result.notScored", lang)}</span>
           {n.line !== null ? (

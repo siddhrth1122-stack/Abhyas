@@ -6,7 +6,7 @@ import { isVercel } from "@/lib/server/env";
 
 export const metadata: Metadata = {
   title: "Abhyaas",
-  description: "Voice practice for hotel front-desk staff.",
+  description: "Voice practice for customer-facing staff of small businesses.",
 };
 
 // Vercel Web Analytics, page views only, on the live link only (spec 5.10, AC-52, architecture R2-14.1). Setup from

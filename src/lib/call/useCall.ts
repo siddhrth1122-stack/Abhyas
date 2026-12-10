@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { postJson } from "../client/api";
+import { postJson, withBiz } from "../client/api";
 import { logEvent } from "../client/log";
 import type { Lang, Persona, Situation, Turn, TtsRole } from "../types";
 import { createRecognizer, type Recognizer, type RecognizerLang } from "../voice/recognizer";
@@ -94,7 +94,7 @@ export async function premiumTranscript(
     const form = new FormData();
     form.append("audio", audio, audio.type.includes("ogg") ? "turn.ogg" : "turn.webm");
     form.append("lang", lang);
-    const res = await fetchImpl("/api/stt", { method: "POST", body: form, signal: ctrl.signal });
+    const res = await fetchImpl(withBiz("/api/stt"), { method: "POST", body: form, signal: ctrl.signal });
     if (!res.ok) return null;
     const body = (await res.json()) as { text?: unknown; confidence?: unknown; source?: unknown };
     // An empty premium transcript does not replace the browser one.

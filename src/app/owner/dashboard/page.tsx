@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { DashboardTable, type DashboardRow } from "@/components/DashboardTable";
 import { FullScreenNotice } from "@/components/FullScreenNotice";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
+import { NavLink } from "@/components/NavLink";
+import { withBiz } from "@/lib/client/api";
 import { t } from "@/lib/copy";
 import { useLang } from "@/lib/lang";
 
@@ -20,7 +21,7 @@ export default function DashboardPage() {
 
   const fetchRows = useCallback(() => {
     setLoad({ status: "loading" });
-    fetch("/api/dashboard")
+    fetch(withBiz("/api/dashboard"))
       .then((res) => (res.ok ? (res.json() as Promise<{ rows: DashboardRow[] }>) : Promise.reject(new Error("dashboard"))))
       .then((body) => setLoad({ status: "ok", rows: body.rows }))
       .catch(() => setLoad({ status: "error" }));
@@ -34,9 +35,7 @@ export default function DashboardPage() {
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <Link href="/owner" className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
-        {t("common.back", lang)}
-      </Link>
+      <NavLink href="/owner">{t("common.back", lang)}</NavLink>
       <h1 className="text-2xl font-semibold">{t("dash.title", lang)}</h1>
       {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" && load.rows.length === 0 ? <p className="text-base">{t("dash.empty", lang)}</p> : null}
@@ -46,7 +45,7 @@ export default function DashboardPage() {
         <FullScreenNotice
           notice={{ kind: "error", message: "error.load", onRetry: fetchRows }}
           lang={lang}
-          onBack={() => router.push("/owner")}
+          onBack={() => router.push(withBiz("/owner"))}
         />
       ) : null}
     </main>

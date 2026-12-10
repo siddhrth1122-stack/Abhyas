@@ -1,18 +1,21 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { BigButton } from "@/components/BigButton";
 import { FullScreenNotice } from "@/components/FullScreenNotice";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
+import { NavLink } from "@/components/NavLink";
 import { PersonaCard } from "@/components/PersonaCard";
 import { SituationCard } from "@/components/SituationCard";
+import { withBiz } from "@/lib/client/api";
+import { buildUrl } from "@/lib/client/authApi";
+import { resolveStaff, staffUrl } from "@/lib/client/staffContext";
 import { t } from "@/lib/copy";
 import { isLang, useLang } from "@/lib/lang";
 import { needsLlm } from "@/lib/needsLlm";
-import type { Difficulty, Persona, Situation, Staff } from "@/lib/types";
+import type { Difficulty, Persona, Situation } from "@/lib/types";
 
 type ListedSituation = Omit<Situation, "personas"> & { personas: (Omit<Persona, "script"> & { scripted: boolean })[] };
 type Load =
@@ -36,24 +39,28 @@ function SituationsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const fetchAll = useCallback(() => {
-    if (!staffId || !isLang(langParam)) {
+    if (!isLang(langParam)) {
       setLoad({ status: "invalid" });
       return;
     }
     setLoad({ status: "loading" });
     const get = <T,>(url: string) =>
-      fetch(url).then((res) => (res.ok ? (res.json() as Promise<T>) : Promise.reject(new Error(url))));
-    Promise.all([get<{ staff: Staff[] }>("/api/staff"), get<{ situations: ListedSituation[] }>("/api/situations")])
-      .then(([staffBody, situBody]) => {
-        if (!staffBody.staff.some((s) => s.id === staffId)) {
-          setLoad({ status: "invalid" });
+      fetch(withBiz(url)).then((res) => (res.ok ? (res.json() as Promise<T>) : Promise.reject(new Error(url))));
+    Promise.all([resolveStaff(staffId), get<{ situations: ListedSituation[] }>("/api/situations")])
+      .then(([who, situBody]) => {
+        if (who.status === "redirect") {
+          router.replace(who.to);
+          return;
+        }
+        if (who.status !== "ok") {
+          setLoad({ status: who.status });
           return;
         }
         // Staff screens list only situations with at least one persona (spec 2.9).
         setLoad({ status: "ok", situations: situBody.situations.filter((s) => s.personas.length > 0) });
       })
       .catch(() => setLoad({ status: "error" }));
-  }, [staffId, langParam]);
+  }, [staffId, langParam, router]);
 
   useEffect(fetchAll, [fetchAll]);
 
@@ -69,12 +76,9 @@ function SituationsPage() {
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <Link
-        href={`/staff/language?staff=${encodeURIComponent(staffId ?? "")}`}
-        className="flex min-h-12 items-center self-start text-base text-slate-900 underline lg:col-span-2"
-      >
+      <NavLink href={buildUrl("/staff/language", { staff: staffId })} className="lg:col-span-2">
         {t("common.back", lang)}
-      </Link>
+      </NavLink>
       {cfg.status === "error" ? (
         // U-1 (final) and PM-17: GET /api/config failed.
         <Banner>
@@ -107,11 +111,7 @@ function SituationsPage() {
                 keyNotSet={owner && (cfg.status === "error" || llmOff)}
                 needsKey={owner && llmOff}
                 onSelect={() =>
-                  router.push(
-                    `/practice?staff=${encodeURIComponent(staffId ?? "")}&lang=${lang}&situation=${encodeURIComponent(
-                      selected?.id ?? "",
-                    )}&persona=${encodeURIComponent(p.id)}`,
-                  )
+                  router.push(staffUrl("/practice", staffId, { lang, situation: selected?.id ?? "", persona: p.id }))
                 }
               />
             );
@@ -127,7 +127,7 @@ function SituationsPage() {
             onRetry: load.status === "invalid" ? () => window.location.reload() : fetchAll,
           }}
           lang={lang}
-          onBack={() => router.push(`/staff/language?staff=${encodeURIComponent(staffId ?? "")}`)}
+          onBack={() => router.push(staffUrl("/staff/language", staffId))}
         />
       ) : null}
     </main>

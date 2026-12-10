@@ -1,33 +1,46 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { FullScreenNotice } from "@/components/FullScreenNotice";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
+import { NavLink } from "@/components/NavLink";
+import { callApi } from "@/lib/client/authApi";
+import { resolveStaff, staffHome, staffUrl, type StaffRef } from "@/lib/client/staffContext";
 import { t } from "@/lib/copy";
 import { LANG_NAMES, LANGS, setLang, useLang } from "@/lib/lang";
-import type { Staff } from "@/lib/types";
 
-// S3 Language (spec 3.3, design S3). `?staff=` must be an id from GET /api/staff (PM-9).
+// S3 Language (spec 3.3, design S3). `?staff=` must be an id from GET /api/staff (PM-9) on the demo path and in Staff
+// mode; a signed-in staff member has no `staff=` (the id comes from the session) and gets `auth.logout` instead of
+// "Peeche" (design.md DD-3).
 function LanguagePage() {
   const lang = useLang();
   const cfg = useConfig();
   const router = useRouter();
   const staffId = useSearchParams().get("staff");
   const [status, setStatus] = useState<"loading" | "invalid" | "ok">("loading");
+  const [staff, setStaff] = useState<StaffRef | null>(null);
 
   useEffect(() => {
-    if (!staffId) {
-      setStatus("invalid");
-      return;
-    }
-    fetch("/api/staff")
-      .then((res) => (res.ok ? (res.json() as Promise<{ staff: Staff[] }>) : Promise.reject(new Error("staff"))))
-      .then((body) => setStatus(body.staff.some((s) => s.id === staffId) ? "ok" : "invalid"))
-      .catch(() => setStatus("invalid"));
-  }, [staffId]);
+    let live = true;
+    void resolveStaff(staffId).then((r) => {
+      if (!live) return;
+      if (r.status === "redirect") router.replace(r.to);
+      else if (r.status === "ok") {
+        setStaff(r.staff);
+        setStatus("ok");
+      } else setStatus("invalid");
+    });
+    return () => {
+      live = false;
+    };
+  }, [staffId, router]);
+
+  async function logout() {
+    await callApi("POST", "/api/auth/logout");
+    router.replace("/");
+  }
 
   return (
     <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
@@ -35,9 +48,9 @@ function LanguagePage() {
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <Link href="/staff" className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
-        {t("common.back", lang)}
-      </Link>
+      {staff && staff.context !== "staff" ? (
+        <NavLink href={staff.context === "demo" ? "/staff" : "/staff-mode"}>{t("common.back", lang)}</NavLink>
+      ) : null}
       <h1 className="text-2xl font-semibold">{t("lang.title", lang)}</h1>
       {status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
       {status === "ok"
@@ -48,16 +61,21 @@ function LanguagePage() {
               checked={choice === lang}
               onClick={() => {
                 setLang(choice);
-                router.push(`/staff/situations?staff=${encodeURIComponent(staffId ?? "")}&lang=${choice}`);
+                router.push(staffUrl("/staff/situations", staffId, { lang: choice }));
               }}
             />
           ))
         : null}
+      {status === "ok" && staffId === null ? (
+        <button type="button" onClick={() => void logout()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+          {t("auth.logout", lang)}
+        </button>
+      ) : null}
       {status === "invalid" ? (
         <FullScreenNotice
           notice={{ kind: "error", message: "error.load", onRetry: () => window.location.reload() }}
           lang={lang}
-          onBack={() => router.push("/staff")}
+          onBack={() => router.push(staff ? staffHome(staff) : "/")}
         />
       ) : null}
     </main>

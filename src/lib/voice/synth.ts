@@ -1,3 +1,4 @@
+import { withBiz } from "../client/api";
 import { logEvent } from "../client/log";
 import type { Line, TtsRole } from "../types";
 import { installSimFeed, simSetRole } from "./simFeed";
@@ -151,7 +152,7 @@ export async function fetchTts(body: TtsRequest, signal: AbortSignal, fetchImpl:
   signal.addEventListener("abort", onAbort);
   const timer = setTimeout(() => ctrl.abort(), TTS_CLIENT_TIMEOUT_MS);
   try {
-    const res = await fetchImpl("/api/tts", {
+    const res = await fetchImpl(withBiz("/api/tts"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

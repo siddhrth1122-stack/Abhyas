@@ -1,0 +1,91 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { Banner } from "@/components/Banner";
+import { BigButton } from "@/components/BigButton";
+import { FullScreenNotice } from "@/components/FullScreenNotice";
+import { PageShell } from "@/components/PageShell";
+import { callApi, pageUrl, type Me } from "@/lib/client/authApi";
+import { t } from "@/lib/copy";
+import { missingVoiceSupport, type Missing } from "@/lib/voice/support";
+
+type Load = { status: "loading" } | { status: "error" } | { status: "ok"; name: string; city: string | null };
+
+// D1 Demo business start (design.md R2-1): round-1 S1 for one demo business. An unknown or missing id gives N4.
+function DemoStart() {
+  const router = useRouter();
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [missing, setMissing] = useState<Missing[]>([]);
+  const [showN1, setShowN1] = useState(false);
+
+  useEffect(() => setMissing(missingVoiceSupport()), []);
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).get("biz")) {
+      setLoad({ status: "error" });
+      return;
+    }
+    let live = true;
+    void Promise.all([
+      callApi<Me>("GET", "/api/me"),
+      callApi<{ businesses: { id: string; city: string }[] }>("GET", "/api/demo-businesses"),
+    ]).then(([me, list]) => {
+      if (!live) return;
+      if (!me.ok || !me.data || !me.data.business.isDemo) {
+        setLoad({ status: "error" });
+        return;
+      }
+      const city = list.data?.businesses.find((b) => b.id === me.data?.business.id)?.city ?? null;
+      setLoad({ status: "ok", name: me.data.business.name, city });
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  function onStaff() {
+    if (missingVoiceSupport().length > 0) setShowN1(true);
+    else router.push(pageUrl("/staff"));
+  }
+
+  return (
+    <PageShell back={{ href: "/" }} languageSwitch>
+      {(lang) => (
+        <>
+          {missing.length > 0 ? <Banner>{t("unsupported.banner", lang)}</Banner> : null}
+          <h1 className="text-3xl font-semibold">{t("app.name", lang)}</h1>
+          {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+          {load.status === "ok" ? (
+            <>
+              <h2 className="text-xl font-semibold" data-testid="demo-heading">
+                {load.city ? `${load.name}, ${load.city}` : load.name}
+              </h2>
+              <p className="text-base">{t("app.tagline", lang)}</p>
+              <BigButton label={t("start.owner", lang)} subtitle={t("start.ownerSub", lang)} onClick={() => router.push(pageUrl("/owner"))} />
+              <BigButton label={t("start.staff", lang)} subtitle={t("start.staffSub", lang)} onClick={onStaff} />
+            </>
+          ) : null}
+          {load.status === "error" ? (
+            <FullScreenNotice
+              notice={{ kind: "error", message: "error.load", onRetry: () => window.location.reload() }}
+              lang={lang}
+              onBack={() => router.push("/")}
+            />
+          ) : null}
+          {showN1 ? (
+            <FullScreenNotice notice={{ kind: "unsupported", missing: missingVoiceSupport() }} lang={lang} onBack={() => setShowN1(false)} />
+          ) : null}
+        </>
+      )}
+    </PageShell>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <DemoStart />
+    </Suspense>
+  );
+}

@@ -11,19 +11,23 @@ import { CoachPanel } from "@/components/CoachPanel";
 import { FullScreenNotice, type Notice } from "@/components/FullScreenNotice";
 import { MicIndicator } from "@/components/MicIndicator";
 import { type ClientConfig, ModeBadge } from "@/components/ModeBadge";
+import { NavLink } from "@/components/NavLink";
 import { PausedOverlay } from "@/components/PausedOverlay";
 import { PushToTalkButton } from "@/components/PushToTalkButton";
 import { Scorecard, ShareButton, lineOf } from "@/components/Scorecard";
 import { type CallState, callMsAt, canUndo } from "@/lib/call/callMachine";
 import { type EndedCall, useCall } from "@/lib/call/useCall";
-import { saveAttempt } from "@/lib/client/api";
+import { saveAttempt, withBiz } from "@/lib/client/api";
+import { buildUrl, callApi } from "@/lib/client/authApi";
+import { resolveStaff, staffHome, staffUrl, type StaffRef } from "@/lib/client/staffContext";
 import { logEvent } from "@/lib/client/log";
 import { t } from "@/lib/copy";
 import { type Command, matchCommand } from "@/lib/detection/commands";
 import { buildFeedback } from "@/lib/feedback/build";
 import { isLang } from "@/lib/lang";
 import { countedTurns, scoreAttempt } from "@/lib/scoring/score";
-import type { Difficulty, Lang, Line, Persona, Result, Situation, Staff } from "@/lib/types";
+import type { Difficulty, Lang, Line, Persona, Result, Situation, Usage } from "@/lib/types";
+import { usageBlockedText } from "@/lib/usageText";
 import { checkMicPermission, createRecognizer, type Recognizer, type RecognizerLang } from "@/lib/voice/recognizer";
 import { missingVoiceSupport, isSecure } from "@/lib/voice/support";
 import { cancel as cancelSpeech, onNoHindiVoice, setPremiumTts, speak, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
@@ -42,7 +46,10 @@ type Load =
   | { status: "loading" }
   | { status: "invalid" } // PM-9
   | { status: "error" } // PM-7
-  | { status: "ok"; situation: Situation; persona: Persona; config: ClientConfig; staffName: string };
+  | { status: "ok"; situation: Situation; persona: Persona; config: ClientConfig; staff: StaffRef };
+
+// POST /api/calls/start (S5 Start, design.md R2-3, AC-36): `blocked` is the 409 `minutes_used_up` answer.
+type StartOutcome = { status: "ok" } | { status: "blocked"; usage: Usage } | { status: "failed" };
 
 // D-4: briefing and scorecard listen in hi-IN for Hindi and Hinglish, en-IN for English.
 const uiRecLang = (lang: Lang): RecognizerLang => (lang === "en" ? "en-IN" : "hi-IN");
@@ -165,38 +172,51 @@ function PracticeInner({ restart }: { restart: () => void }) {
   const [noHindiOn, setNoHindiOn] = useState<Phase | null>(null);
 
   const fetchAll = useCallback(() => {
-    if (!staffId || !isLang(langParam) || !situationId || !personaId) {
+    if (!isLang(langParam) || !situationId || !personaId) {
       setLoad({ status: "invalid" });
       return;
     }
     setLoad({ status: "loading" });
-    const get = <T,>(url: string) => fetch(url).then((res) => (res.ok ? (res.json() as Promise<T>) : Promise.reject(res.status)));
+    const get = <T,>(url: string) => fetch(withBiz(url)).then((res) => (res.ok ? (res.json() as Promise<T>) : Promise.reject(res.status)));
     Promise.all([
-      get<{ staff: Staff[] }>("/api/staff"),
+      resolveStaff(staffId),
       get<{ situation: Situation }>(`/api/situations/${encodeURIComponent(situationId)}`),
       get<ClientConfig>("/api/config"),
     ])
-      .then(([staffBody, situBody, config]) => {
+      .then(([who, situBody, config]) => {
+        if (who.status === "redirect") {
+          router.replace(who.to);
+          return;
+        }
         const persona = situBody.situation.personas.find((p) => p.id === personaId);
-        const staff = staffBody.staff.find((s) => s.id === staffId);
-        if (!staff || !persona) {
-          setLoad({ status: "invalid" });
+        if (who.status !== "ok" || !persona) {
+          setLoad({ status: who.status === "error" ? "error" : "invalid" });
           return;
         }
         setPremiumTts(config.features.premiumTts ? (config.tts.provider as "sarvam" | "elevenlabs") : null); // T16
-        setLoad({ status: "ok", situation: situBody.situation, persona, config, staffName: staff.name });
+        setLoad({ status: "ok", situation: situBody.situation, persona, config, staff: who.staff });
       })
       .catch((e) => setLoad({ status: e === 404 ? "invalid" : "error" }));
-  }, [staffId, langParam, situationId, personaId]);
+  }, [staffId, langParam, situationId, personaId, router]);
 
   useEffect(fetchAll, [fetchAll]);
 
   // PM-13: voice.noHindi shows on the screen where the first fallback speech happens.
   useEffect(() => onNoHindiVoice(() => setNoHindiOn(phaseRef.current)), []);
 
-  const s4Url = `/staff/situations?staff=${encodeURIComponent(staffId ?? "")}&lang=${lang}`;
-  const practiceUrl = (pid: string) =>
-    `/practice?staff=${encodeURIComponent(staffId ?? "")}&lang=${lang}&situation=${encodeURIComponent(situationId ?? "")}&persona=${encodeURIComponent(pid)}`;
+  const s4Url = staffUrl("/staff/situations", staffId, { lang });
+  const practiceUrl = (pid: string) => staffUrl("/practice", staffId, { lang, situation: situationId, persona: pid });
+
+  // S5 Start: the server refuses a new call at 100% of the month's minutes (AD-R2-10, AC-36).
+  const startCall = async (staff: StaffRef, situation: Situation, persona: Persona): Promise<StartOutcome> => {
+    const r = await callApi<{ usage?: Usage }>("POST", "/api/calls/start", { staffId: staff.id, situationId: situation.id, personaId: persona.id });
+    if (r.ok) return { status: "ok" };
+    if (r.code === "minutes_used_up" && r.data?.usage) return { status: "blocked", usage: r.data.usage };
+    if (r.status === 401) router.replace("/login?ended=1");
+    else if (r.code === "consent_required") router.replace(buildUrl("/consent", { staff: staffId }));
+    else if (r.status === 403 && staff.context === "staffMode") router.replace("/staff-mode");
+    return { status: "failed" };
+  };
 
   const header = (
     <header className="flex items-start justify-between gap-4">
@@ -209,9 +229,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
     return (
       <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state="idle">
         {header}
-        <Link href={s4Url} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
-          {t("common.back", lang)}
-        </Link>
+        <NavLink href={buildUrl("/staff/situations", { staff: staffId, lang })}>{t("common.back", lang)}</NavLink>
         {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
         {load.status === "invalid" || load.status === "error" ? (
           <FullScreenNotice
@@ -224,7 +242,7 @@ function PracticeInner({ restart }: { restart: () => void }) {
     );
   }
 
-  const { situation, persona, config, staffName } = load;
+  const { situation, persona, config, staff } = load;
   const noHindiBanner = (p: Phase) => (noHindiOn === p ? <Banner>{t("voice.noHindi", lang)}</Banner> : null);
 
   if (phase === "briefing") {
@@ -236,7 +254,11 @@ function PracticeInner({ restart }: { restart: () => void }) {
         persona={persona}
         banner={noHindiBanner("briefing")}
         onBack={() => router.push(s4Url)}
-        onStart={() => setPhase("call")}
+        onStart={async () => {
+          const out = await startCall(staff, situation, persona);
+          if (out.status === "ok") setPhase("call");
+          return out;
+        }}
       />
     );
   }
@@ -266,8 +288,9 @@ function PracticeInner({ restart }: { restart: () => void }) {
     <ResultScreen
       header={header}
       lang={lang}
-      staffId={staffId!}
-      staffName={staffName}
+      staffId={staff.id}
+      staffName={staff.name}
+      home={staffHome(staff)}
       situation={situation}
       persona={persona}
       mode={config.mode}
@@ -287,16 +310,25 @@ function PracticeInner({ restart }: { restart: () => void }) {
 type ScreenProps = { header: React.ReactNode; lang: Lang; situation: Situation; persona: Persona };
 
 // S5 Briefing.
-function Briefing({ header, lang, situation, persona, banner, onBack, onStart }: ScreenProps & { banner: React.ReactNode; onBack: () => void; onStart: () => void }) {
+function Briefing({ header, lang, situation, persona, banner, onBack, onStart }: ScreenProps & { banner: React.ReactNode; onBack: () => void; onStart: () => Promise<StartOutcome> }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [headphones, setHeadphones] = useState(false);
   const [ready, setReady] = useState(false); // voice checks passed and the briefing has started
+  const [blocked, setBlocked] = useState<Usage | null>(null); // 409 minutes_used_up: Start stays off until the screen is left
   const started = useRef(false);
   const go = () => {
     if (started.current) return;
     started.current = true;
     voice.stopAll();
-    onStart();
+    void onStart().then((out) => {
+      if (out.status === "ok") return;
+      voice.setVs("idle"); // stay on S5, state idle (design.md R2-3)
+      if (out.status === "blocked") setBlocked(out.usage);
+      else {
+        started.current = false; // a failed request can be tried again
+        setNotice({ kind: "error", message: "error.generic", onRetry: () => setNotice(null) });
+      }
+    });
   };
   const voice = useCommandVoice(uiRecLang(lang), ["start"], go, (kind) =>
     setNotice(kind === "mic" ? { kind: "mic", onRetry: retry } : { kind: "error", message: kind === "network" ? "error.network" : "error.generic", onRetry: retry }),
@@ -340,6 +372,7 @@ function Briefing({ header, lang, situation, persona, banner, onBack, onStart }:
       <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
         {t("common.back", lang)}
       </button>
+      {blocked ? <Banner>{usageBlockedText(blocked, lang)}</Banner> : null}
       {banner}
       <h1 className="text-2xl font-semibold">{t("briefing.title", lang)}</h1>
       <p className="text-base font-semibold" data-testid="briefing-guest">
@@ -366,7 +399,7 @@ function Briefing({ header, lang, situation, persona, banner, onBack, onStart }:
         <MicIndicator on={voice.micOn} lang={lang} />
         {status ? <span className="text-base" data-testid="status">{t(status, lang)}</span> : null}
       </div>
-      <BigButton label={t("briefing.start", lang)} onClick={go} />
+      <BigButton label={t("briefing.start", lang)} onClick={go} disabled={blocked !== null} />
       {ready && voice.vs === "idle" ? (
         <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800">
           {t("common.micOn", lang)}
@@ -516,6 +549,7 @@ function ResultScreen({
   lang,
   staffId,
   staffName,
+  home,
   situation,
   persona,
   mode,
@@ -527,6 +561,7 @@ function ResultScreen({
 }: ScreenProps & {
   staffId: string;
   staffName: string;
+  home: string;
   mode: "demo" | "keyed";
   call: EndedCall;
   banner: React.ReactNode;
@@ -633,7 +668,7 @@ function ResultScreen({
       <BigButton label={t("result.retry", lang)} onClick={() => tap("retry")} />
       <BigButton label={t("result.next", lang)} onClick={() => tap("next")} />
       {saved !== null ? <ShareButton staffName={staffName} situation={situation} persona={persona} result={saved.result} lang={lang} /> : null}
-      <Link href="/" onClick={() => voice.stopAll()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+      <Link href={home} onClick={() => voice.stopAll()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
         {t("result.home", lang)}
       </Link>
       {voice.vs === "idle" ? (

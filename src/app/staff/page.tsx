@@ -1,10 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import { NavLink } from "@/components/NavLink";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
+import { pageUrl } from "@/lib/client/authApi";
+import { withBiz } from "@/lib/client/api";
 import { t } from "@/lib/copy";
 import { useLang } from "@/lib/lang";
 import type { Staff } from "@/lib/types";
@@ -20,7 +22,7 @@ export default function StaffPage() {
 
   const fetchStaff = useCallback(() => {
     setLoad({ status: "loading" });
-    fetch("/api/staff")
+    fetch(withBiz("/api/staff"))
       .then((res) => (res.ok ? (res.json() as Promise<{ staff: Staff[] }>) : Promise.reject(new Error("staff"))))
       .then((body) => setLoad({ status: "ok", staff: body.staff }))
       .catch(() => setLoad({ status: "error" }));
@@ -34,9 +36,7 @@ export default function StaffPage() {
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <Link href="/" className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
-        {t("common.back", lang)}
-      </Link>
+      <NavLink href="/demo">{t("common.back", lang)}</NavLink>
       <h1 className="text-2xl font-semibold">{t("staff.title", lang)}</h1>
       <p className="text-base">{t("staff.subtitle", lang)}</p>
       {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
@@ -51,7 +51,7 @@ export default function StaffPage() {
             <BigButton
               key={s.id}
               label={s.name}
-              onClick={() => router.push(`/staff/language?staff=${encodeURIComponent(s.id)}`)}
+              onClick={() => router.push(pageUrl("/staff/language", { staff: s.id }))}
             />
           ))
         : null}

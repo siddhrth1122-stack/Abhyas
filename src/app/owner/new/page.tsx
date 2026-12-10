@@ -10,7 +10,7 @@ import { MicIndicator } from "@/components/MicIndicator";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { OwnerChecklist } from "@/components/OwnerChecklist";
 import { OwnerPersonaPicker } from "@/components/OwnerPersonaPicker";
-import { postJson } from "@/lib/client/api";
+import { postJson, withBiz } from "@/lib/client/api";
 import { COPY, type CopyEntry, type CopyKey, t } from "@/lib/copy";
 import { type Command, matchCommand } from "@/lib/detection/commands";
 import { containsKeyword, tokens } from "@/lib/detection/normalize";
@@ -55,7 +55,7 @@ async function patchJson<T>(url: string, body: unknown, timeoutMs = 10000): Prom
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
+    const res = await fetch(withBiz(url), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -413,7 +413,7 @@ export default function NewSituationPage() {
 
   const back = () => {
     stopAll(); // PM-4; any request still running is ignored (PM-3)
-    router.push("/owner");
+    router.push(withBiz("/owner"));
   };
 
   // PM-15: `owner.speakAgain` cancels the speech and opens the mic at once; disabled while listening.

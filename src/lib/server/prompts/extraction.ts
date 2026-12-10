@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import type { Draft, Lang, Text3 } from "../../types";
+import { TYPE_LABELS, wordingFor } from "../../businessTypes";
+import type { BusinessType, Draft, Lang, Text3 } from "../../types";
 
 // Flow 1 extraction prompt, user message and response schema `situation_draft` (spec 5.3), the mapping from
 // the snake_case output to the 2.5 types, the read-back texts (4.13 steps 4 and 5) and the Draft check used by
@@ -20,6 +21,35 @@ If a previous draft and a correction are given, apply only the correction and li
 If the transcript does not describe a guest situation, set "unclear" to true and return empty lists.
 Never include anything about accent, pronunciation, grammar or fluency.
 Return JSON only, matching the schema.`;
+
+// Business type in the owner flow and guest prompts (spec 5.1, AC-30; architecture R2-23.4). Hotel, or no
+// business given, keeps the round-1 prompts; every other type gets the customer prompts with this rule line.
+export type PromptBusiness = { type: BusinessType; customTypeName: string | null };
+
+export const CUSTOMER_WORDING_RULE = `Wording: call the other person "customer" (Hindi ग्राहक) and the place "business" (Hindi बिज़नेस) in every text. Never use the words "guest", "Guest", "hotel", "Hotel", "मेहमान", "गेस्ट" or "होटल".`;
+
+// The type label (English) or, for Custom, the name the owner typed.
+export function businessTypeName(b: PromptBusiness): string {
+  return b.type === "custom" && b.customTypeName ? b.customTypeName : TYPE_LABELS[b.type].en;
+}
+
+function customerExtractionSystem(typeName: string): string {
+  return `You turn a business owner's spoken instructions into a training situation for customer-facing staff at a small Indian business. Business type: ${typeName}.
+The owner speaks Hindi, Hinglish or English; the transcript may mix Devanagari and Roman script and may contain recognition errors.
+Extract only what the owner said. Do not invent rules, times or facts.
+- facts: things staff should know (for example the time an order is ready). Up to 5.
+- actions: things staff must do or say. 1 to 6. Merge duplicates. If the owner gives more than 6, keep the 6 most important and keep the owner's order.
+- banned: exact phrases staff must never say. 0 to 5.
+For every action and banned phrase, give keyword lists that a simple matcher can find in a staff member's speech: common Roman spellings and Devanagari forms, including English words written in Devanagari (for example "sorry", "maaf kijiye", "सॉरी", "माफ़ कीजिए"). 3 to 15 keywords each, lower case, no punctuation.
+Write every text in three versions: hi (Hindi, Devanagari), hinglish (Hinglish, Roman), hinglish_devanagari (the Hinglish text in Devanagari), en (simple English).
+praise is a short phrase for doing the action well, like "Sorry achha bola". miss is a short phrase for not doing it, like "time nahi bataya". suggested_line is one line the staff member could say to the customer.
+briefing: 2 or 3 short sentences that tell staff what the customer wants and the key fact, ending with "Taiyaar ho toh 'shuru karo' boliye." in hinglish and the matching sentence in the other versions.
+If a previous draft and a correction are given, apply only the correction and list each change in "changes" as a short sentence in the three versions. Otherwise "changes" is empty.
+If the transcript does not describe a customer situation, set "unclear" to true and return empty lists.
+${CUSTOMER_WORDING_RULE}
+Never include anything about accent, pronunciation, grammar or fluency.
+Return JSON only, matching the schema.`;
+}
 
 export const T3_DEF = {
   type: "object",
@@ -90,12 +120,15 @@ export function buildExtractionPrompt(input: {
   transcript: string;
   previousDraft: Draft | null;
   correction: string | null;
+  business?: PromptBusiness;
 }): { system: string; user: string; schemaName: string; schema: object } {
   const user = `Owner language: ${input.lang}
 Transcript: ${input.transcript}
 Previous draft: ${input.previousDraft ? JSON.stringify(input.previousDraft) : "none"}
 Correction: ${input.correction ?? "none"}`;
-  return { system: EXTRACTION_SYSTEM, user, schemaName: "situation_draft", schema: situationDraftSchema };
+  const b = input.business;
+  const system = b && wordingFor(b.type) === "customer" ? customerExtractionSystem(businessTypeName(b)) : EXTRACTION_SYSTEM;
+  return { system, user, schemaName: "situation_draft", schema: situationDraftSchema };
 }
 
 // zod for the 2.5 shapes (requests) -------------------------------------------------------------------------

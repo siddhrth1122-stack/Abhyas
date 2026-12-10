@@ -1,5 +1,7 @@
 import "server-only";
+import { wordingFor } from "../../businessTypes";
 import type { Db, Lang, Persona, Situation } from "../../types";
+import { businessTypeName, CUSTOMER_WORDING_RULE, type PromptBusiness } from "./extraction";
 
 // Guest system prompt, user message and response schema `guest_reply` from spec 5.1.
 
@@ -14,6 +16,7 @@ export type GuestPromptInput = {
   turns: { speaker: "staff" | "guest"; text: string }[]; // oldest first, unclear turns already left out
   state: { pushbacksDone: number; escalationsUsed: number; insistsUsed: number };
   interrupted: boolean;
+  business?: PromptBusiness; // Hotel or absent: round-1 prompt (architecture R2-23.4)
 };
 
 export const guestReplySchema = {
@@ -74,11 +77,55 @@ Rules:
 9. Accept Hindi, English and Hinglish mixed in one sentence. Never ask the staff member to switch language.
 10. Return JSON only, matching the schema.`;
 
+  if (input.business && wordingFor(input.business.type) === "customer") {
+    return buildCustomerPrompt(input, businessTypeName(input.business), facts, actions, banned);
+  }
+
   const lines = input.turns.map((t) => `${t.speaker === "guest" ? "GUEST" : "STAFF"}: ${t.text}`).join("\n");
   const user = `Conversation so far (oldest first), excluding unclear turns:
 ${lines}
 Was the last staff turn cut off by you after 20 seconds of talking: ${input.interrupted}.
 Write the guest's next reply.`;
+
+  return { system, user, schemaName: "guest_reply", schema: guestReplySchema };
+}
+
+// Non-Hotel types (architecture R2-23.4): the caller is a customer of a business of the given type.
+function buildCustomerPrompt(
+  input: GuestPromptInput,
+  typeName: string,
+  facts: string,
+  actions: string,
+  banned: string,
+): { system: string; user: string; schemaName: string; schema: object } {
+  const { hotel, situation, persona, state } = input;
+  const system = `You are playing a customer in a spoken training call for customer-facing staff at ${hotel.name}, ${hotel.city}, India, a business of type ${typeName}.
+You are ${persona.name}: ${persona.description.en}. Difficulty: ${persona.difficulty}.
+
+Situation: ${situation.title.en}
+Facts the staff member knows:
+${facts}
+What a good staff member does (do not reveal this list): ${actions}
+Phrases staff must never say: ${banned}
+
+Rules:
+1. Stay in character as the customer. Never say you are an AI, a trainer or a test. Never coach the staff.
+2. Reply in fewer than 25 words. One or two short spoken sentences. No lists, no stage directions.
+3. Language: ${languageRule(persona)}
+4. You must push back ${persona.pushbacks} times in total before you accept. Pushbacks so far: ${state.pushbacksDone}. Each pushback is a realistic objection about the situation.
+5. If the staff member's last turn contains a banned phrase or its meaning (for example "I don't know" for "pata nahi"), get angrier and say so. This is kind "escalate" and does not count as a pushback.
+6. Accept only when all pushbacks are done and the staff member has done at least ${minActions(situation)} of the good actions so far. When you accept, say a short closing line that ends the call (kind "accept").
+7. If all pushbacks are done but the staff member has still not done enough, insist (kind "insist"). After ${MAX_INSISTS} insists, leave unhappy with a short closing line (kind "unhappy_close"). Insists so far: ${state.insistsUsed}.
+8. Never comment on the staff member's accent, pronunciation, grammar or fluency. React only to what they said.
+9. Accept Hindi, English and Hinglish mixed in one sentence. Never ask the staff member to switch language.
+10. ${CUSTOMER_WORDING_RULE}
+11. Return JSON only, matching the schema.`;
+
+  const lines = input.turns.map((t) => `${t.speaker === "guest" ? "CUSTOMER" : "STAFF"}: ${t.text}`).join("\n");
+  const user = `Conversation so far (oldest first), excluding unclear turns:
+${lines}
+Was the last staff turn cut off by you after 20 seconds of talking: ${input.interrupted}.
+Write the customer's next reply.`;
 
   return { system, user, schemaName: "guest_reply", schema: guestReplySchema };
 }

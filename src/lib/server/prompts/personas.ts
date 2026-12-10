@@ -2,7 +2,8 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Difficulty, Draft, Persona, PersonaDraft } from "../../types";
-import { T3_DEF, Text3Schema } from "./extraction";
+import { wordingFor } from "../../businessTypes";
+import { businessTypeName, CUSTOMER_WORDING_RULE, type PromptBusiness, T3_DEF, Text3Schema } from "./extraction";
 
 // Flow 1 persona generation prompt, user message and response schema `personas` (spec 5.4), the server checks
 // and the fields the server fills when personas are kept (2.9 PersonaDraft, 4.2 generated persona voices).
@@ -14,6 +15,18 @@ The opening line is what the guest says first, under 25 words, in the guest's la
 Descriptions are under 8 words in three versions.
 Never include anything about accent, pronunciation, grammar or fluency.
 Return JSON only, matching the schema.`;
+
+// Non-Hotel types (spec 5.1, AC-30; architecture R2-23.4).
+function customerPersonasSystem(typeName: string): string {
+  return `Create three customer personas for a spoken training call for customer-facing staff at a small Indian business (business type: ${typeName}), one Easy, one Medium and one Hard, for the situation below.
+Easy: polite, accepts after 1 objection. Medium: stressed, accepts after 2. Hard: impatient, accepts after 3.
+Use realistic Indian or foreign customer names with a title where natural (for example "Mr. Verma", "Mrs. Khan", "John"). Vary gender and language: at least one speaks Hindi or Hinglish, and at most one is English only.
+The opening line is what the customer says first, under 25 words, in the customer's language, in Roman script plus Devanagari (Devanagari null for English).
+Descriptions are under 8 words in three versions.
+${CUSTOMER_WORDING_RULE}
+Never include anything about accent, pronunciation, grammar or fluency.
+Return JSON only, matching the schema.`;
+}
 
 export const personasSchema = {
   type: "object",
@@ -45,7 +58,10 @@ export const personasSchema = {
 } as const;
 
 // User message: the draft's title, facts and action labels in English (5.4).
-export function buildPersonasPrompt(draft: Draft): { system: string; user: string; schemaName: string; schema: object } {
+export function buildPersonasPrompt(
+  draft: Draft,
+  business?: PromptBusiness,
+): { system: string; user: string; schemaName: string; schema: object } {
   const facts = draft.facts.length > 0 ? draft.facts.map((f) => `- ${f.en}`).join("\n") : "- none";
   const actions = draft.actions.map((a) => `- ${a.label.en}`).join("\n");
   const user = `Situation: ${draft.title.en}
@@ -53,7 +69,8 @@ Facts:
 ${facts}
 Staff must:
 ${actions}`;
-  return { system: PERSONAS_SYSTEM, user, schemaName: "personas", schema: personasSchema };
+  const system = business && wordingFor(business.type) === "customer" ? customerPersonasSystem(businessTypeName(business)) : PERSONAS_SYSTEM;
+  return { system, user, schemaName: "personas", schema: personasSchema };
 }
 
 export const ORDER: Difficulty[] = ["easy", "medium", "hard"];

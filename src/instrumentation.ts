@@ -33,4 +33,18 @@ export async function register() {
     }
   };
   void startDatabase();
+  // Docker ticker (architecture R2-11, AD-R2-15): Vercel uses Vercel Cron instead. Every 60 seconds; runJob runs each
+  // job at most once per IST day. Errors are logged by runJob or the db_error line below and retried on the next tick.
+  const { isVercel } = await import("./lib/server/env");
+  if (!isVercel()) {
+    const { tick } = await import("./lib/server/jobs/runJob");
+    const { now } = await import("./lib/server/clock");
+    const runTick = () => {
+      tick(now()).catch((err: unknown) => {
+        const code = (err as { code?: unknown } | null)?.code;
+        log("error", "db_error", { operation: "job_tick", code: typeof code === "string" ? code : "unknown" });
+      });
+    };
+    setInterval(runTick, 60_000).unref();
+  }
 }

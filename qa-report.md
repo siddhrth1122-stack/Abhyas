@@ -143,3 +143,95 @@ Nothing found. Every API route maps to architecture R2-8.2/R2-8.3. The schema in
 1. B-1 (blocker): make the Origin check in `src/lib/server/http.ts:51-58` compare against the host the browser used (the `Host`, or `X-Forwarded-Host` behind a proxy), not `request.url`. Add a regression test for the standalone runtime case. Then re-run the B-1 reproduction above, `npm test`, `npm run test:sim`, and the Docker demo-setup checks for AC-1, AC-2, AC-26 and AC-62 on a machine with Docker.
 2. M-1 (major): give the sim or an integration test a run against `node .next/standalone/server.js` with `HOSTNAME=0.0.0.0`, so the shipped runtime is covered.
 3. Minor, at the developer's discretion with PM approval: m-1 to m-5.
+
+## Round 2
+
+Date: 10 December 2026. Commit verified: `8d6832a` on `claude/inspiring-pascal-9q38l0` (= `ready-for-live`). Scope: the fix diff `git diff 5676f42..8d6832a` (B-1, M-1, m-2, m-4), the criteria B-1 affected, and the full test runs. Round 1 above is unchanged.
+
+### Verdict: FAIL
+
+B-1 is fixed and verified in Docker. The demo setup now works end to end in Chromium (AC-1, AC-2, AC-26, AC-62). The verdict is still FAIL because of one major issue: `npm run test:sim` exits 1, so AC-61 fails (M-2 below). M-2 also happens at `5676f42`, so 8d6832a did not cause it. Round 1 got 30 of 30 in a single run and did not catch it.
+
+Counts (66 criteria): PASS 50, FAIL 2 (AC-57, AC-61, both from M-2 only), DEFERRED 12, NOT TESTABLE HERE 2.
+
+### Commands
+
+| Check | Result |
+|---|---|
+| `npx vitest run` | 60 files, 770 tests passed (93.8 s) |
+| `npx tsc --noEmit` | exit 0. `tsconfig.tsbuildinfo` was reverted afterwards |
+| `npx next build` | exit 0, no warnings or errors |
+| `npm run test:standalone` | 1 passed, exit 0 (`sim/standalone.spec.ts:6`) |
+| `npm run test:sim` | 29 passed, 1 failed (SIM-6 "onend 1,500 ms early"), exit 1, 14.9 min. See M-2 |
+| Docker | `dockerd` started. `docker compose up --build` ran from a clean `git archive 8d6832a`. A clean archive was needed because the build context of the working folder is over 19 GB: it includes local `.claude/worktrees/*/node_modules`, see n-2. The repo `Dockerfile` failed at `npm ci` with `SELF_SIGNED_CERT_IN_CHAIN`, because the sandbox egress proxy CA is not trusted inside the container. I therefore built with a scratch-only `Dockerfile.qa`. It differs only in the `deps` stage (proxy CA via `NODE_EXTRA_CA_CERTS`, proxy build args, `network: host`). The `build` and `run` stages are byte-identical to the repo `Dockerfile`, so the runtime is the shipped one (`node server.js`, `HOSTNAME=0.0.0.0`). Afterwards I ran `docker compose down -v`, removed the image and stopped `dockerd` by PID |
+| Repo state after all runs | `git status --short` is empty |
+
+### B-1 re-verification: FIXED
+
+`src/lib/server/http.ts:60` now compares the Origin host with the `Host` header, and uses `request.url` only if `Host` is missing.
+
+- Docker (compose, port 3000, `POST /api/auth/logout`, body `{}`):
+  - Origin `http://localhost:3000` gives 401: the request gets past the Origin check, and the session check refuses it.
+  - Origin `http://127.0.0.1:3000` with Host `localhost:3000` gives 403.
+  - Origin `http://evil.example` gives 403. Origin `http://0.0.0.0:3000` gives 403. Origin `null` gives 403.
+  - No Origin gives 401, the same as before the fix.
+  - `X-Forwarded-Host: evil.example` with Origin evil gives 403, so `X-Forwarded-Host` is not trusted.
+- Chromium against Docker, `fetch('/api/auth/signup/start')` from the page:
+  - At `http://localhost:3000`: 200 `{"ok":true,"demoCode":...}`.
+  - At `http://127.0.0.1:3000`: 200. In round 1, `next start` refused this with 403.
+- CSRF assessment: protection is not weakened for browsers.
+  - A cross-site page cannot set `Host`. The browser sets `Host` from the URL it requests, and `Origin` from the page, so a cross-site POST still has Origin different from Host and gets 403.
+  - Missing-Origin behaviour is unchanged.
+  - Only a non-browser client can make the two headers match (`Host: evil.example` with Origin evil gives 401 above). That is not CSRF, because such a client could simply omit Origin.
+  - Informational: a DNS-rebinding page (attacker domain resolved to the server) would now pass the check (Origin equals Host). Under `next start` the old code would have refused it. On Vercel the result is the same as before. It gains nothing: session cookies are scoped to the real host (`src/lib/server/auth/cookies.ts:26`, HttpOnly, SameSite=Lax), so no session is sent. No action needed.
+- Regression test: `tests/origin.test.ts` builds a request with URL host `0.0.0.0:3000` and Origin/Host `localhost:3000`, and expects 200. The old code would return 403 here, so the test guards B-1. It also covers the cross-site case (403) and the missing-Origin case (200).
+
+### Status changes
+
+| AC | Round 1 | Round 2 | Evidence |
+|---|---|---|---|
+| AC-1 | NOT TESTABLE HERE | PASS | Compose started 2 containers (db healthy, app) with no error lines in the app log. GET / 200. `/api/health` `{"status":"ok","db":"ok"}`. `/api/config` `"storage":"postgres"`, `"otpMode":"demo"` |
+| AC-2 | FAIL | PASS | First start logs `demo_seeded` with the 7 businesses. 3 restaurant attempts were saved from Chromium (`att_8b7a9e670656e89f`, `att_e9ca9242d34039aa`, `att_cc625f4038dbd1bb`). After `docker compose down` (no `-v`, volume kept) and `up -d`, all 3 are still listed, and there is no second `demo_seeded` |
+| AC-26 | FAIL | PASS | In Docker, Chromium: the 3 restaurant persona runs of `sim/types.spec.ts` (Anna en, Mrs. Srivastava hi, Kabir hinglish) passed. Each reached the scorecard and saved exactly one attempt. The image has no sim build flag, so the app's own `src/lib/voice/simFeed.ts`, bundled with esbuild, was injected through `page.addInitScript` (scratch only). The other 5 types passed in `npm run test:sim` |
+| AC-57 | FAIL | FAIL | The Docker path now works (practice call saved, dashboard: see AC-26 and AC-62). Still FAIL only because R1 AC-75 (SIM-6 "onend 1,500 ms early") fails intermittently (M-2) |
+| AC-61 | PASS | FAIL | `npm run test:sim` exit 1 (M-2) |
+| AC-62 | FAIL | PASS | In Docker, Chromium (same injection as AC-26): the "AC-62 sign up, add staff, keyless call in Staff mode, dashboard" test passed. It covers on-screen demo code, staff added, call in Staff mode, PIN exit, and the dashboard row with the staff name and situation |
+| AC-34 | PASS | PASS | m-2 resolved: `tests/flow1.test.ts:330` asserts 0 `usage_ledger` rows after owner extract, save and personas PATCH |
+
+Round 1 findings: B-1 fixed. M-1 fixed (`npm run test:standalone` runs `node .next/standalone/server.js` with `HOSTNAME=0.0.0.0` at `localhost:3101`, and it would have caught B-1). m-2 fixed. m-4 fixed (`Db` removed from `src/lib/types.ts`, and `seed.ts` now relies on inference; tsc passes). m-1, m-3, m-5 and m-6 are unchanged, as intended.
+
+### New findings
+
+**Major**
+
+**M-2 SIM-6 "onend 1,500 ms early" fails intermittently, so `npm run test:sim` exits 1 (AC-61, AC-57 via R1 AC-75). It is not caused by 8d6832a.**
+- Failure: `sim/sim.spec.ts:166`, `expect(list.length, "one new attempt").toBe(before + 1)`. Two results seen: "Expected: 9, Received: 8" in the full run, and "Expected: 10, Received: 8" in the repeats.
+- The call itself completed. The page snapshot shows the scorecard, 100/100 Pass, and the server log has `attempt_saved` for that run (`att_5fb065f598df8e12`, 22:04:43.666Z).
+- Failing runs take 25.9 s against about 27.7 s for passing runs. So the test reads `GET /api/attempts?biz=hotel-kesar` early, close to the save.
+- Unexplained: the count read was lower than `before`. With `?biz=` the context is always demo (`src/lib/server/auth/context.ts:44-47`), and nothing deletes attempts outside `src/lib/server/jobs/demoReset.ts`. A read during the save transaction on the multiplexed single-session PGlite socket server (`sim/run.mjs`) is a possible cause. I have not confirmed it.
+- Product impact not shown: in Docker/Postgres every "+1 attempt" check passed (AC-26 runs).
+
+Reproduction:
+1. `PATH=/opt/node24/bin:$PATH npm run test:sim -- -g "SIM-6 Chrome quirk: onend" --repeat-each 4`
+2. Result: repetition 3 fails with "Expected: 10, Received: 8". This happened in 2 of 2 invocations. The full `npm run test:sim` also failed it, once, as its 2nd test, while a Docker build was running. In total there were 3 failures in 11 repetitions.
+3. Same result on `5676f42`: a clean `git archive 5676f42` with `--repeat-each 6` failed repetition 3 the same way, so the problem predates the fix.
+
+**Minor / informational**
+- **n-1** README gained a line for `npm run test:standalone` (`README.md:205`). It was not requested, but it documents the requested M-1 check. Harmless.
+- **n-2** Informational: `.dockerignore` excludes only the root `node_modules` and `.next`, not `.claude`. In this working folder the local agent worktrees (`.claude/worktrees/*`, git-excluded via `.git/info/exclude`) made the build context larger than 19 GB. A fresh clone does not have them, so users are not affected.
+
+### Fix diff review
+
+The diff touches only what the four fixes need:
+- `src/lib/server/http.ts`: 1 line changed and a comment.
+- `tests/origin.test.ts`: new.
+- `playwright.standalone.config.ts`, `sim/standalone.mjs`, `sim/standalone.spec.ts`, `package.json` (`test:standalone` script): new or added for M-1.
+- `src/lib/types.ts`, `src/lib/seed/seed.ts`: for m-4.
+- `tests/flow1.test.ts`: for m-2.
+- `README.md`: one line (n-1).
+
+There are no other source changes and no regressions: 770 unit tests, tsc, build and standalone all pass, and M-2 reproduces on the pre-fix commit. `sim/standalone.mjs` copies `.next/static` and `public` into `.next/standalone` (build output only, git-ignored).
+
+### Issues a developer must fix (round 2)
+
+1. M-2 (major): make SIM-6 "onend 1,500 ms early" pass reliably. Find out why the attempt count read right after the scorecard can be lower than before the call: check the PGlite multiplexer in `sim/run.mjs`, and the timing of the scorecard against the save. Re-run with `npm run test:sim -- -g "SIM-6 Chrome quirk: onend" --repeat-each 6`, then the full `npm run test:sim`.

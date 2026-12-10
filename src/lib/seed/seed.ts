@@ -1,4 +1,4 @@
-import type { Db, Persona, Situation } from "../types";
+import type { Persona, Situation } from "../types";
 import {
   apologiseKeywords,
   exactTimeKeywords,
@@ -198,7 +198,7 @@ const earlyCheckin: Situation = {
   createdAt: "2026-11-28T00:00:00.000Z",
 };
 
-export const seedDb: Db = {
+export const seedDb = {
   version: 1,
   hotel: { id: "hotel-kesar", name: "Hotel Kesar", city: "Jaipur" },
   staff: [
@@ -210,6 +210,6 @@ export const seedDb: Db = {
 };
 
 // A fresh deep copy, so callers never change the module constant.
-export function createSeedDb(): Db {
+export function createSeedDb() {
   return structuredClone(seedDb);
 }

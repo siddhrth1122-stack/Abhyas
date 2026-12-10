@@ -121,14 +121,6 @@ export type Attempt = {
   customerLang?: CustomerLang | null; // Round 2 (spec 5.9); optional until every route sets it
 };
 
-export type Db = {
-  version: 1;
-  hotel: { id: string; name: string; city: string };
-  staff: Staff[];
-  situations: Situation[];
-  attempts: Attempt[];
-};
-
 // Flow 1 (spec 2.9)
 export type Draft = Omit<Situation, "id" | "personas" | "source" | "createdAt">;
 export type PersonaDraft = Omit<Persona, "id" | "script" | "pushbacks" | "interruptAfterSec" | "voice">;

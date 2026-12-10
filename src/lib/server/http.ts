@@ -48,12 +48,16 @@ export function clientIp(request: Request): string {
 }
 
 // Non-GET requests with an Origin header whose host differs from the request host are refused.
+// The request host is the `Host` header (the host the browser used), not `request.url`: the standalone server the
+// Dockerfile runs builds `request.url` from its bind address (`HOSTNAME=0.0.0.0`) (QA B-1). On Vercel, `host` is
+// the domain as accessed by the client and `x-forwarded-host` is identical to it
+// (https://vercel.com/docs/headers/request-headers), so `X-Forwarded-Host` is not needed.
 function originAllowed(request: Request): boolean {
   if (request.method === "GET" || request.method === "HEAD") return true;
   const origin = request.headers.get("origin");
   if (origin === null) return true;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    return new URL(origin).host === (request.headers.get("host") ?? new URL(request.url).host);
   } catch {
     return false;
   }

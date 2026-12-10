@@ -202,6 +202,7 @@ npm install
 npm run dev        # http://localhost:3000
 npm test           # unit tests
 npm run test:sim   # simulated user tests in headless Chromium
+npm run test:standalone  # one browser POST against the Docker runtime (node .next/standalone/server.js, HOSTNAME=0.0.0.0)
 npm run build
 ```
 

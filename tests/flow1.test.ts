@@ -327,6 +327,13 @@ describe("PATCH /api/situations/:id (AD-3) and the staff list", () => {
     expect(situation.personas.map((p) => p.name)).toEqual(["Mr. Rao"]);
   });
 
+  it("AC-34: owner situation creation (extract, save, personas, keep) counts 0 minutes", async () => {
+    const { id, personas } = await savedOwnerSituation();
+    expect((await situationPatch(req({ personas }, "PATCH"), ctx(id))).status).toBe(200);
+    const rows = await db.sql.query<{ n: number; minutes: number }>("select count(*)::int as n, coalesce(sum(minutes), 0)::int as minutes from usage_ledger");
+    expect(rows[0]).toEqual({ n: 0, minutes: 0 });
+  });
+
   it("rejects a second PATCH, the seed situation, two of one difficulty and an empty list with 400; unknown id 404", async () => {
     const { id, personas } = await savedOwnerSituation();
     expect((await situationPatch(req({ personas: [personas[0], personas[0]] }, "PATCH"), ctx(id))).status).toBe(400);

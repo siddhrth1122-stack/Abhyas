@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "test:sim": "node sim/run.mjs"
+    "test:sim": "node sim/run.mjs",
+    "test:standalone": "node sim/run.mjs --config playwright.standalone.config.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "11.25.0",

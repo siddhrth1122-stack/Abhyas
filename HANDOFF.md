@@ -4,7 +4,7 @@ You are continuing an in-progress build in the GitHub repo `siddhrth1122-stack/A
 
 ## Branches (read carefully)
 
-- Start from `ready-for-live` at commit `3bdf184`. It has every package merged so far; 754 tests pass and `tsc` is clean.
+- Start from the latest `ready-for-live` (commit `46be9de`, which adds this brief). It has every package merged so far; 754 tests pass and `tsc` is clean.
 - Create the branch `ready-for-live-2` from it, and push all your work there only.
 - Never push to `main`, `ready-for-live` or `claude/inspiring-pascal-9q38l0`.
 - Do not open a pull request.

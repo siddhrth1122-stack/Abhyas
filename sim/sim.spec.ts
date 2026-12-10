@@ -19,7 +19,7 @@ type Attempt = {
 const SITUATION = { hi: "जल्दी चेक-इन, कमरा तैयार नहीं", hinglish: "Early check-in, room ready nahi", en: "Early check-in, room not ready" };
 
 async function attempts(page: Page): Promise<Attempt[]> {
-  const r = await page.request.get("/api/attempts");
+  const r = await page.request.get("/api/attempts?biz=hotel-kesar");
   expect(r.ok()).toBe(true);
   return (await r.json()).attempts as Attempt[];
 }
@@ -147,11 +147,13 @@ async function gapCheck(page: Page, clicks: number[] = []) {
   }
 }
 
-// Taps for name, language, situation and persona (4.15).
+// Taps for the demo business (A1, D1 with biz=hotel-kesar), name, language, situation and persona (4.15, AC-61).
 async function openBriefing(page: Page, p: SimPersona) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Staff/ }).click();
-  await page.getByRole("button", { name: p.staff, exact: true }).click();
+  await page.getByRole("button", { name: /Hotel Kesar/ }).click();
+  await page.waitForURL(/\/demo\?biz=hotel-kesar/);
+  await page.getByRole("button", { name: /^Staff/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^${p.staff}`) }).click();
   await page.getByRole("button", { name: p.langButton, exact: true }).click();
   await page.getByRole("button", { name: SITUATION[p.lang] }).click();
   await page.getByRole("button", { name: new RegExp(p.persona.replace(".", "\\.")) }).click();
@@ -488,19 +490,19 @@ test("AC-A7 owner keeps Easy and Medium only", async ({ page }) => {
     const body = await res.json();
     await route.fulfill({ response: res, json: { ...body, features: { ...body.features, ownerFlow: true } } });
   });
-  const seed = (await (await page.request.get("/api/situations/sit-early-checkin")).json()).situation;
+  const seed = (await (await page.request.get("/api/situations/sit-early-checkin?biz=hotel-kesar")).json()).situation;
   const { id: _id, personas: seedPersonas, source: _source, createdAt: _createdAt, ...draft } = seed;
   const personas = (seedPersonas as Record<string, unknown>[]).map((p) => {
     const { id: _pid, script: _s, pushbacks: _pb, interruptAfterSec: _i, voice: _v, ...rest } = p;
     return rest;
   });
   expect(personas.map((p) => p.difficulty).sort()).toEqual(["easy", "hard", "medium"]);
-  await page.route("**/api/owner/extract", (route) =>
+  await page.route("**/api/owner/extract*", (route) =>
     route.fulfill({ json: { draft, readBack: { text: "Theek hai?", tts: "ठीक है?" }, changes: [], unclear: false } }),
   );
-  await page.route("**/api/owner/personas", (route) => route.fulfill({ json: { personas } }));
+  await page.route("**/api/owner/personas*", (route) => route.fulfill({ json: { personas } }));
 
-  await page.goto("/owner/new");
+  await page.goto("/owner/new?biz=hotel-kesar");
   await waitVs(page, "listening");
   await say(page, "Early check-in, kamra taiyaar nahi");
   await waitNotListening(page, 20_000);
@@ -523,6 +525,6 @@ test("AC-A7 owner keeps Easy and Medium only", async ({ page }) => {
   await expect(page.getByText(t("owner.saved", "hinglish"))).toBeVisible({ timeout: 10_000 });
 
   const id = decodeURIComponent(new URL(res.url()).pathname.split("/").pop()!);
-  const saved = (await (await page.request.get(`/api/situations/${encodeURIComponent(id)}`)).json()).situation;
+  const saved = (await (await page.request.get(`/api/situations/${encodeURIComponent(id)}?biz=hotel-kesar`)).json()).situation;
   expect(saved.personas.map((p: { difficulty: string }) => p.difficulty)).toEqual(["easy", "medium"]);
 });

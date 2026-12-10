@@ -116,6 +116,7 @@ function SituationsPage() {
               />
             );
           })}
+          <NavLink href={buildUrl("/progress", { staff: staffId })}>{t("progress.mine", lang)}</NavLink>
           </div>
         </>
       ) : null}

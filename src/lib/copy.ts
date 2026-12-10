@@ -235,6 +235,18 @@ export const COPY = {
   "plan.starterSub": { hinglish: "₹5,000/month, 500 minutes per month, ₹8/min above plan", hi: "₹5,000/month, 500 minutes per month, ₹8/min above plan", en: "₹5,000/month, 500 minutes per month, ₹8/min above plan" },
   "plan.growth": { hinglish: "Growth", hi: "Growth", en: "Growth" },
   "plan.growthSub": { hinglish: "₹10,000/month, 1,000 minutes per month, ₹8/min above plan", hi: "₹10,000/month, 1,000 minutes per month, ₹8/min above plan", en: "₹10,000/month, 1,000 minutes per month, ₹8/min above plan" },
+  // WP-J: design.md R2-5 (progress and certificate).
+  "progress.title": { hinglish: "Haftawar progress", hi: "साप्ताहिक प्रगति", en: "Weekly progress" },
+  "progress.mine": { hinglish: "Meri progress", hi: "मेरी प्रगति", en: "My progress" },
+  "progress.week": { hinglish: "{date} wala hafta", hi: "{date} वाला हफ़्ता", en: "Week of {date}" },
+  "cert.view": { hinglish: "Certificate dekhiye", hi: "प्रमाणपत्र देखिए", en: "View certificate" },
+  "cert.notYet": { hinglish: "Certificate ke liye har starter situation mein ek baar 60 ya zyada laaiye. {done} / {total} ho gaye.", hi: "प्रमाणपत्र के लिए हर स्टार्टर स्थिति में एक बार 60 या ज़्यादा लाइए। {done} / {total} हो गए।", en: "To earn the certificate, score 60 or more once in every starter situation. {done} of {total} done." },
+  "cert.heading": { hinglish: "Training certificate", hi: "प्रशिक्षण प्रमाणपत्र", en: "Training certificate" },
+  "cert.business": { hinglish: "{business} ({type})", hi: "{business} ({type})", en: "{business} ({type})" },
+  "cert.date": { hinglish: "Tareekh: {date}", hi: "तारीख: {date}", en: "Date: {date}" },
+  "cert.passed": { hinglish: "Pass ki gayi situations:", hi: "पास की गई स्थितियाँ:", en: "Situations passed:" },
+  "cert.share": { hinglish: "Share kijiye", hi: "शेयर कीजिए", en: "Share" },
+  "cert.download": { hinglish: "Download kijiye", hi: "डाउनलोड कीजिए", en: "Download" },
 } satisfies Record<string, CopyEntry>;
 
 export type CopyKey = keyof typeof COPY;

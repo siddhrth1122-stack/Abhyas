@@ -131,6 +131,7 @@ export default function OwnerPage() {
           </>
         ) : null}
         <NavLink href="/owner/dashboard">{t("owner.dashboard", lang)}</NavLink>
+        <NavLink href="/progress">{t("progress.title", lang)}</NavLink>
         {business && !demo ? <NavLink href="/owner/settings">{t("owner.settings", lang)}</NavLink> : null}
       </div>
       {load.status === "error" ? (

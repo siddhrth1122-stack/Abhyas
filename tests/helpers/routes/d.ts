@@ -1,7 +1,6 @@
 import type { RouteEntry } from "../routes";
 
-// WP-D routes (architecture R2-20, R2-7.6; assumptions.md D-7). PATCH /api/business/plan is added when that route is
-// built (it needs WP-F's usage, C-3).
+// WP-D routes (architecture R2-20, R2-7.6; assumptions.md D-7).
 
 const OWNER_ONLY = { demo: "no", owner: "yes", staffMode: "no", staff: "no" } as const;
 
@@ -33,5 +32,12 @@ export const routes: RouteEntry[] = [
     contexts: OWNER_ONLY,
     valid: { body: { confirmName: "<business name>" } },
     invalid: { body: { confirmName: 42 } },
+  },
+  {
+    file: "src/app/api/business/plan/route.ts",
+    method: "PATCH",
+    contexts: OWNER_ONLY,
+    valid: { body: { plan: "starter" } },
+    invalid: { body: { plan: "gold" } },
   },
 ];

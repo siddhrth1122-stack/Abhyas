@@ -70,7 +70,7 @@ export function buildGuestPrompt(input: GuestPromptInput): { system: string; use
   const actions = situation.actions.map((a) => a.label.en).join("; ");
   const banned = situation.banned.length > 0 ? situation.banned.map((b) => `"${b.phrase.roman}" / "${b.phrase.deva}"`).join("; ") : "none";
 
-  const system = `You are playing a hotel guest in a spoken training call for front-desk staff at ${hotel.name}, ${hotel.city}, India.
+  const system = `You are playing a hotel guest in a spoken training call for front-desk staff at ${hotel.name}${hotel.city ? `, ${hotel.city}` : ""}, India.
 You are ${persona.name}: ${persona.description.en}. Difficulty: ${persona.difficulty}.
 
 Situation: ${situation.title.en}
@@ -113,7 +113,7 @@ function buildCustomerPrompt(
   banned: string,
 ): { system: string; user: string; schemaName: string; schema: object } {
   const { hotel, situation, persona, state } = input;
-  const system = `You are playing a customer in a spoken training call for customer-facing staff at ${hotel.name}, ${hotel.city}, India, a business of type ${typeName}.
+  const system = `You are playing a customer in a spoken training call for customer-facing staff at ${hotel.name}${hotel.city ? `, ${hotel.city}` : ""}, India, a business of type ${typeName}.
 You are ${persona.name}: ${persona.description.en}. Difficulty: ${persona.difficulty}.
 
 Situation: ${situation.title.en}

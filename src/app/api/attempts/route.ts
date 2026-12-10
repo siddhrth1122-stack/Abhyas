@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { wordingFor } from "@/lib/businessTypes";
 import { isMetered, istMonth, minutesFor } from "@/lib/metering";
 import { isOwnStaff } from "@/lib/server/auth/context";
 import { now as clockNow } from "@/lib/server/clock";
@@ -83,7 +84,7 @@ export const POST = route(
       log("warn", "rate_limited", { kind: "ai" });
       llm = null;
     }
-    const scored = await scoreOnServer(input.turns, situation, input.lang, llm, input.customerLang ?? null);
+    const scored = await scoreOnServer(input.turns, situation, input.lang, llm, input.customerLang ?? null, wordingFor(ctx.business.type));
     const attempt: Attempt = {
       id: `att_${randomBytes(8).toString("hex")}`,
       ...input,

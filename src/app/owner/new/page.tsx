@@ -11,7 +11,9 @@ import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { OwnerChecklist } from "@/components/OwnerChecklist";
 import { OwnerPersonaPicker } from "@/components/OwnerPersonaPicker";
 import { postJson, withBiz } from "@/lib/client/api";
-import { COPY, type CopyEntry, type CopyKey, t } from "@/lib/copy";
+import type { Wording } from "@/lib/businessTypes";
+import { useBusiness } from "@/lib/client/business";
+import { type CopyEntry, type CopyKey, copyEntry, t } from "@/lib/copy";
 import { type Command, matchCommand } from "@/lib/detection/commands";
 import { containsKeyword, tokens } from "@/lib/detection/normalize";
 import { useLang } from "@/lib/lang";
@@ -35,11 +37,11 @@ type Listen = "describe" | "confirm" | "personas" | null;
 type ExtractResponse = { draft: Draft; readBack: { text: string; tts: string }; changes: Text3[]; unclear: boolean };
 
 // A spoken copy key (3.5): Hinglish uses its Devanagari form for a Hindi voice.
-function spoken(key: CopyKey, lang: Lang): Line {
-  const entry: CopyEntry = COPY[key];
-  if (lang === "hinglish") return { roman: t(key, lang), deva: entry.hinglishDeva ?? null };
-  if (lang === "hi") return { roman: t(key, lang), deva: t(key, lang) };
-  return { roman: t(key, lang), deva: null };
+function spoken(key: CopyKey, lang: Lang, wording: Wording = "hotel"): Line {
+  const entry: CopyEntry = copyEntry(key, wording);
+  if (lang === "hinglish") return { roman: t(key, lang, {}, wording), deva: entry.hinglishDeva ?? null };
+  if (lang === "hi") return { roman: t(key, lang, {}, wording), deva: t(key, lang, {}, wording) };
+  return { roman: t(key, lang, {}, wording), deva: null };
 }
 
 // Design 1.3: support, secure context, mic permission, in this order.
@@ -84,6 +86,7 @@ function pickPersonas(text: string, personas: PersonaDraft[]): PersonaDraft[] | 
 
 export default function NewSituationPage() {
   const lang = useLang();
+  const { wording } = useBusiness(); // WP-W: "hotel" until /api/me answers
   const cfg = useConfig();
   const router = useRouter();
   const recLang = lang === "en" ? "en-IN" : "hi-IN"; // D-4
@@ -305,7 +308,7 @@ export default function NewSituationPage() {
     setPhase("personasThinking");
     const my = stopAll();
     setVs("thinking");
-    setStatus(t("owner.personasThinking", lang));
+    setStatus(t("owner.personasThinking", lang, {}, wording));
     try {
       const res = await postJson<{ situation: Situation }>("/api/situations", { draft: draftRef.current });
       if (my !== token.current) return;
@@ -321,7 +324,7 @@ export default function NewSituationPage() {
     setPhase("personasThinking");
     const my = stopAll();
     setVs("thinking");
-    setStatus(t("owner.personasThinking", lang));
+    setStatus(t("owner.personasThinking", lang, {}, wording));
     let res: { personas: PersonaDraft[] };
     try {
       res = await postJson<{ personas: PersonaDraft[] }>("/api/owner/personas", { draft: draftRef.current }, FLOW1_CLIENT_TIMEOUT_MS);
@@ -333,11 +336,11 @@ export default function NewSituationPage() {
     personasRef.current = res.personas;
     setPersonas(res.personas);
     setPhase("personas");
-    if (await say(spoken("owner.personasPrompt", lang), "speaking", t("owner.personasPrompt", lang))) listenPersonas();
+    if (await say(spoken("owner.personasPrompt", lang, wording), "speaking", t("owner.personasPrompt", lang, {}, wording))) listenPersonas();
   }
 
   function listenPersonas() {
-    setStatus(t("owner.personasPrompt", lang));
+    setStatus(t("owner.personasPrompt", lang, {}, wording));
     startListening("personas");
   }
 

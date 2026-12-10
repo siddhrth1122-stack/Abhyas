@@ -96,3 +96,38 @@ export async function createBusinessWithOwner(
   await copyStarterPack(tx, businessId, input.type, at);
   return { business: mapBusiness(b), user: mapUser(u) };
 }
+
+// Plan change (spec 5.5, AC-33; WP-D). Only for non-demo businesses (demo businesses have no plan); returns the
+// updated business, or null when there is no such non-demo business.
+export async function changePlan(businessId: string, plan: PlanKey, sql?: Sql): Promise<Business | null> {
+  const db = sql ?? (await getSql());
+  const rows = await db.query<BusinessRow>(
+    "update businesses set plan = $2 where id = $1 and not is_demo returning *",
+    [businessId, plan],
+  );
+  return rows[0] ? mapBusiness(rows[0]) : null;
+}
+
+// Business deletion (spec 5.11, AC-22, architecture R2-7.7; WP-D). One transaction: the OTP rows, phone state and
+// signup tickets of every phone of the business's users (removed staff included), its `biz:<id>:` rate-limit hits,
+// then the business row, whose cascade removes users, consents, sessions, situations, personas, attempts,
+// usage_ledger, audit_log and push_subscriptions. Demo businesses are never deleted. Returns false when nothing was
+// deleted.
+export async function deleteBusiness(businessId: string, sql?: Sql): Promise<boolean> {
+  const db = sql ?? (await getSql());
+  return db.tx(async (tx) => {
+    const found = await tx.query<{ id: string }>("select id from businesses where id = $1 and not is_demo for update", [businessId]);
+    if (found.length === 0) return false;
+    const phones = (
+      await tx.query<{ phone: string }>("select distinct phone from users where business_id = $1 and phone is not null", [businessId])
+    ).map((r) => r.phone);
+    await tx.query("delete from otp_challenges where phone = any($1::text[])", [phones]);
+    await tx.query("delete from otp_phone_state where phone = any($1::text[])", [phones]);
+    await tx.query("delete from signup_tickets where phone = any($1::text[])", [phones]);
+    // Prefix compare, not LIKE: business ids contain "_", a LIKE wildcard.
+    const prefix = `biz:${businessId}:`;
+    await tx.query("delete from rate_limit_hits where left(bucket, length($1)) = $1", [prefix]);
+    await tx.query("delete from businesses where id = $1", [businessId]);
+    return true;
+  });
+}

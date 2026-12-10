@@ -11,10 +11,10 @@ import { PersonaCard } from "@/components/PersonaCard";
 import { SituationCard } from "@/components/SituationCard";
 import { t } from "@/lib/copy";
 import { isLang, useLang } from "@/lib/lang";
-import { LLM_SEED_SITUATION_IDS } from "@/lib/seed/llmSeedIds";
+import { needsLlm } from "@/lib/needsLlm";
 import type { Difficulty, Persona, Situation, Staff } from "@/lib/types";
 
-type ListedSituation = Omit<Situation, "personas"> & { personas: Omit<Persona, "script">[] };
+type ListedSituation = Omit<Situation, "personas"> & { personas: (Omit<Persona, "script"> & { scripted: boolean })[] };
 type Load =
   | { status: "loading" }
   | { status: "invalid" } // missing or unknown query parameter (PM-9)
@@ -94,7 +94,7 @@ function SituationsPage() {
           <div className="contents lg:flex lg:flex-col lg:gap-4">
           <h2 className="text-xl font-semibold">{t("persona.title", lang)}</h2>
           {personas.map((p) => {
-            const owner = selected?.source === "owner" || (selected !== undefined && LLM_SEED_SITUATION_IDS.includes(selected.id));
+            const owner = selected !== undefined && needsLlm(selected);
             // PM-16 while loading; U-1 on failure; spec 3.3 S4 when the LLM is inactive.
             const llmOff = cfg.status === "ok" && !cfg.config.llm.active;
             const disabled = owner && (cfg.status !== "ok" || llmOff);

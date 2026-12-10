@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LLM_SEED_SITUATION_IDS } from "../src/lib/seed/llmSeedIds";
+import { needsLlm } from "../src/lib/needsLlm";
 import { seedDb } from "../src/lib/seed/seed";
 import type { Text3 } from "../src/lib/types";
 
@@ -137,9 +137,30 @@ describe("AC-55 seed situations", () => {
     }
   });
 
-  it("LLM_SEED_SITUATION_IDS equals the seed situations whose personas all have script null", () => {
+  it("PM-68: the hotel situations whose personas all have script null are exactly the 6 non-early-checkin ids", () => {
     const scriptless = all.filter((s) => s.personas.every((p) => p.script === null)).map((s) => s.id);
-    expect([...LLM_SEED_SITUATION_IDS]).toEqual(scriptless);
-    expect(LLM_SEED_SITUATION_IDS).not.toContain("sit-early-checkin");
+    expect(scriptless).toEqual(Object.keys(ids));
+    expect(scriptless).not.toContain("sit-early-checkin");
+  });
+});
+
+describe("AC-27 rule part: needsLlm", () => {
+  const listed = (scripted: boolean[]) => ({ personas: scripted.map((x) => ({ scripted: x })) });
+
+  it("is false when at least one persona is scripted", () => {
+    expect(needsLlm(listed([true, true, true]))).toBe(false);
+    expect(needsLlm(listed([true, false]))).toBe(false);
+  });
+
+  it("is true when no persona is scripted", () => {
+    expect(needsLlm(listed([false, false, false]))).toBe(true);
+    expect(needsLlm(listed([]))).toBe(true);
+  });
+
+  it("on the hotel seed, with scripted = script non-null, is true exactly for the 6 non-early-checkin situations", () => {
+    const got = all
+      .filter((s) => needsLlm({ personas: s.personas.map((p) => ({ scripted: p.script !== null })) }))
+      .map((s) => s.id);
+    expect(got).toEqual(Object.keys(ids));
   });
 });

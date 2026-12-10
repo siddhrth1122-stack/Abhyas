@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SESSION_COOKIE } from "@/lib/server/auth/context";
+import { clearSessionCookie } from "@/lib/server/auth/cookies";
 import { deleteBusiness } from "@/lib/server/db/businesses";
 import { HttpError, route } from "@/lib/server/http";
 import { log } from "@/lib/server/log";
@@ -11,12 +11,6 @@ export const dynamic = "force-dynamic";
 // exactly (design.md O6: case and spaces included), else 400. Demo businesses, staff mode and staff get 403.
 
 const body = z.object({ confirmName: z.string() });
-
-// The session cookie cleared with the attributes it was set with (architecture R2-7.4).
-function clearSessionCookie(request: Request): string {
-  const https = new URL(request.url).protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
-  return `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${https ? "; Secure" : ""}`;
-}
 
 export const POST = route(
   async ({ request, ctx, body }) => {

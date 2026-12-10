@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import type { z } from "zod";
 import { getContext, type Context, type PermissionRow } from "./auth/context";
 import { now } from "./clock";
@@ -23,6 +24,21 @@ export class HttpError extends Error {
 
 export function errorResponse(status: number, code: string, message: string, extra: Record<string, unknown> = {}): Response {
   return Response.json({ error: { code, message }, ...extra }, { status });
+}
+
+// Runs a task after the response is sent (Next.js `after()`), so its outcome cannot change the status or the
+// timing (AD-R2-21). Tests swap it for an inline call with setAfterResponseForTests.
+type AfterTask = () => Promise<void>;
+let afterOverride: ((task: AfterTask) => void) | null = null;
+
+export function afterResponse(task: AfterTask): void {
+  if (afterOverride) afterOverride(task);
+  else after(task);
+}
+
+// Tests only; null restores Next.js `after()`.
+export function setAfterResponseForTests(fn: ((task: AfterTask) => void) | null): void {
+  afterOverride = fn;
 }
 
 // First entry of x-forwarded-for, else "unknown" (R2-9.1).

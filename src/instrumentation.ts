@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 // Runs once at server start (spec D-26). Node runtime only.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -47,4 +49,17 @@ export async function register() {
     };
     setInterval(runTick, 60_000).unref();
   }
+  // Sentry (architecture R2-14.2, AD-R2-12): server only, started and imported only when SENTRY_DSN is set.
+  const { sentryDsn } = await import("./lib/server/env");
+  const { startSentry } = await import("./lib/server/sentryScrub");
+  await startSentry(sentryDsn());
 }
+
+// Reports route errors to Sentry when it was started (onRequestError, see sentryScrub.ts for the docs used).
+export const onRequestError: Instrumentation.onRequestError = async (...args) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { sentryDsn } = await import("./lib/server/env");
+  if (sentryDsn() === "") return;
+  const Sentry = await import("@sentry/nextjs");
+  await Sentry.captureRequestError(...args);
+};

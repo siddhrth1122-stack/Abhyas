@@ -17,6 +17,17 @@ if ((process.env.DATABASE_URL ?? "").trim() === "") {
   const { PGlite } = await import("@electric-sql/pglite");
   const { PGLiteSocketServer } = await import("@electric-sql/pglite-socket");
   const db = await PGlite.create();
+  // QA2 M-2: on an empty database the Docker minute ticker (src/instrumentation.ts) runs the daily demo reset about
+  // 60 seconds after the app starts (any time after 03:00 IST), which deletes the demo attempts a running test has
+  // just counted. So apply the app's first migration here and record today's demo-reset as done; runJob then skips
+  // it (claimJobRun, src/lib/server/db/jobs.ts). The app applies any later migrations and seeds the demo as usual.
+  const m0001 = await import("../src/lib/server/db/migrations/0001_init.ts");
+  const { istDate } = await import("../src/lib/time/ist.ts");
+  const at = new Date();
+  await db.exec("create table if not exists schema_migrations (version text primary key, applied_at timestamptz not null)");
+  await db.exec(m0001.sql);
+  await db.query("insert into schema_migrations (version, applied_at) values ($1, $2)", [m0001.version, at]);
+  await db.query("insert into job_runs (job, run_key, started_at, finished_at, status, details) values ('demo-reset', $1, $2, $2, 'ok', null)", [istDate(at), at]);
   const server = new PGLiteSocketServer({ db, port: 0, host: "127.0.0.1", maxConnections: 10 });
   await server.start();
   const port = Number(server.getServerConn().split(":").pop()); // "host:port"; the port is set once started

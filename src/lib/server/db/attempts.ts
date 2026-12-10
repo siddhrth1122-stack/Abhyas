@@ -187,3 +187,47 @@ export async function dashboardStaff(businessId: string, sql?: Sql): Promise<Das
     lastPracticeAt: r.last ? r.last.toISOString() : null,
   }));
 }
+
+// WP-K: one CSV row per attempt of the business with startedAt in the IST date range (inclusive days), removed staff
+// included, ordered by startedAt (architecture R2-8.3, AC-49). `situation` is the English title.
+export type CsvAttemptRow = {
+  staff: string;
+  situation: string;
+  persona: string;
+  score: number;
+  pass: boolean;
+  startedAt: string;
+  durationSec: number;
+};
+
+export async function csvRows(businessId: string, from: string, to: string, sql?: Sql): Promise<CsvAttemptRow[]> {
+  const db = sql ?? (await getSql());
+  const rows = await db.query<{
+    staff: string;
+    situation: string;
+    persona: string;
+    score: number;
+    passed: boolean;
+    started_at: Date;
+    duration_sec: number;
+  }>(
+    `select u.name as staff, s.content -> 'title' ->> 'en' as situation, p.content ->> 'name' as persona,
+            a.score, a.passed, a.started_at, a.duration_sec
+     from attempts a
+     join users u on u.business_id = a.business_id and u.id = a.staff_id
+     join situations s on s.business_id = a.business_id and s.id = a.situation_id
+     join personas p on p.business_id = a.business_id and p.situation_id = a.situation_id and p.id = a.persona_id
+     where a.business_id = $1 and a.started_at >= $2 and a.started_at < $3
+     order by a.started_at, a.id`,
+    [businessId, istTime(from, 0), istTime(addIstDays(to, 1), 0)],
+  );
+  return rows.map((r) => ({
+    staff: r.staff,
+    situation: r.situation,
+    persona: r.persona,
+    score: r.score,
+    pass: r.passed,
+    startedAt: r.started_at.toISOString(),
+    durationSec: r.duration_sec,
+  }));
+}

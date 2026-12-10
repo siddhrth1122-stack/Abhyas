@@ -254,6 +254,18 @@ export const COPY = {
   "remind.on": { hinglish: "Reminder chalu hain.", hi: "रिमाइंडर चालू हैं।", en: "Reminders are on." },
   "remind.denied": { hinglish: "Notification ki permission band hai. Phone settings mein chalu kijiye.", hi: "नोटिफ़िकेशन की अनुमति बंद है। फ़ोन सेटिंग्स में चालू कीजिए।", en: "Notifications are blocked. Turn them on in phone settings." },
   "push.body": { hinglish: "{name}, kuch din se practice nahi hui. Aaj ek chhoti call kar lijiye.", hi: "{name}, कुछ दिनों से अभ्यास नहीं हुआ। आज एक छोटी कॉल कर लीजिए।", en: "{name}, you have not practised for a few days. Try a short call today." },
+  // WP-K: design.md R2-5 (WhatsApp reminder text) and R2-6 (dashboard filters, staff list, export).
+  "wa.remind": { hinglish: "Namaste {name}, Abhyaas par aaj ek practice call kar lijiye. Yahan kholiye: {link}", hi: "नमस्ते {name}, आज अभ्यास पर एक प्रैक्टिस कॉल कर लीजिए। यहाँ खोलिए: {link}", en: "Hello {name}, please do one practice call on Abhyaas today. Open it here: {link}" },
+  "dash.all": { hinglish: "Sab", hi: "सभी", en: "All" },
+  "dash.from": { hinglish: "Se", hi: "से", en: "From" },
+  "dash.to": { hinglish: "Tak", hi: "तक", en: "To" },
+  "dash.staffTitle": { hinglish: "Staff ki aakhri practice", hi: "स्टाफ़ का आखिरी अभ्यास", en: "Staff last practice" },
+  "dash.lastPractice": { hinglish: "Aakhri practice: {date}", hi: "आखिरी अभ्यास: {date}", en: "Last practice: {date}" },
+  "dash.never": { hinglish: "Abhi tak koi practice nahi", hi: "अभी तक कोई अभ्यास नहीं", en: "No practice yet" },
+  "dash.export": { hinglish: "CSV download kijiye", hi: "CSV डाउनलोड कीजिए", en: "Download CSV" },
+  "dash.exportNeedsDates": { hinglish: "CSV ke liye dono tareekh chuniye.", hi: "CSV के लिए दोनों तारीखें चुनिए।", en: "Choose both dates to download the CSV." },
+  "dash.dateOrder": { hinglish: "\"Se\" wali tareekh \"Tak\" ke baad nahi ho sakti.", hi: "\"से\" वाली तारीख \"तक\" के बाद नहीं हो सकती।", en: "The From date cannot be after the To date." },
+  "dash.noMatch": { hinglish: "Is filter mein koi practice nahi.", hi: "इस फ़िल्टर में कोई अभ्यास नहीं।", en: "No practice matches these filters." },
 } satisfies Record<string, CopyEntry>;
 
 export type CopyKey = keyof typeof COPY;

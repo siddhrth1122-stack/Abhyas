@@ -1,0 +1,145 @@
+# Abhyaas Round 2: QA report (round 1 of Round 2 QA)
+
+Date: 10 December 2026. Commit verified: `5676f42` on `claude/inspiring-pascal-9q38l0` (same tree as `ready-for-live`). WP-Q (APK) and WP-R (live setup) are not built and are reported DEFERRED. The round-1 QA report is in `qa-report-round1.md` (not edited).
+
+## Verdict: FAIL
+
+One blocker: in the Docker runtime (the "demo setup" of spec section 11), every browser POST is refused with 403 "Origin not allowed", so no one can sign up, log in or save a practice call in Docker. Everything else that can be checked here passes.
+
+Counts (66 criteria): PASS 47, FAIL 4, DEFERRED 12, NOT TESTABLE HERE 3.
+
+## Environment and commands
+
+| Check | Result |
+|---|---|
+| `npx vitest run` | 59 files, 766 tests passed (101.6 s) |
+| `npx tsc --noEmit` | exit 0. `git status` afterwards showed only `M tsconfig.tsbuildinfo`, which was reverted |
+| `npm run test:sim` | 30 passed (15.3 min), exit 0: SIM-1 to SIM-6, AC-85/87/88, O2, AC-A7, 18 type runs (6 types x 3 personas), AC-62 |
+| `npx next build` | exit 0, no warnings or errors in the output. Run with every secret variable set to `test-secret-123` (AC-20) |
+| Host run | `next start -p 3200` against a file-backed PGlite socket server (Postgres 16 `initdb` could not run: the scratch directory is not reachable by the `postgres` user). I also ran a copy of `.next/standalone` with `node server.js` and `HOSTNAME=0.0.0.0` on port 3300. This is the Dockerfile run command |
+| Docker | `docker info` fails: the daemon is not running. The Docker-only parts are marked NOT TESTABLE HERE, or emulated as described |
+| Repo state after all runs | `git status --short` is empty. Only `tsconfig.tsbuildinfo` was touched by tsc, and it was reverted |
+
+## Findings by severity
+
+### Blocker
+
+**B-1 The Origin check compares against `request.url`, so in Docker every browser POST gets 403.**
+- `src/lib/server/http.ts:51-58` (the comparison is at line 56) checks `new URL(origin).host === new URL(request.url).host`.
+- In the standalone server the Dockerfile runs (`Dockerfile:13` sets `HOSTNAME=0.0.0.0`, `CMD ["node", "server.js"]`), `request.url` has host `0.0.0.0:3000`, whatever the `Host` header says.
+- Chrome sends `Origin: http://localhost:3000` on POST. So signup, login, consent, staff mode, `POST /api/attempts`, `/api/calls/start` and `/api/log` all return `403 {"error":{"code":"forbidden","message":"Origin not allowed."}}`.
+- Under `next start` the same check passes only for `http://localhost:<port>`. It fails for `127.0.0.1` or a LAN IP, for example a phone on the same Wi-Fi.
+- The sim did not catch this because Playwright starts the app with `next start` at `localhost:3100` (`playwright.config.ts`).
+- Architecture R2-8.1 says "differs from the request host", which the implementation does not follow when the server's own URL is not the host the browser used.
+
+Reproduction:
+1. `PATH=/opt/node24/bin:$PATH npx next build`
+2. `cp -r .next/standalone/. /x/ && cp -r .next/static /x/.next/static && cp -r public /x/public`
+3. Start Postgres (or `sim/run.mjs`-style PGlite) and run `cd /x && DATABASE_URL=... NODE_ENV=production PORT=3300 HOSTNAME=0.0.0.0 node server.js`
+4. `curl -s -o /dev/null -w '%{http_code}' -X POST localhost:3300/api/auth/logout -H 'host: localhost:3300' -H 'origin: http://localhost:3300' -H 'content-type: application/json' -d '{}'` returns `403`. With `origin: http://0.0.0.0:3300` it returns `401`, so the check compares against `0.0.0.0`.
+5. In Chromium at `http://localhost:3300/signup`, enter phone 9811111111, an email, tick consent and press "Aage badhiye". `POST /api/auth/signup/start` returns 403 "Origin not allowed." and the screen shows "Dobara koshish karein." A `fetch('/api/attempts?biz=hotel-kesar', {method:'POST', ...})` from the page also returns 403.
+6. Control: the same browser steps against `next start` at `http://localhost:3200` return 200 (`demoCode`) and 400 `bad_request` (the empty body reached validation). Against `http://127.0.0.1:3200` they return 403.
+
+Affects: AC-2, AC-26, AC-62, AC-57 (round-1 Docker path) and, in Docker, every flow behind AC-4, AC-5 and AC-10 to AC-14.
+
+### Major
+
+**M-1 No automated test runs the shipped runtime.** `playwright.config.ts` `webServer.command` is `npm run build && npm run start` (`next start`). Next prints `"next start" does not work with "output: standalone" configuration`. The Dockerfile runs `node server.js`. AC-26 and AC-61 are meant to stand for the demo setup, but they exercise a different server, which is how B-1 got through. Not a criterion by itself. Reported so the fix for B-1 gets a regression check (for example a test of `originAllowed` with `request.url` host `0.0.0.0:3000` and Origin `http://localhost:3000`).
+
+### Minor
+
+- **m-1** With `SENTRY_DSN=test-secret-123` (invalid), the Sentry SDK prints `Invalid Sentry Dsn: test-secret-123` to stdout on start (seen in the server log). This is not part of R1 AC-4/AC-20, but it writes a configured secret value to the log (S-8). It only happens for a malformed DSN. Location: `src/lib/server/sentryScrub.ts:91-97` (init path).
+- **m-2** AC-34 lists "owner situation creation count 0" as a unit test. No test asserts it. The code satisfies it: the only `usage_ledger` insert is in `src/lib/server/db/attempts.ts:89`.
+- **m-3** AC-17: `GET /api/attempts` has a query schema (`src/app/api/attempts/route.ts:123`, `z.object` of optional free strings), but its registry entry has `invalid: null` (`tests/helpers/routes/b.ts:78`). Because the schema accepts any string, no input gives 400.
+- **m-4** D-1 is not fully done. The `Db` type is still in `src/lib/types.ts:124` and used by `src/lib/seed/seed.ts:1,201,213`. Architecture R2-22.2 says WP-B deletes it. There is no functional effect.
+- **m-5** The README API table (`README.md:182-196`) lists only round-1 routes. None of the Round 2 routes are listed.
+- **m-6** Informational: `docker-compose.yml` pins `postgres:17.12-alpine`, while architecture IR2-7 says `postgres:17-alpine` (same major). `Dockerfile:19` still creates `/app/data`, left over from round-1 file storage. The known N2-4 (`.dockerignore` lacks `.env.local`) is still open, as accepted in OQ-40.
+
+### Built but not asked for
+
+Nothing found. Every API route maps to architecture R2-8.2/R2-8.3. The schema in `src/lib/server/db/migrations/0001_init.ts` has exactly the tables and columns of architecture R2-2 (I compared them with a script). No Install Android link and no APK are present.
+
+## Assumptions deviations D-1 to D-11
+
+- D-1 to D-10 are accepted in architecture R2-22.4 (`architecture.md:919-933`).
+- D-1 is carried out except for the leftover `Db` type (m-4). `db.ts`, `storage/*`, `tests/db.test.ts` and `tests/storage.test.ts` are gone.
+- D-2 to D-8 match the file layout: `api/staff/route.ts`; `db/auth.ts`; `db/progress.ts`; `packs/hotel.ts`; `api/demo-businesses`; `tests/helpers/routes/<wp>.ts`; `jobs/demoReset.ts`.
+- D-9 and D-10 match: `tests/copy.test.ts` (OQ-43) and the WP-W wording.
+- D-11 (Sentry v11 `dataCollection` in place of `sendDefaultPii`) is not in the R2-22.4 verdict table. It is recorded as a known note in `HANDOFF.md` and keeps the intent of R2-14.2. Within plan.
+
+## Acceptance criteria
+
+| AC | Status | Evidence |
+|---|---|---|
+| AC-1 | NOT TESTABLE HERE | Docker daemon not running. Host parts pass: GET / 200; `/api/health` `{"status":"ok","db":"ok"}`; `/api/config` `storage:"postgres"`, `auth.otpMode:"demo"`. `docker-compose.yml` defines 2 services (db, app) with named volume `abhyaas-pg` |
+| AC-2 | FAIL | Seed part passes: `tests/foundation.test.ts` "AC-2 seed contents"; on a fresh DB the log shows 7 businesses `demo_seeded`. Restart part (emulated: an attempt was POSTed without an Origin header, then the app and the DB process were restarted on the same data dir) passes: the attempt is still listed and there was no re-seed. In the demo setup, an attempt cannot be saved from the browser (B-1) |
+| AC-3 | PASS | A1 shows "Try a demo", 7 cards (Hotel Kesar, Jaipur ... Mobile Repair Centre, Agra), "Sign up", "Log in". Card tap goes to `/demo?biz=sharma-general-store` with Owner and Staff |
+| AC-4 | PASS | Browser (`next start`): Continue disabled before consent; phone 5123456789 gives "10 digit ka mobile number daaliye jo 6, 7, 8 ya 9 se shuru ho." Full signup (Restaurant, Lite, PIN) opens O1 with the 6 restaurant situations. `tests/auth.test.ts` AC-4/AC-11. In Docker this is broken by B-1 |
+| AC-5 | PASS | Login screen showed "Demo code: NNNNNN"; entering it went to `/owner`. `tests/auth.test.ts` AC-5. In Docker this is broken by B-1 |
+| AC-6 | PASS | `tests/otp.test.ts` "AC-6 OTP rules (fake clock)", `tests/rateLimit.test.ts:155`, `tests/auth.test.ts:408` |
+| AC-7 | DEFERRED | Live Brevo is WP-R. Code and test part passes: `tests/otp.test.ts:231` checks recipient, exact subject and body, no code in response or logs, and that the strict body rejects `email` with 400. Subject and body are in `src/lib/server/auth/otpSender.ts:10-12`; `otp.checkSpam` copy exists |
+| AC-8 | PASS | `tests/auth.test.ts:291`; `src/lib/server/env.ts:45-50` (demo on VERCEL means sign-in off) |
+| AC-9 | PASS | Browser cookie `abhyaas_session`: HttpOnly, SameSite Lax, Path /, expires in 30 days, not Secure on http. `Secure` when https/VERCEL: `src/lib/server/auth/cookies.ts:18-27`. After logout, `/api/me` returned 401. `tests/auth.test.ts:315` |
+| AC-10 | PASS | `tests/auth.test.ts:362` |
+| AC-11 | PASS | `tests/auth.test.ts:105`, `tests/staff.test.ts:92` |
+| AC-12 | PASS | `tests/staff.test.ts:52,107` (401 after removal, attempts kept, audit rows) |
+| AC-13 | PASS | `tests/auth.test.ts:222` (same status and body in email mode; only the registered number with email gets a code) |
+| AC-14 | PASS | `tests/staffMode.test.ts:66`; sim AC-62 (staff-mode consent, PIN exit) |
+| AC-15 | PASS | `tests/scopedRoutes.test.ts:144`, `tests/routeMatrix.test.ts:160` |
+| AC-16 | PASS | `tests/routeMatrix.test.ts:123,131` (generated per registered route; the meta-test enforces that every route is registered) |
+| AC-17 | PASS | `tests/routeMatrix.test.ts:151`. See m-3 |
+| AC-18 | DEFERRED | Host GET / returns CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy: microphone=(self), ...`; `tests/headers.test.ts`. HSTS is added only with VERCEL (`next.config.mjs:27-29`); the live check is WP-R |
+| AC-19 | PASS | `tests/rateLimit.test.ts:28,87`, `tests/attemptsRoute.test.ts:142` |
+| AC-20 | PASS | Built and ran with every provider key and every section-7 secret set to `test-secret-123`: 0 hits in `/api/config`, `.next/static`, `.next/server/app`, and in the HTML of /, /owner, /signup. See m-1 |
+| AC-21 | PASS | `tests/foundation.test.ts:161` (schema), `tests/scopedRoutes.test.ts:230` (STT no fs or db write) |
+| AC-22 | PASS | `tests/businessDelete.test.ts:111`. Host: `POST /api/business/delete?biz=hotel-kesar` returns 403. Demo O1 has no Settings link |
+| AC-23 | PASS | A4 lists exactly Hotel, Restaurant/cafe, Dukaan/retail, Salon aur spa, Clinic aur pharmacy, Gym aur fitness, Custom; `tests/auth.test.ts` signup validation |
+| AC-24 | PASS | `tests/packs/*.test.ts` "AC-24"; a new Restaurant business showed 6 situations, each with 3 personas |
+| AC-25 | PASS | `tests/packs/*.test.ts` "AC-25 scripted situation" |
+| AC-26 | FAIL | `npm run test:sim` 18 type runs plus Hotel SIM-1 to SIM-3 pass under `next start`. In the demo setup (Docker runtime) the attempt save is refused (B-1) |
+| AC-27 | NOT TESTABLE HERE | Keyless part passes: on S4, Swad "Wrong order served" personas show "key not set" and are `[DISABLED]`. The keyed part needs a live LLM key (AC-60) |
+| AC-28 | PASS | `tests/packs/*.test.ts` "AC-28" plus the R1 AC-33 word check |
+| AC-29 | PASS | `tests/packs/clinic.test.ts:208` (referral action in all four texts; medicine, dose and diagnosis term list). Manual grep of `src/lib/seed/packs/clinic.ts`: only "dose" in a code comment |
+| AC-30 | PASS | `tests/typePrompts.test.ts:57,72` |
+| AC-31 | PASS | `tests/scoring.test.ts` (59/60, vectors), `tests/feedback.test.ts` |
+| AC-32 | PASS | `tests/jobs.test.ts:58`; `vercel.json` demo-reset `30 21 * * *` UTC = 03:00 IST |
+| AC-33 | PASS | A4 and O6 show Lite, Starter, Growth with the exact 5.5 texts. No payment step. `tests/minutes.test.ts:146`, `tests/businessPlan.test.ts` |
+| AC-34 | PASS | `tests/metering.test.ts:31` (metered sources, 61 s = 2 and 60 s = 1, 18:29:59/18:30:00 UTC month), `tests/attemptsRoute.test.ts:119`. See m-2 |
+| AC-35 | PASS | `tests/metering.test.ts:74`, `tests/stepOneUi.test.ts:92` |
+| AC-36 | PASS | `tests/minutes.test.ts:134`, `tests/attemptsRoute.test.ts:134` |
+| AC-37 | PASS | `tests/minutes.test.ts:96`. Demo O1 and O3 show "Sab demo milakar, is mahine: 0 / 300 minute" |
+| AC-38 | NOT TESTABLE HERE | Desktop part passes: the CDP `Page.getInstallabilityErrors` list is empty, there are no manifest errors, and the service worker is active (scope /). The manifest has name Abhyaas, standalone, start_url /, icons 192/512. Android install needs a real device |
+| AC-39 | DEFERRED | WP-Q not built (BLOCKED per spec). No keystore, `.jks` or `.apk` in `git ls-files` |
+| AC-40 | PASS | APK deferred: no "Install Android app" text in `src/` or on A1, demo O1 or signed-in O1. README has the iPhone steps (`README.md:47-54`) |
+| AC-41 | PASS | `tests/progress.test.ts:85`. P1 for Hotel demo shows Pooja's best score per IST week |
+| AC-42 | PASS | `tests/certificate.test.ts:16,41` |
+| AC-43 | PASS | `tests/certificate.test.ts:121`. C1 PNG viewed: name, "Hotel Kesar (Hotel)", date, 7 situations passed, in Hinglish; Download button (headless has no file share) |
+| AC-44 | DEFERRED | Demo part passes: Pooja's certificate renders on host; `tests/certificate.test.ts:109`, `tests/foundation.test.ts:168`. The live part is WP-R |
+| AC-45 | DEFERRED | Production keys are WP-R. The test part passes: `tests/reminders.test.ts:116,144,172` (fake clock, language at subscription). With empty VAPID, `/api/config` push `enabled:false`, and `src/components/ReminderBox.tsx:33` hides the box |
+| AC-46 | PASS | `tests/whatsapp.test.ts`; `src/components/WhatsAppButton.tsx:7` |
+| AC-47 | PASS | `tests/dashboard.test.ts:115` |
+| AC-48 | PASS | `tests/dashboard.test.ts:157`. O3 shows the usage line and "Aakhri practice: 10 Dec 2026" / "Abhi tak koi practice nahi" |
+| AC-49 | PASS | `tests/csv.test.ts:44`. Host `/api/export` gives `text/csv; charset=utf-8` with header `staff,situation,persona,score,pass,date,duration_sec` |
+| AC-50 | PASS | Demo S5 briefing shows no Customer language select; `tests/customerLang.test.ts:55` (all three active vs any inactive) |
+| AC-51 | DEFERRED | Mock tests pass (`tests/customerLang.test.ts:83,118,153`). Live Sarvam checks OQ-45 to OQ-47 are WP-R |
+| AC-52 | DEFERRED | Docker part passes: `tests/backup.test.ts:146`; `src/app/layout.tsx:17` renders Analytics only with VERCEL. The live part is WP-R |
+| AC-53 | DEFERRED | Scrub and init tests pass (`tests/sentryScrub.test.ts:34,61`). Live Sentry is WP-R. See m-1 |
+| AC-54 | DEFERRED | `tests/backup.test.ts:64,84` (AES-256-GCM, 7-day delete, restore counts, off without key or token). Private access and prefix-only deletes: `src/lib/server/jobs/backup.ts:19-31`. README Neon restore at `README.md:230`. Live Blob is WP-R |
+| AC-55 | PASS | `npx vitest run`: 766/766 |
+| AC-56 | PASS | Node scan of 193 files in `src/` and README.md for U+2014 and `\p{Extended_Pictographic}`/U+FE0F: 0 hits. The non-ASCII characters present are Devanagari, Tamil, Telugu, Bengali script names and the rupee sign |
+| AC-57 | FAIL | Round-1 unit tests and SIM-1 to SIM-6 / AC-85/87/88 / O2 / AC-A7 pass. The round-1 Docker path (practice call saved, dashboard) is broken by B-1. Voice and device items that `qa-report-round1.md` marked UNVERIFIABLE remain so |
+| AC-58 | PASS | `.env.example` lists all section-7 variables plus the round-1 ones, all with empty values or the documented defaults. Regex scan of tracked files for real key formats (Anthropic, OpenAI, Brevo, Blob, Sentry DSN, AWS, private keys, JWT): 0 hits; only obvious test values |
+| AC-59 | DEFERRED | Live Blob is WP-R. Code check: the backup job only lists and deletes under `abhyaas/backups/` (`src/lib/server/jobs/backup.ts:19`), and the app no longer references `db.json` |
+| AC-60 | DEFERRED | Live jury path is WP-R |
+| AC-61 | PASS | `npm run test:sim`: 30 passed, exit 0 |
+| AC-62 | FAIL | The sim "AC-62 sign up, add staff, keyless call in Staff mode, dashboard" passes under `next start`. In the demo setup (Docker runtime) signup start returns 403 (B-1) |
+| AC-63 | PASS | `tests/wording.test.ts:61`, `tests/packs/*` AC-63; `src/app/layout.tsx:9` description exact. Host: Retail D1 tagline "Customer se baat ki practice", Restaurant O1 "3 customer", Hotel "3 guest" |
+| AC-64 | PASS | `tests/stepOneUi.test.ts:28` (English OQ-35 text). A2 shows p1 to p6 in Hinglish; Hindi keys `consent.p1` to `p6` exist (`src/lib/copy.ts:175-180`) |
+| AC-65 | DEFERRED | WP-R. `vercel.json` has no `regions` yet. Architecture line 785 allows `vercel.json` or project settings |
+| AC-66 | PASS | Host: unregistered number on A5 shows the OQ-41 Hinglish message and no code; registered owner gets the on-screen code. `tests/auth.test.ts:195` (staff without email), `tests/certificate.test.ts:149` (Hindi certificate) |
+
+## Issues a developer must fix
+
+1. B-1 (blocker): make the Origin check in `src/lib/server/http.ts:51-58` compare against the host the browser used (the `Host`, or `X-Forwarded-Host` behind a proxy), not `request.url`. Add a regression test for the standalone runtime case. Then re-run the B-1 reproduction above, `npm test`, `npm run test:sim`, and the Docker demo-setup checks for AC-1, AC-2, AC-26 and AC-62 on a machine with Docker.
+2. M-1 (major): give the sim or an integration test a run against `node .next/standalone/server.js` with `HOSTNAME=0.0.0.0`, so the shipped runtime is covered.
+3. Minor, at the developer's discretion with PM approval: m-1 to m-5.

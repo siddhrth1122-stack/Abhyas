@@ -67,7 +67,7 @@ export const COPY = {
   "result.replayFeedback": { hinglish: "Feedback phir suniye", hi: "फ़ीडबैक फिर सुनिए", en: "Hear feedback again" },
   "result.pass": { hinglish: "Pass", hi: "पास", en: "Pass" },
   "result.fail": { hinglish: "Abhi pass nahi", hi: "अभी पास नहीं", en: "Not passed yet" },
-  "result.passRule": { hinglish: "Pass ke liye 80", hi: "पास के लिए 80", en: "80 needed to pass" },
+  "result.passRule": { hinglish: "Pass ke liye 60", hi: "पास के लिए 60", en: "60 needed to pass" },
   "result.actionsTitle": { hinglish: "Karna tha", hi: "करना था", en: "What to do" },
   "result.bannedTitle": { hinglish: "Kabhi mat bolna", hi: "कभी मत बोलना", en: "Never say" },
   "result.noBanned": { hinglish: "Koi mana kiya hua shabd nahi bola.", hi: "कोई मना किया हुआ शब्द नहीं बोला।", en: "No banned phrases used." },

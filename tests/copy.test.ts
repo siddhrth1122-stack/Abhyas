@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { modeBadgeLines, type ClientConfig } from "../src/components/ModeBadge";
 import { COPY, t, type CopyEntry } from "../src/lib/copy";
 
-// AC-11 (copy part): lib/copy.ts equals the spec 3.5 copy table in every language.
+// AC-11 (copy part): lib/copy.ts keeps the round-1 spec 3.5 copy table in every language (spec OQ-43).
 function specCopy() {
-  const lines = readFileSync(path.join(__dirname, "..", "spec.md"), "utf8").split("\n");
+  const lines = readFileSync(path.join(__dirname, "..", "spec-round1.md"), "utf8").split("\n");
   const start = lines.findIndex((l) => l.startsWith("### 3.5 UI copy"));
   const table = new Map<string, CopyEntry>();
   const deva = new Map<string, string>();
@@ -45,15 +45,25 @@ describe("copy table", () => {
     en: "Keep selected",
   } as never);
 
-  it("has exactly the spec 3.5 keys", () => {
+  // Round-1 keys that Round 2 changes (spec OQ-43). Each entry cites the section that changes it.
+  const changedInRound2 = [
+    "result.passRule", // pass mark 60: spec 5.1, design.md R2-2
+  ];
+
+  it("has every round-1 spec 3.5 key (new Round 2 keys are allowed)", () => {
     expect(spec.size).toBeGreaterThan(100);
-    expect(Object.keys(COPY).sort()).toEqual([...spec.keys()].sort());
+    expect(Object.keys(COPY)).toEqual(expect.arrayContaining([...spec.keys()]));
   });
 
-  it("matches every spec 3.5 string, including hinglishDeva", () => {
+  it("matches every round-1 spec 3.5 string, including hinglishDeva, except the Round 2 changes", () => {
     for (const [key, entry] of spec) {
+      if (changedInRound2.includes(key)) continue;
       expect(COPY[key as keyof typeof COPY], key).toEqual(entry);
     }
+  });
+
+  it("result.passRule says 60 (spec 5.1, design.md R2-2)", () => {
+    expect(COPY["result.passRule"]).toEqual({ hinglish: "Pass ke liye 60", hi: "पास के लिए 60", en: "60 needed to pass" });
   });
 
   it("fills {var} slots", () => {

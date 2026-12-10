@@ -3,7 +3,7 @@ import type { Result, Situation, Turn } from "../types";
 
 // Keyword scoring from spec 4.11 and D-9.
 
-export const PASS_SCORE = 80;
+export const PASS_SCORE = 60;
 export const BANNED_PENALTY = 15;
 
 // Counted turns: staff turns with status "ok" or "interrupted".

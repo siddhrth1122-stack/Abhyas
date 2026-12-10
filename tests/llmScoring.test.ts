@@ -164,7 +164,7 @@ describe("PM-58 Devanagari feedback for LLM-scored Hinglish", () => {
   it("fills the Hinglish Devanagari frame of template A from the *_devanagari slots", async () => {
     const out = await scoreOnServer(turns, situation, "hinglish", fakeLlm(llmOut()));
     expect(out.feedbackTts).toContain("आपने माफ़ी माँगी, पर सही समय नहीं बताया। ऐसे बोलिए: 'सर, आपका रूम ठीक 2 बजे रेडी होगा।'");
-    expect(out.feedbackTts).toContain(`आपका स्कोर ${out.result.score} है। पास के लिए 80 चाहिए।`);
+    expect(out.feedbackTts).toContain(`आपका स्कोर ${out.result.score} है। पास के लिए 60 चाहिए।`);
   });
 
   it("is null when a Devanagari slot is null or empty", async () => {

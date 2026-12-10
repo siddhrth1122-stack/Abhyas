@@ -4,6 +4,7 @@ import { seedDb } from "../src/lib/seed/seed";
 import type { Turn } from "../src/lib/types";
 
 // AC-34 (vectors in 4.11) and the unit part of AC-54 (score unchanged by an interruption, D-45).
+// Round 2 AC-31: pass mark 60 (spec 5.1), so 75 and 70 now pass.
 
 const situation = seedDb.situations[0];
 
@@ -35,9 +36,9 @@ const all = ["apologise", "offer_tea", "keep_luggage", "exact_time"];
 describe("scoring vectors (4.11, AC-34)", () => {
   const vectors: { done: string[]; hits: number; score: number; passed: boolean }[] = [
     { done: all, hits: 0, score: 100, passed: true },
-    { done: all.slice(0, 3), hits: 0, score: 75, passed: false },
+    { done: all.slice(0, 3), hits: 0, score: 75, passed: true },
     { done: all, hits: 1, score: 85, passed: true },
-    { done: all, hits: 2, score: 70, passed: false },
+    { done: all, hits: 2, score: 70, passed: true },
     { done: [], hits: 2, score: 0, passed: false },
     { done: all.slice(0, 2), hits: 0, score: 50, passed: false },
   ];
@@ -50,6 +51,31 @@ describe("scoring vectors (4.11, AC-34)", () => {
       expect(r.banned.length).toBe(v.hits);
     });
   }
+
+  // AC-31: 59 fails and 60 passes. A situation with n actions, each found by its own keyword.
+  function nActions(count: number): typeof situation {
+    const actions = Array.from({ length: count }, (_, i) => ({
+      ...situation.actions[0],
+      id: `a${i}`,
+      keywords: { roman: [`kw${i}`], deva: [] },
+    }));
+    return { ...situation, actions, banned: [] };
+  }
+
+  it("60 passes (3 of 5 actions)", () => {
+    n = 0;
+    const r = scoreAttempt([staff("kw0 kw1 kw2")], nActions(5));
+    expect(r.score).toBe(60);
+    expect(r.passed).toBe(true);
+  });
+
+  it("59 fails (10 of 17 actions)", () => {
+    n = 0;
+    const said = Array.from({ length: 10 }, (_, i) => `kw${i}`).join(" ");
+    const r = scoreAttempt([staff(said)], nActions(17));
+    expect(r.score).toBe(59);
+    expect(r.passed).toBe(false);
+  });
 
   it("result.actions has one entry per action in situation order, with the first counted turn", () => {
     n = 0;
@@ -118,7 +144,7 @@ describe("AC-57 scoring vectors (spec-clarifications 11.7)", () => {
     {
       situation: "sit-room-not-as-booked",
       turns: ["I am sorry. Your deluxe room will be ready in 30 minutes.", "हमारी गलती नहीं है, वेबसाइट ने गलत दिखाया"],
-      done: 3, hits: 1, score: 60, passed: false,
+      done: 3, hits: 1, score: 60, passed: true,
     },
     {
       situation: "sit-billing-dispute",
@@ -133,7 +159,7 @@ describe("AC-57 scoring vectors (spec-clarifications 11.7)", () => {
     {
       situation: "sit-billing-dispute",
       turns: ["मैं रजिस्टर देखता हूँ, गलत हुआ तो चार्ज हटा देंगे"],
-      done: 2, hits: 0, score: 67, passed: false,
+      done: 2, hits: 0, score: 67, passed: true,
     },
     {
       situation: "sit-late-no-booking",
@@ -147,7 +173,7 @@ describe("AC-57 scoring vectors (spec-clarifications 11.7)", () => {
     {
       situation: "sit-late-no-booking",
       turns: ["I am sorry. Could you show me your booking ID? One room is available for tonight."],
-      done: 3, hits: 0, score: 75, passed: false,
+      done: 3, hits: 0, score: 75, passed: true,
     },
     {
       situation: "sit-late-no-booking",
@@ -184,7 +210,7 @@ describe("AC-57 scoring vectors (spec-clarifications 11.7)", () => {
     {
       situation: "sit-walkin-full",
       turns: ["I am sorry, we are full. There is a guesthouse nearby, I will call them for you."],
-      done: 3, hits: 0, score: 75, passed: false,
+      done: 3, hits: 0, score: 75, passed: true,
     },
     {
       situation: "sit-walkin-full",

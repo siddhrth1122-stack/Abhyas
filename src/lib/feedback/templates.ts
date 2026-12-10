@@ -29,10 +29,10 @@ export const passSentence: Forms = {
 };
 
 export const failSentence: Forms = {
-  hinglish: "Pass ke liye 80 chahiye.",
-  hinglishDeva: "पास के लिए 80 चाहिए।",
-  hi: "पास के लिए 80 चाहिए।",
-  en: "You need 80 to pass.",
+  hinglish: "Pass ke liye 60 chahiye.",
+  hinglishDeva: "पास के लिए 60 चाहिए।",
+  hi: "पास के लिए 60 चाहिए।",
+  en: "You need 60 to pass.",
 };
 
 // Template B: all actions done, no banned.

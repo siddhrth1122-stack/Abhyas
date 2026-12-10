@@ -24,7 +24,7 @@ function result(done: string[], hits: number, s: Sit = situation): Result {
     passed: false,
   };
   r.score = Math.max(0, Math.round((done.length * 100) / sIds.length) - 15 * hits);
-  r.passed = r.score >= 80;
+  r.passed = r.score >= 60;
   return r;
 }
 
@@ -55,10 +55,10 @@ describe("AC-32 selection (4.12)", () => {
       "Sorry achha bola, par time nahi bataya. Aise boliye: 'Sir, room 2 baje tak ready ho jayega, tab tak chai lijiye.'",
     )).toBe(true);
     expect(fb.text).toBe(
-      "Sorry achha bola, par time nahi bataya. Aise boliye: 'Sir, room 2 baje tak ready ho jayega, tab tak chai lijiye.' Aapka score 75 hai. Pass ke liye 80 chahiye. Dobara karne ke liye 'Phir se' boliye, agle guest ke liye 'Agla'.",
+      "Sorry achha bola, par time nahi bataya. Aise boliye: 'Sir, room 2 baje tak ready ho jayega, tab tak chai lijiye.' Aapka score 75 hai. Aap pass ho gaye. Dobara karne ke liye 'Phir se' boliye, agle guest ke liye 'Agla'.",
     );
     expect(fb.ttsText).toBe(
-      "सॉरी अच्छा बोला, पर टाइम नहीं बताया। ऐसे बोलिए: 'सर, रूम दो बजे तक रेडी हो जाएगा, तब तक चाय लीजिए।' आपका स्कोर 75 है। पास के लिए 80 चाहिए। दोबारा करने के लिए 'फिर से' बोलिए, अगले गेस्ट के लिए 'अगला'।",
+      "सॉरी अच्छा बोला, पर टाइम नहीं बताया। ऐसे बोलिए: 'सर, रूम दो बजे तक रेडी हो जाएगा, तब तक चाय लीजिए।' आपका स्कोर 75 है। आप पास हो गए। दोबारा करने के लिए 'फिर से' बोलिए, अगले गेस्ट के लिए 'अगला'।",
     );
   });
 
@@ -85,6 +85,16 @@ describe("AC-32 selection (4.12)", () => {
     expect(buildFeedback(result(ids, 0), situation, "hi").text).toBe(
       "बहुत बढ़िया! आपने सब कुछ किया: माफ़ी माँगना, चाय पूछना, सामान रखना, सही समय बताना। आपका स्कोर 100 है। आप पास हो गए। दोबारा करने के लिए 'फिर से' बोलिए, अगले मेहमान के लिए 'अगला'।",
     );
+  });
+
+  // AC-31 (Round 2, spec 5.1, design.md R2-2): a failed attempt says 60 is needed to pass in all three languages.
+  it("a failed attempt says 60 is needed to pass in all three languages", () => {
+    const r = result(ids.slice(0, 2), 0);
+    expect(r.score).toBe(50);
+    expect(buildFeedback(r, situation, "hinglish").text).toContain(" Pass ke liye 60 chahiye. ");
+    expect(buildFeedback(r, situation, "hinglish").ttsText).toContain(" पास के लिए 60 चाहिए। ");
+    expect(buildFeedback(r, situation, "hi").text).toContain(" पास के लिए 60 चाहिए। ");
+    expect(buildFeedback(r, situation, "en").text).toContain(" You need 60 to pass. ");
   });
 
   it("no counted staff turns uses template C", () => {
@@ -156,10 +166,10 @@ describe("AC-58 feedback vectors", () => {
     ]);
     expect(r.score).toBe(67);
     expect(f.text).toBe(
-      "Sorry achha bola, par reference number nahi diya. Aise boliye: 'Sir, main aapko refund ka reference number abhi WhatsApp kar deta hoon.' Aapka score 67 hai. Pass ke liye 80 chahiye. Dobara karne ke liye 'Phir se' boliye, agle guest ke liye 'Agla'.",
+      "Sorry achha bola, par reference number nahi diya. Aise boliye: 'Sir, main aapko refund ka reference number abhi WhatsApp kar deta hoon.' Aapka score 67 hai. Aap pass ho gaye. Dobara karne ke liye 'Phir se' boliye, agle guest ke liye 'Agla'.",
     );
     expect(f.ttsText).toBe(
-      "सॉरी अच्छा बोला, पर रेफ़रेंस नंबर नहीं दिया। ऐसे बोलिए: 'सर, मैं आपको रिफ़ंड का रेफ़रेंस नंबर अभी व्हाट्सऐप कर देता हूँ।' आपका स्कोर 67 है। पास के लिए 80 चाहिए। दोबारा करने के लिए 'फिर से' बोलिए, अगले गेस्ट के लिए 'अगला'।",
+      "सॉरी अच्छा बोला, पर रेफ़रेंस नंबर नहीं दिया। ऐसे बोलिए: 'सर, मैं आपको रिफ़ंड का रेफ़रेंस नंबर अभी व्हाट्सऐप कर देता हूँ।' आपका स्कोर 67 है। आप पास हो गए। दोबारा करने के लिए 'फिर से' बोलिए, अगले गेस्ट के लिए 'अगला'।",
     );
   });
 
@@ -170,7 +180,7 @@ describe("AC-58 feedback vectors", () => {
     ]);
     expect(r.score).toBe(35);
     expect(f.text).toBe(
-      "You apologised well, but you asked the guest to 'adjust', which makes guests angrier. Try saying: 'Please do not worry, I will sort this out right now.' Your score is 35. You need 80 to pass. Say 'Phir se' to try again, or 'Agla' for the next guest.",
+      "You apologised well, but you asked the guest to 'adjust', which makes guests angrier. Try saying: 'Please do not worry, I will sort this out right now.' Your score is 35. You need 60 to pass. Say 'Phir se' to try again, or 'Agla' for the next guest.",
     );
   });
 
@@ -178,7 +188,7 @@ describe("AC-58 feedback vectors", () => {
     const { r, fb: f } = fb("sit-walkin-full", "hi", ["कल के लिए हमारे पास कमरा है"]);
     expect(r.score).toBe(25);
     expect(f.text).toBe(
-      "कल का कमरा देना अच्छा था, पर माफ़ी नहीं माँगी। ऐसे बोलिए: 'माफ़ कीजिए, आज रात हमारे सारे कमरे भरे हैं।' आपका स्कोर 25 है। पास के लिए 80 चाहिए। दोबारा करने के लिए 'फिर से' बोलिए, अगले मेहमान के लिए 'अगला'।",
+      "कल का कमरा देना अच्छा था, पर माफ़ी नहीं माँगी। ऐसे बोलिए: 'माफ़ कीजिए, आज रात हमारे सारे कमरे भरे हैं।' आपका स्कोर 25 है। पास के लिए 60 चाहिए। दोबारा करने के लिए 'फिर से' बोलिए, अगले मेहमान के लिए 'अगला'।",
     );
   });
 

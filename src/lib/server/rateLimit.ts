@@ -1,22 +1,48 @@
 import "server-only";
+import { consumeAll, isUnderLimit, recordHit, type Bucket } from "./db/rateLimit";
 
-// Rate limits (architecture R2-9.1, AD-R2-24, spec OQ-25, OQ-34). Final signatures; WP-A ships stub bodies that always
-// allow, WP-E writes the bodies over db/rateLimit.ts.
+// Rate limits (architecture R2-9.1, AD-R2-24, spec S-5, OQ-25, OQ-34), stored in Postgres through db/rateLimit.ts.
 
 export type PaidKind = "speech" | "ai";
 export type LimitResult = { ok: true } | { ok: false; kind: "speech" | "ai" | "paid" };
 
+const PAID_WINDOW_SEC = 60;
+const IP_LIMIT: Record<PaidKind, number> = { speech: 30, ai: 20 };
+const BUSINESS_PAID_LIMIT = 120;
+const OTP_WINDOW_SEC = 3600;
+const OTP_IP_LIMIT = 10;
+
+function paidBuckets(kind: PaidKind, ip: string, businessId: string): Bucket[] {
+  return [
+    { bucket: `ip:${ip}:${kind}`, windowSec: PAID_WINDOW_SEC, limit: IP_LIMIT[kind] },
+    { bucket: `biz:${businessId}:paid`, windowSec: PAID_WINDOW_SEC, limit: BUSINESS_PAID_LIMIT },
+  ];
+}
+
+function otpBucket(ip: string): Bucket {
+  return { bucket: `ip:${ip}:otp`, windowSec: OTP_WINDOW_SEC, limit: OTP_IP_LIMIT };
+}
+
 // A paid request: one hit in `ip:<ip>:<kind>` and one in `biz:<businessId>:paid`; refused when either is full.
-export async function checkPaid(_kind: PaidKind, _ip: string, _businessId: string, _now: Date): Promise<LimitResult> {
-  return { ok: true };
+export async function checkPaid(kind: PaidKind, ip: string, businessId: string, now: Date): Promise<LimitResult> {
+  const full = await consumeAll(paidBuckets(kind, ip, businessId), now);
+  if (full === -1) return { ok: true };
+  return { ok: false, kind: full === 0 ? kind : "paid" };
 }
 
 // LLM scoring inside POST /api/attempts (spec OQ-34): true when an AI hit was taken; false means score with keywords.
-export async function tryConsumeAiForScoring(_ip: string, _businessId: string, _now: Date): Promise<boolean> {
-  return true;
+export async function tryConsumeAiForScoring(ip: string, businessId: string, now: Date): Promise<boolean> {
+  return (await consumeAll(paidBuckets("ai", ip, businessId), now)) === -1;
 }
 
-// Per-IP OTP send limit, bucket `ip:<ip>:otp`, 10 per 3600 s (AD-R2-24).
-export async function checkOtpIp(_ip: string, _now: Date): Promise<{ ok: true } | { ok: false }> {
-  return { ok: true };
+// Per-IP OTP send limit, bucket `ip:<ip>:otp`, 10 per 3600 s (AD-R2-24). Only checks; records nothing.
+// A refusal is answered with 429 `otp_send_limit` by the caller.
+export async function checkOtpIp(ip: string, now: Date): Promise<{ ok: true } | { ok: false }> {
+  return (await isUnderLimit(otpBucket(ip), now)) ? { ok: true } : { ok: false };
+}
+
+// Records one hit in `ip:<ip>:otp`. Called only when a code is actually issued, so refused requests are never
+// recorded (AD-R2-24).
+export async function recordOtpIp(ip: string, now: Date): Promise<void> {
+  await recordHit(otpBucket(ip).bucket, now);
 }

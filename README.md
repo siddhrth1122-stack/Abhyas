@@ -18,18 +18,44 @@ docker compose up --build
 
 Then open **http://localhost:3000 in Chrome** on the same computer.
 
+- Docker starts two containers: `app` (the web app) and `db` (Postgres, with the named volume `abhyaas-pg`). The first start migrates the database and seeds 7 demo businesses.
 - No keys and no .env file are needed. The app starts in demo mode.
 - Allow the microphone when Chrome asks.
 - Use `localhost`, not an IP address. Chrome allows the microphone only on `http://localhost` or on `https` links.
 - Chrome's speech recognition needs an internet connection.
 
+## Sign up and log in (demo mode, Docker only)
+
+The start screen offers "Try a demo" (one demo business per type, no login), "Sign up" and "Log in".
+
+To sign up in Docker:
+
+1. Tap **Sign up**. Enter a +91 mobile number (10 digits, first digit 6 to 9) and an email, and tick the privacy consent box.
+2. In demo mode no email is sent. The one-time code is shown on the screen. Type it in.
+3. Enter the business name, the business type, the plan and a 4-digit owner PIN.
+
+Log in works the same way: enter the phone number, and the code is shown on the screen. The on-screen code exists only in Docker (`OTP_MODE=demo`, fixed in docker-compose.yml). On the live link the code is sent by email and the on-screen code is never shown.
+
 ## Live link
 
-A hosted copy runs on Vercel at https://abhyaas-sidprak.vercel.app. It is the same app with HTTPS, so the microphone works on phones too. It stores data in Vercel Blob instead of a local file. Data on the live link is demo data. For judging, the Docker setup above is the reference.
+To be completed at live setup: the live link (https://abhyaas-sidprak.vercel.app), its Neon database, email sign-in through Brevo, push reminders and the Vercel settings. Until then, the Docker setup above is the reference.
+
+## Install on a phone
+
+The app is an installable web app. Microphones need https (or localhost), so use the live link once it is set up.
+
+iPhone (Safari):
+
+1. Open the live link in **Safari**.
+2. Tap the **Share** button.
+3. Scroll down and tap **Add to Home Screen**.
+4. Tap **Add**. The Abhyaas icon appears on the home screen and opens the app full screen.
+
+Android app: to be completed at live setup. The APK has not been built, so there is no "Install Android app" link in this build.
 
 ## Try a practice call
 
-1. Tap **Staff**, then **Ravi** or **Pooja**.
+1. Tap **Try a demo**, then **Hotel Kesar, Jaipur**. Tap **Staff**, then **Ravi** or **Pooja**.
 2. Pick a language for briefings and feedback: हिन्दी, Hinglish or English.
 3. Pick the situation "Early check-in, room not ready" and a guest: Emma (Easy), Mrs. Gupta (Medium) or Mr. Sharma (Hard).
 4. Listen to the briefing and say **"shuru karo"**.
@@ -101,12 +127,18 @@ Creating a new situation as an owner needs an LLM key. Without one, the "Nayi si
 | TTS_MODEL | model id | provider default | Override the text-to-speech model |
 | SARVAM_TTS_SPEAKERS | role:speaker list | built-in list | Sarvam speaker per role (app, coach, guest_male, guest_female, guest_en) |
 | ELEVENLABS_VOICE_IDS | role:voiceId list | empty | ElevenLabs voice per role; roles without a voice use the browser voice |
-| STORAGE | file, vercel-blob | file | Where data is stored. Docker always uses file |
-| BLOB_READ_WRITE_TOKEN | token | empty | Vercel Blob token, live link only |
-| BLOB_DB_PATHNAME | text | abhyaas/db.json | Live link only. A new value starts from an empty database; the old one is kept. |
+| DATABASE_URL | Postgres URL | docker-compose.yml sets it to the `db` container | Postgres connection. On Vercel the Neon integration sets it |
+| OTP_MODE | demo, email | demo | Sign-in code delivery. docker-compose.yml fixes `demo` (code shown on screen). The live link uses `email` |
+| BREVO_API_KEY | key | empty | Brevo email sending for sign-in codes |
+| OTP_EMAIL_FROM | email address | empty | Verified Brevo single sender |
+| VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY | keys | empty | Web push. Push is off when empty |
+| CRON_SECRET | secret | empty | Protects the daily jobs (reminders, demo reset, backup) |
+| BACKUP_ENCRYPTION_KEY | 32 bytes, base64 | empty | Backup encryption. Backups are off when empty |
+| SENTRY_DSN | DSN | empty | Error monitoring. Off when empty |
+| BLOB_READ_WRITE_TOKEN | token | empty | Vercel Blob token, now used only for backups |
 | NEXT_PUBLIC_SIM_SPEECH | 1 or empty | empty | Test builds only. Leave empty |
 
-A provider is used only when it is selected and its key is set. `GET /api/config` shows which providers are active and which storage is used. It never shows keys.
+All variables are optional for Docker. `.env.example` lists every variable with an empty value. `STORAGE` and `BLOB_DB_PATHNAME` are no longer read. A provider is used only when it is selected and its key is set. `GET /api/config` shows which providers are active. It never shows keys.
 
 If a provider rejects a default model name, set STT_MODEL or TTS_MODEL to a current model from the provider's documentation.
 
@@ -120,16 +152,16 @@ Chrome
       |
       | /api/*
       v
-Next.js server (Node 24, one container, port 3000)
+Next.js server (Node 24, app container, port 3000)
   API routes: health, config, staff, situations, attempts, guest reply, stt, tts, owner, dashboard, log
   Provider adapters (server only): Wispr, Sarvam, ElevenLabs, OpenAI, Anthropic, 8 second timeout and fallback
-  Storage adapter: /app/data/db.json (Docker volume abhyaas-data), or Vercel Blob on the live link
+  Postgres access: `DATABASE_URL` (Postgres container in Docker, Neon on the live link)
 ```
 
-- One service, one container, port 3000.
-- In Docker, data is a JSON file at /app/data/db.json, created from seed data on first start and kept in the named volume `abhyaas-data`.
-- On the live link, the same JSON document is kept in Vercel Blob.
-- Seed data: Hotel Kesar, Jaipur; staff Ravi and Pooja; one situation with three guests.
+- Two services in Docker: `app` (port 3000) and `db` (Postgres, not published to the host).
+- In Docker, data is in Postgres, kept in the named volume `abhyaas-pg`. The app migrates and seeds on start.
+- On the live link, the database is Neon.
+- Seed data: 7 demo businesses, for example Hotel Kesar, Jaipur with staff Ravi and Pooja.
 - Logs are JSON lines: `docker compose logs -f app`. Logs never contain keys, audio or transcripts.
 
 Main folders:
@@ -169,15 +201,37 @@ Main folders:
 npm install
 npm run dev        # http://localhost:3000
 npm test           # unit tests
-npm run test:sim   # simulated user tests in headless Chromium (resets ./data/db.json)
+npm run test:sim   # simulated user tests in headless Chromium
 npm run build
 ```
 
-Outside Docker, data is stored in `./data/db.json`.
+Outside Docker, set `DATABASE_URL` to a Postgres database to run `npm run dev`. `npm run test:sim` needs no database: if `DATABASE_URL` is empty it starts an in-memory Postgres (PGlite), so every run starts empty.
 
 After `npm run test:sim`, a local `npm run start` needs `npm run build` first.
 
 The simulated user tests use five synthetic staff personas and a scripted speech feed instead of a real microphone. They check that the flow works. They do not replace tests with real front-desk staff.
+
+## Backups and restore
+
+On the live link a daily job writes an encrypted backup (AES-256-GCM) of the whole database to Vercel Blob under `abhyaas/backups/` and deletes backups older than 7 days. It runs only when `BACKUP_ENCRYPTION_KEY` and `BLOB_READ_WRITE_TOKEN` are set. Keep the key safe: a backup cannot be read without the key it was written with.
+
+Restore a backup file:
+
+1. Download the `.bak` file from the Blob store (`abhyaas/backups/`).
+2. Use an empty Postgres database. The restore refuses to run if any app table already has rows.
+3. Run:
+
+```
+DATABASE_URL=... BACKUP_ENCRYPTION_KEY=... npx tsx scripts/restore-backup.ts <file>
+```
+
+The script migrates the database, restores every table and prints the row count per table.
+
+### Neon restore
+
+Neon also keeps its own history of the database. In the Neon Console: select the branch, open **Postgres database** > **Backup & Restore**, click **Restore from history**, confirm the branch, enter a time and date, then **Next** and **Restore**. Neon saves the branch's state from before the restore in a new branch named `{branch_name}_old_{head_timestamp}`, and the connection string stays the same. The restore replaces all data in the branch. How far back the history reaches depends on the plan: to be confirmed at live setup for the Free plan.
+
+Source: https://neon.com/docs/introduction/branch-restore (history window: https://neon.com/docs/postgres/backup-restore/history-window).
 
 ## Troubleshooting
 

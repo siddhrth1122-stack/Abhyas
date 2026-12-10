@@ -1,6 +1,6 @@
 import "server-only";
 import { wordingFor } from "../../businessTypes";
-import type { Db, Lang, Persona, Situation } from "../../types";
+import type { Lang, Persona, Situation } from "../../types";
 import { businessTypeName, CUSTOMER_WORDING_RULE, type PromptBusiness } from "./extraction";
 
 // Guest system prompt, user message and response schema `guest_reply` from spec 5.1.
@@ -10,7 +10,7 @@ export const MAX_INSISTS = 2;
 const LANGUAGE_NAME: Record<Lang, string> = { hi: "Hindi", hinglish: "Hinglish", en: "English" };
 
 export type GuestPromptInput = {
-  hotel: Db["hotel"];
+  hotel: { id: string; name: string; city: string }; // the business; city is "" when it has none
   situation: Situation;
   persona: Persona;
   turns: { speaker: "staff" | "guest"; text: string }[]; // oldest first, unclear turns already left out

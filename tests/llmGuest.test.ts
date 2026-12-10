@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../src/app/api/guest/reply/route";
 import { type CallEffect, type CallEvent, type CallState, callReducer, createCallState } from "../src/lib/call/callMachine";
@@ -8,6 +5,7 @@ import { keyedReply, turnsForLlm } from "../src/lib/call/useCall";
 import { seedDb } from "../src/lib/seed/seed";
 import { buildGuestPrompt } from "../src/lib/server/prompts/guest";
 import type { Persona, Turn } from "../src/lib/types";
+import { createTestDb, type TestDb } from "./helpers/testDb";
 
 // AC-43 (guest part, with a mocked provider: UNVERIFIABLE against a real provider), AC-44 (invalid key mock
 // and a 9 s test double), AC-33 (prompt 5.1 part), D-34 guard (AD-6).
@@ -15,12 +13,11 @@ import type { Persona, Turn } from "../src/lib/types";
 const situation = seedDb.situations[0];
 const persona = (id: string): Persona => situation.personas.find((p) => p.id === id)!;
 
-let dir: string;
+let db: TestDb;
 let lines: string[];
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(os.tmpdir(), "abhyaas-guest-"));
-  vi.spyOn(process, "cwd").mockReturnValue(dir);
+  db = await createTestDb();
   lines = [];
   vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
     lines.push(String(chunk));
@@ -34,7 +31,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  await rm(dir, { recursive: true, force: true });
+  await db.close();
 });
 
 function keyed(provider: "openai" | "anthropic" = "openai") {
@@ -61,7 +58,7 @@ const body = (over: Record<string, unknown> = {}) => ({
 });
 
 function post(b: unknown) {
-  return POST(new Request("http://localhost/api/guest/reply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  return POST(new Request("http://localhost/api/guest/reply?biz=hotel-kesar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
 }
 
 function fallbackLogs() {

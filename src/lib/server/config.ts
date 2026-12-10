@@ -31,7 +31,7 @@ export type AppConfig = {
   stt: ProviderStatus<"browser" | SttName, "browser" | SttName>;
   tts: ProviderStatus<"browser" | TtsName, "browser" | TtsName>;
   llm: ProviderStatus<"none" | LlmName, "none" | LlmName> & { model: string | null };
-  storage: "file" | "vercel-blob";
+  storage: "postgres"; // spec 7, AC-1: the only store
   auth: { otpMode: OtpMode; signIn: boolean }; // Round 2 (architecture R2-8.2)
   push: { enabled: boolean; publicKey: string | null };
   features: {
@@ -78,7 +78,6 @@ export function getConfig(): AppConfig {
   const sttRequested = pick("STT_PROVIDER", ["browser", "wispr", "sarvam", "elevenlabs", "openai"] as const, "browser");
   const ttsRequested = pick("TTS_PROVIDER", ["browser", "sarvam", "elevenlabs"] as const, "browser");
   const llmRequested = pick("LLM_PROVIDER", ["none", "openai", "anthropic"] as const, "none");
-  const storage = pick("STORAGE", ["file", "vercel-blob"] as const, "file");
 
   const sttActive = sttRequested !== "browser" && hasKey(sttRequested);
   const stt: AppConfig["stt"] = {
@@ -116,7 +115,7 @@ export function getConfig(): AppConfig {
     stt,
     tts,
     llm,
-    storage,
+    storage: "postgres",
     auth: { otpMode: otpMode(), signIn: signInOn() },
     push: { enabled: vapid !== null, publicKey: vapid ? vapid.publicKey : null },
     features: {

@@ -160,12 +160,6 @@ export interface LlmProvider {
   ): Promise<unknown>; // parsed JSON, validated by the caller with zod
 }
 
-export interface Storage {
-  name: "file" | "vercel-blob";
-  read(): Promise<Db | null>; // null if nothing is stored yet
-  write(db: Db): Promise<void>;
-}
-
 // Round 2 (architecture R2-2, AD-R2-3). Stored enum values are IRREVERSIBLE (IR2-2).
 export type BusinessType = "hotel" | "restaurant" | "retail" | "salon" | "clinic" | "gym" | "custom";
 export type RoleKey =

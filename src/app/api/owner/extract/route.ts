@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { getLlmProvider } from "@/lib/server/config";
+import { errorResponse, route } from "@/lib/server/http";
+import { log } from "@/lib/server/log";
+import { checkPaid } from "@/lib/server/rateLimit";
 import {
   buildExtractionPrompt,
   changesReadBack,
@@ -28,38 +31,46 @@ const Body = z.object({
   correction: z.string().max(10000).nullable(),
 });
 
-function error(status: number, code: string, message: string) {
-  return Response.json({ error: { code, message } }, { status });
-}
+export const POST = route(
+  async ({ ctx, request, ip, now }) => {
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return errorResponse(400, "bad_request", "Body must be JSON.");
+    }
+    const parsed = Body.safeParse(json);
+    if (!parsed.success) return errorResponse(400, "bad_request", "Invalid extraction request.");
+    const input = parsed.data;
 
-export async function POST(request: Request) {
-  let json: unknown;
-  try {
-    json = await request.json();
-  } catch {
-    return error(400, "bad_request", "Body must be JSON.");
-  }
-  const parsed = Body.safeParse(json);
-  if (!parsed.success) return error(400, "bad_request", "Invalid extraction request.");
-  const input = parsed.data;
+    // R2-9.1: the AI limit counts once validation passes, whether or not the LLM is then called.
+    const limit = await checkPaid("ai", ip, ctx.businessId, now);
+    if (!limit.ok) {
+      log("warn", "rate_limited", { kind: limit.kind });
+      return errorResponse(429, "rate_limited", "Too many requests. Please wait a minute.");
+    }
+    // Prompts name the business type (AC-30, architecture R2-23.4).
+    const business = { type: ctx.business.type, customTypeName: ctx.business.customTypeName };
 
-  const llm = getLlmProvider();
-  if (llm === null) return error(409, "key_not_set", "The LLM is not active.");
+    const llm = getLlmProvider();
+    if (llm === null) return errorResponse(409, "key_not_set", "The LLM is not active.");
 
-  const started = Date.now();
-  try {
-    const prompt = buildExtractionPrompt(input);
-    const raw = await withTimeout((signal) => llm.completeJson(prompt, signal), EXTRACT_TIMEOUT_MS);
-    const out = DraftOut.safeParse(raw);
-    if (!out.success) throw new ProviderError("invalid_json", "Extraction output does not match the schema.");
-    const { draft, changes, unclear } = toDraft(out.data);
-    const correcting = input.previousDraft !== null && input.correction !== null;
-    const readBack = correcting && changes.length > 0 ? changesReadBack(changes, input.lang) : fullReadBack(draft, input.lang);
-    return Response.json({ draft, readBack, changes, unclear });
-  } catch (err) {
-    const reason = fallbackReason(err);
-    logProviderFallback("llm_extract", llm.name, reason, Date.now() - started);
-    if (reason === "timeout") return error(504, "provider_timeout", "The LLM timed out.");
-    return error(502, "provider_failed", "The extraction could not be used.");
-  }
-}
+    const started = Date.now();
+    try {
+      const prompt = buildExtractionPrompt({ ...input, business });
+      const raw = await withTimeout((signal) => llm.completeJson(prompt, signal), EXTRACT_TIMEOUT_MS);
+      const out = DraftOut.safeParse(raw);
+      if (!out.success) throw new ProviderError("invalid_json", "Extraction output does not match the schema.");
+      const { draft, changes, unclear } = toDraft(out.data);
+      const correcting = input.previousDraft !== null && input.correction !== null;
+      const readBack = correcting && changes.length > 0 ? changesReadBack(changes, input.lang) : fullReadBack(draft, input.lang);
+      return Response.json({ draft, readBack, changes, unclear });
+    } catch (err) {
+      const reason = fallbackReason(err);
+      logProviderFallback("llm_extract", llm.name, reason, Date.now() - started);
+      if (reason === "timeout") return errorResponse(504, "provider_timeout", "The LLM timed out.");
+      return errorResponse(502, "provider_failed", "The extraction could not be used.");
+    }
+  },
+  { context: { demo: "yes", owner: "yes", staffMode: "no", staff: "no" } },
+);

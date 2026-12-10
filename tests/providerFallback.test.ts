@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as sttPost } from "../src/app/api/stt/route";
 import { POST as ttsPost } from "../src/app/api/tts/route";
+import { createTestDb, type TestDb } from "./helpers/testDb";
 
 // AC-86 (spec-clarifications.md 15.5 PM-86, 15.8): Sarvam STT and TTS failures log `httpStatus` and
 // `errorType` in `provider_fallback`, and nothing else from the provider. Sarvam is stubbed (fetch):
@@ -17,7 +18,9 @@ const LOGGER_KEYS = ["ts", "level", "event"];
 const ALLOWED = ["kind", "provider", "reason", "ms", "httpStatus", "errorType"];
 
 let lines: string[];
-beforeEach(() => {
+let db: TestDb;
+beforeEach(async () => {
+  db = await createTestDb();
   lines = [];
   vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
     lines.push(String(chunk));
@@ -29,8 +32,9 @@ beforeEach(() => {
   vi.stubEnv("SARVAM_API_KEY", "test-key");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  await db.close();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -42,11 +46,11 @@ function sttRequest(lang = "hi-IN") {
   const form = new FormData();
   form.append("audio", new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" }), "turn.webm");
   form.append("lang", lang);
-  return new Request("http://localhost/api/stt", { method: "POST", body: form });
+  return new Request("http://localhost/api/stt?biz=hotel-kesar", { method: "POST", body: form });
 }
 
 function ttsRequest() {
-  return new Request("http://localhost/api/tts", {
+  return new Request("http://localhost/api/tts?biz=hotel-kesar", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text: LINE_TEXT, lang: "hi-IN", role: "guest_male" }),

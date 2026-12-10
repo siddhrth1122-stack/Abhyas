@@ -7,6 +7,7 @@ import { seedDb } from "../src/lib/seed/seed";
 import { getConfig } from "../src/lib/server/config";
 import type { Persona } from "../src/lib/types";
 import { fetchTts, ttsRequestFor } from "../src/lib/voice/synth";
+import { createTestDb, type TestDb } from "./helpers/testDb";
 
 // T16 and T17. AC-45 (premium STT and TTS with an invalid key fall back to browser speech and log
 // `provider_fallback`; provider responses are mocked: UNVERIFIABLE against real providers) and AC-53 (config
@@ -21,7 +22,9 @@ const ENV = [
 ];
 
 let lines: string[];
-beforeEach(() => {
+let db: TestDb;
+beforeEach(async () => {
+  db = await createTestDb();
   lines = [];
   vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
     lines.push(String(chunk));
@@ -30,8 +33,9 @@ beforeEach(() => {
   for (const k of ENV) vi.stubEnv(k, "");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  await db.close();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -43,11 +47,11 @@ function sttRequest(opts: { type?: string; lang?: string; audio?: boolean } = {}
   const form = new FormData();
   if (opts.audio !== false) form.append("audio", new Blob([new Uint8Array([1, 2, 3])], { type: opts.type ?? "audio/webm" }), "turn.webm");
   form.append("lang", opts.lang ?? "hi-IN");
-  return new Request("http://localhost/api/stt", { method: "POST", body: form });
+  return new Request("http://localhost/api/stt?biz=hotel-kesar", { method: "POST", body: form });
 }
 
 function ttsRequest(body: unknown) {
-  return new Request("http://localhost/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return new Request("http://localhost/api/tts?biz=hotel-kesar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
 // A fetch that never answers until its signal aborts.
@@ -305,7 +309,7 @@ describe("PM-63 size limits on /api/stt and /api/tts", () => {
     const form = new FormData();
     form.append("audio", new Blob([new Uint8Array(bytes)], { type: "audio/webm" }), "turn.webm");
     form.append("lang", "hi-IN");
-    return new Request("http://localhost/api/stt", { method: "POST", body: form });
+    return new Request("http://localhost/api/stt?biz=hotel-kesar", { method: "POST", body: form });
   };
 
   it("STT: audio of 1,000,001 bytes gets 400 bad_request and no provider call (L-1)", async () => {

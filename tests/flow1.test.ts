@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as extractPost } from "../src/app/api/owner/extract/route";
 import { POST as personasPost } from "../src/app/api/owner/personas/route";
@@ -9,16 +6,16 @@ import { PATCH as situationPatch } from "../src/app/api/situations/[id]/route";
 import { buildExtractionPrompt } from "../src/lib/server/prompts/extraction";
 import { buildPersonasPrompt } from "../src/lib/server/prompts/personas";
 import type { Draft, PersonaDraft, Situation } from "../src/lib/types";
+import { createTestDb, type TestDb } from "./helpers/testDb";
 
 // AC-47 with a mocked LLM (UNVERIFIABLE against a real provider), AC-33 (prompts 5.3 and 5.4), AD-3, AD-4, AD-5,
 // spec 6 row "Provider failure or timeout (Flow 1)".
 
-let dir: string;
+let db: TestDb;
 let lines: string[];
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(os.tmpdir(), "abhyaas-flow1-"));
-  vi.spyOn(process, "cwd").mockReturnValue(dir);
+  db = await createTestDb();
   lines = [];
   vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
     lines.push(String(chunk));
@@ -32,7 +29,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  await rm(dir, { recursive: true, force: true });
+  await db.close();
 });
 
 function keyed() {
@@ -78,7 +75,7 @@ const draftOut = (over: Record<string, unknown> = {}) => ({
 });
 
 const req = (body: unknown, method = "POST") =>
-  new Request("http://localhost/api", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  new Request("http://localhost/api?biz=hotel-kesar", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const extractBody = (over: Record<string, unknown> = {}) => ({
   transcript: "Late checkout ho toh sorry bolna, chai offer karna, pata nahi mat bolna",
   lang: "hinglish",
@@ -222,7 +219,7 @@ describe("POST /api/situations (AD-4)", () => {
     expect(situation.id).toMatch(/^sit-[0-9a-f]+$/);
     expect(situation).toMatchObject({ ...draft, personas: [], source: "owner" });
     expect(new Date(situation.createdAt).toISOString()).toBe(situation.createdAt);
-    const all = (await (await situationsGet()).json()) as { situations: Situation[] };
+    const all = (await (await situationsGet(new Request("http://localhost/api/situations?biz=hotel-kesar"))).json()) as { situations: Situation[] };
     expect(all.situations.map((s) => s.id)).toEqual([
       "sit-early-checkin",
       "sit-noise-complaint",
@@ -318,7 +315,7 @@ describe("PATCH /api/situations/:id (AD-3) and the staff list", () => {
       { pitch: 0.75, rate: 1.05, prefer: "hi-IN" },
     ]);
     for (const p of situation.personas) expect(p.id).toMatch(/^p-[0-9a-f]+$/);
-    const all = (await (await situationsGet()).json()) as { situations: Situation[] };
+    const all = (await (await situationsGet(new Request("http://localhost/api/situations?biz=hotel-kesar"))).json()) as { situations: Situation[] };
     const listed = all.situations.find((s) => s.id === id)!;
     expect(listed.personas).toHaveLength(3);
     expect(listed.personas[0]).not.toHaveProperty("script");
@@ -338,7 +335,7 @@ describe("PATCH /api/situations/:id (AD-3) and the staff list", () => {
     expect((await situationPatch(req({ personas }, "PATCH"), ctx(id))).status).toBe(400);
     expect((await situationPatch(req({ personas }, "PATCH"), ctx("sit-early-checkin"))).status).toBe(400);
     expect((await situationPatch(req({ personas }, "PATCH"), ctx("sit-unknown"))).status).toBe(404);
-    const seed = ((await (await situationsGet()).json()) as { situations: Situation[] }).situations[0];
+    const seed = ((await (await situationsGet(new Request("http://localhost/api/situations?biz=hotel-kesar"))).json()) as { situations: Situation[] }).situations[0];
     expect(seed.personas.map((p) => p.id)).toEqual(["p-emma", "p-gupta", "p-sharma"]);
   });
 });

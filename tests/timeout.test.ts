@@ -50,7 +50,7 @@ describe("config with and without LLM keys", () => {
     expect(c.tts.provider).toBe("browser");
     expect(c.llm.provider).toBe("none");
     expect(c.features.ownerFlow).toBe(false);
-    expect(c.storage).toBe("file");
+    expect(c.storage).toBe("postgres");
     expect(getLlmProvider()).toBeNull();
   });
 

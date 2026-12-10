@@ -1,16 +1,23 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { readDb, updateDb } from "@/lib/server/db";
-import { log } from "@/lib/server/log";
+import { isMetered, istMonth, minutesFor } from "@/lib/metering";
+import { isOwnStaff } from "@/lib/server/auth/context";
+import { now as clockNow } from "@/lib/server/clock";
 import { getLlmProvider } from "@/lib/server/config";
+import { insertAttempt, listAttempts } from "@/lib/server/db/attempts";
+import { getSituation } from "@/lib/server/db/situations";
+import { getActiveStaff, hasConsent } from "@/lib/server/db/users";
+import { errorResponse, route } from "@/lib/server/http";
 import { scoreOnServer } from "@/lib/server/llmScoring";
+import { log } from "@/lib/server/log";
+import { tryConsumeAiForScoring } from "@/lib/server/rateLimit";
 import type { Attempt } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
-// POST and GET /api/attempts (spec 2.9, D-33, arch 5.2, AD-2, AD-8).
+// POST and GET /api/attempts (spec 2.9, D-33, arch 5.2, AD-2, AD-8; architecture R2-8.2, R2-10, AD-R2-8, AD-R2-25).
 // `result`, `feedback` and `scoringSource` are computed here, never taken from the client.
 
 const Turn = z.object({
@@ -42,31 +49,39 @@ const Body = z.object({
   turns: z.array(Turn).refine((turns) => new Set(turns.map((t) => t.id)).size === turns.length, "Turn ids must be unique.").refine((turns) => turns.reduce((n, t) => n + t.text.length, 0) <= 100_000),
 });
 
-function error(status: number, code: string, message: string) {
-  return Response.json({ error: { code, message } }, { status });
-}
-
-export async function POST(request: Request) {
-  let json: unknown;
-  try {
-    json = await request.json();
-  } catch {
-    return error(400, "bad_request", "Body must be JSON.");
-  }
-  const parsed = Body.safeParse(json);
-  if (!parsed.success) return error(400, "bad_request", "Invalid attempt.");
-  const input = parsed.data;
-
-  try {
-    // Read and check first, score outside the db lock (LLM scoring can take up to 8 s), then save.
-    const db = await readDb();
-    const situation = db.situations.find((s) => s.id === input.situationId);
-    // AD-2: unknown staffId or situationId, or a personaId not in that situation.
-    if (!db.staff.some((s) => s.id === input.staffId) || !situation || !situation.personas.some((p) => p.id === input.personaId)) {
-      return error(400, "bad_request", "Unknown staff, situation or persona.");
+export const POST = route(
+  async ({ ctx, request, ip, now }) => {
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return errorResponse(400, "bad_request", "Body must be JSON.");
     }
-    // D-33: LLM scoring with keyword fallback when the LLM is active, else keyword scoring.
-    const scored = await scoreOnServer(input.turns, situation, input.lang, getLlmProvider());
+    const parsed = Body.safeParse(json);
+    if (!parsed.success) return errorResponse(400, "bad_request", "Invalid attempt.");
+    const input = parsed.data;
+
+    // R2-7.6 "own": a signed-in staff member saves only their own attempts.
+    if (ctx.kind === "staff" && !isOwnStaff(ctx, input.staffId)) return errorResponse(403, "forbidden", "Not allowed.");
+    // AD-2: unknown staffId or situationId, a personaId not in that situation, or ids of another business.
+    const staff = await getActiveStaff(ctx.businessId, input.staffId);
+    const situation = await getSituation(ctx.businessId, input.situationId);
+    if (!staff || !situation || !situation.personas.some((p) => p.id === input.personaId)) {
+      return errorResponse(400, "bad_request", "Unknown staff, situation or persona.");
+    }
+    // AD-R2-25: in Staff mode the picked staff member must have given consent.
+    if (ctx.kind === "staffMode" && !(await hasConsent(staff.id))) {
+      return errorResponse(403, "consent_required", "Consent is required first.");
+    }
+
+    // D-33: LLM scoring with keyword fallback when the LLM is active, else keyword scoring. Over the AI limit the
+    // attempt is still saved, scored with keywords, with no 429 (spec OQ-34, AC-19).
+    let llm = getLlmProvider();
+    if (llm !== null && !(await tryConsumeAiForScoring(ip, ctx.businessId, now))) {
+      log("warn", "rate_limited", { kind: "ai" });
+      llm = null;
+    }
+    const scored = await scoreOnServer(input.turns, situation, input.lang, llm);
     const attempt: Attempt = {
       id: `att_${randomBytes(8).toString("hex")}`,
       ...input,
@@ -74,9 +89,20 @@ export async function POST(request: Request) {
       feedback: { text: scored.feedbackText, lang: input.lang },
       scoringSource: scored.scoringSource,
     };
-    await updateDb((d) => {
-      d.attempts.push(attempt);
-    });
+    // R2-10: metering from the turn sources; month from the server save time (AD-R2-9). Never refused for minutes
+    // (AC-36).
+    const savedAt = clockNow();
+    await insertAttempt(
+      ctx.businessId,
+      attempt,
+      {
+        metered: isMetered(input.turns),
+        minutes: minutesFor(input.turns, input.durationSec),
+        pool: ctx.business.isDemo ? "demo" : ctx.businessId,
+        month: istMonth(savedAt),
+      },
+      savedAt,
+    );
     log("info", "attempt_saved", {
       attemptId: attempt.id,
       personaId: attempt.personaId,
@@ -86,23 +112,22 @@ export async function POST(request: Request) {
       turns: attempt.turns.length,
     });
     return Response.json({ attempt, feedbackTts: scored.feedbackTts }); // PM-58: not stored
-  } catch {
-    return error(500, "internal", "Could not save the attempt.");
-  }
-}
+  },
+  { context: { demo: "yes", owner: "no", staffMode: "yes", staff: "own" } },
+);
 
-// Newest first: the reverse of the saved order (AD-8). Filters match exactly; unknown values give [].
-export async function GET(request: Request) {
-  const q = new URL(request.url).searchParams;
-  const staffId = q.get("staffId");
-  const situationId = q.get("situationId");
-  try {
-    const db = await readDb();
-    const attempts = db.attempts
-      .filter((a) => (staffId === null || a.staffId === staffId) && (situationId === null || a.situationId === situationId))
-      .reverse();
+const Query = z.object({ staffId: z.string().optional(), situationId: z.string().optional() });
+
+// Newest first (AD-8). Filters match exactly; unknown values give []. Staff context: own attempts only.
+export const GET = route(
+  async ({ ctx, query }) => {
+    let staffId = query.staffId;
+    if (ctx.kind === "staff") {
+      if (staffId !== undefined && !isOwnStaff(ctx, staffId)) return errorResponse(403, "forbidden", "Not allowed.");
+      staffId = ctx.user!.id;
+    }
+    const attempts = await listAttempts(ctx.businessId, { staffId, situationId: query.situationId });
     return Response.json({ attempts });
-  } catch {
-    return error(500, "internal", "Could not read data.");
-  }
-}
+  },
+  { context: { demo: "yes", owner: "yes", staffMode: "no", staff: "own" }, query: Query },
+);

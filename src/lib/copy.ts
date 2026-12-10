@@ -247,6 +247,13 @@ export const COPY = {
   "cert.passed": { hinglish: "Pass ki gayi situations:", hi: "पास की गई स्थितियाँ:", en: "Situations passed:" },
   "cert.share": { hinglish: "Share kijiye", hi: "शेयर कीजिए", en: "Share" },
   "cert.download": { hinglish: "Download kijiye", hi: "डाउनलोड कीजिए", en: "Download" },
+  // WP-N: design.md R2-5 (reminder box) and the push notification text (RQ-5).
+  "remind.title": { hinglish: "Practice reminder", hi: "अभ्यास रिमाइंडर", en: "Practice reminders" },
+  "remind.body": { hinglish: "Kuch din practice na ho toh hum yaad dilayenge.", hi: "कुछ दिन अभ्यास न हो तो हम याद दिलाएँगे।", en: "We remind you when you have not practised for a few days." },
+  "remind.allow": { hinglish: "Reminder chalu kijiye", hi: "रिमाइंडर चालू कीजिए", en: "Turn on reminders" },
+  "remind.on": { hinglish: "Reminder chalu hain.", hi: "रिमाइंडर चालू हैं।", en: "Reminders are on." },
+  "remind.denied": { hinglish: "Notification ki permission band hai. Phone settings mein chalu kijiye.", hi: "नोटिफ़िकेशन की अनुमति बंद है। फ़ोन सेटिंग्स में चालू कीजिए।", en: "Notifications are blocked. Turn them on in phone settings." },
+  "push.body": { hinglish: "{name}, kuch din se practice nahi hui. Aaj ek chhoti call kar lijiye.", hi: "{name}, कुछ दिनों से अभ्यास नहीं हुआ। आज एक छोटी कॉल कर लीजिए।", en: "{name}, you have not practised for a few days. Try a short call today." },
 } satisfies Record<string, CopyEntry>;
 
 export type CopyKey = keyof typeof COPY;

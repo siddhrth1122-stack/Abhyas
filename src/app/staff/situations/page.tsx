@@ -8,6 +8,7 @@ import { FullScreenNotice } from "@/components/FullScreenNotice";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { NavLink } from "@/components/NavLink";
 import { PersonaCard } from "@/components/PersonaCard";
+import { ReminderBox } from "@/components/ReminderBox";
 import { SituationCard } from "@/components/SituationCard";
 import { withBiz } from "@/lib/client/api";
 import { buildUrl } from "@/lib/client/authApi";
@@ -117,6 +118,7 @@ function SituationsPage() {
             );
           })}
           <NavLink href={buildUrl("/progress", { staff: staffId })}>{t("progress.mine", lang)}</NavLink>
+          <ReminderBox lang={lang} />
           </div>
         </>
       ) : null}

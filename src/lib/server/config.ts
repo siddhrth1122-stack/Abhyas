@@ -1,6 +1,6 @@
 import "server-only";
 import type { LlmProvider, SttProvider, TtsProvider, TtsRole } from "../types";
-import { otpMode, signInOn, vapidKeys, type OtpMode } from "./env";
+import { otpMode, signInOn, type OtpMode } from "./env";
 import { log } from "./log";
 import { createAnthropicLlm } from "./providers/llm/anthropic";
 import { createOpenAiLlm } from "./providers/llm/openai";
@@ -11,6 +11,7 @@ import { createWisprStt } from "./providers/stt/wispr";
 import { createElevenLabsTts, ELEVENLABS_TTS_DEFAULT_MODEL } from "./providers/tts/elevenlabs";
 import { parseRoleMap, SARVAM_DEFAULT_SPEAKERS } from "./providers/tts/roles";
 import { createSarvamTts, SARVAM_TTS_DEFAULT_MODEL } from "./providers/tts/sarvam";
+import { pushState } from "./push";
 
 // Provider and storage resolution from env (spec 2.7, 2.8, 2.9; architecture AD-9, AA-6).
 // This is the only module that reads key variables. Keys never leave this module.
@@ -108,8 +109,6 @@ export function getConfig(): AppConfig {
     reason: llmReason,
   };
 
-  const vapid = vapidKeys();
-
   return {
     mode: sttActive || ttsActive || llmActive ? "keyed" : "demo",
     stt,
@@ -117,7 +116,7 @@ export function getConfig(): AppConfig {
     llm,
     storage: "postgres",
     auth: { otpMode: otpMode(), signIn: signInOn() },
-    push: { enabled: vapid !== null, publicKey: vapid ? vapid.publicKey : null },
+    push: pushState(),
     features: {
       ownerFlow: llmActive,
       llmGuest: llmActive,

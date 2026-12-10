@@ -90,3 +90,43 @@ Two blockers (the OTP lock and the staff-mode PIN lock can both be bypassed with
 - Certificate rule (seed situations only, earliest pass per situation, latest of those as the date) and progress weeks (Monday in IST via `Asia/Kolkata`) match spec 5.7.
 - The migration is additive only (new tables in a new database). Round 1's Blob file is not touched, so going back to Round 1 needs no down migration.
 - CLAUDE.md: no em-dash or emoji in `src/`; `tsconfig.tsbuildinfo` is unchanged in the diff; deletion of `db.ts` and `storage/*` matches D-1; the other file-ownership deviations match D-2 to D-11 as far as sampled.
+
+## Round 2 (commit 03ae149, diff 6c15906..03ae149)
+
+Scope: the source and test diff, OQ-48 to OQ-51, and the code they call. Full suite: 783 passed (61 files).
+
+### Fix checks
+
+- **B-1 (fixed).** `verifyCode` (`src/lib/server/auth/otp.ts:177-189`) now starts its transaction with `lockPhoneState` (`src/lib/server/db/auth.ts:192-200`). That function inserts the state row if it is missing (`on conflict do nothing`), then runs `select ... for update` and re-checks `locked_until`. Insert race: under READ COMMITTED a second insert for a new phone waits for the first inserter's commit and then does nothing. The next statement takes a fresh snapshot, so the `for update` always finds the row and queues behind the holder. A waiter re-reads `locked_until` after the holder commits. Every path out of the callback returns a value (commit) or throws (rollback in `fromPgPool.tx`), so no transaction is left open. `accept` runs on the same `tx`, and nested `tx` reuses the client, so nothing inside the lock needs a second pool connection (no pool deadlock). The threshold and count (`WRONG_LIMIT` 5, `recordWrongCode` unchanged) match the existing contract. "Expired" is still not counted. All three callers (signup, login, email change) go through this path.
+- **B-2 (fixed).** The staff-mode exit route (`src/app/api/session/staff-mode/exit/route.ts:21-38`) runs one transaction. It starts with `getOwnerPinState(..., tx, true)` (`select ... for update` on the owner row, `src/lib/server/db/users.ts:89-97`). `recordWrongPin`'s inner `db.tx` reuses the outer transaction (nested call), so the increment and lock happen under the row lock. The limit (5) and lock time (15 min) are unchanged. The transaction returns a value on every path. The lock order is users, then sessions. No other code path takes a sessions row lock and then the owner's users row, except the business-delete cascade, which also deletes that users row first through `businesses`.
+- **M-1 (fixed, matches OQ-48).** `z.number().min(0).max(300)` (`src/app/api/attempts/route.ts:48`) rejects -1, 300.001, 18000, 1e11, NaN and Infinity (checked: `JSON.parse("1e400")` gives `Infinity`, which zod 4 rejects). Body validation runs in the `route` wrapper before the handler, so a 400 writes no attempt and no ledger row (also covered by `tests/review1.test.ts:190`). Values are not clamped.
+- **N-1 (fixed, matches OQ-49).** `csvText` (`src/lib/csv.ts:14-16`) uses `/^[=+\-@\t\r]/`. It is applied only to staff, situation and persona (`src/app/api/export/route.ts:18`), before `csvField` quoting. The header and the number, boolean and date fields are untouched.
+- **N-2 (fixed, matches OQ-50).** `BACKUP_RETENTION_MS` is 142 h. The job skips `uploadedAt >= now - 142h` (`src/lib/server/jobs/backup.ts:84-88`), so a backup is kept at exactly T + 142 h and deleted at T + 142 h + 1 ms.
+- **N-3 (fixed).** `readCookie` returns null for a malformed value of the named cookie only (`src/lib/server/auth/context.ts:35-40`).
+- **N-4 (fixed).** A 23505 error on `users_active_phone` from the rolled-back transaction maps to 409 `phone_in_use` (`src/app/api/auth/signup/complete/route.ts:60-64`). Other errors are rethrown.
+- **N-5.** Not changed, as decided in OQ-51.
+- **Unrequested changes.** None found. The only other diff besides src/ and tests/ is the 4 OQ lines in spec.md.
+
+### Postgres verification (real server, not PGlite)
+
+I started a throw-away PostgreSQL 16.15 cluster (initdb run as user `postgres`, port 55440). I ran the app's routes against it through `DATABASE_URL` and the app's `pg` pool (max 10). Each run sent 30 parallel wrong guesses and then the right code or PIN. Scripts: `/tmp/claude-0/-home-user-Abhyas/6d13b457-3365-59ee-9b63-251cef89f1d5/scratchpad/pgrepro/tpl.ts`, `.../pgrepro/new/`, `.../pgrepro/old/`.
+
+- **Before the fix (code at 6c15906):** all 30 OTP guesses got 400 `otp_wrong` (lock bypassed). For the PIN, 29 guesses got 400 and the right PIN (4321, request 22) got 200. So the race is real on Postgres.
+- **After the fix (03ae149):** exactly 5 guesses got 400, the other 25 got 429, and the right code or PIN afterwards got 429. This held in 3 of 3 runs for both tests.
+- I stopped the cluster afterwards.
+
+### Findings
+
+#### R2-N1 (minor, NON-BLOCKING): reverse lock order between OTP verify and business deletion
+
+- **Code:** `src/lib/server/auth/otp.ts:178-179` (via `src/lib/server/db/auth.ts:193-196`, then `newestOpenChallenge ... for update` at `auth.ts:158-162`) locks `otp_phone_state` first and the `otp_challenges` row second. `deleteBusiness` (`src/lib/server/db/businesses.ts:124-125`) deletes `otp_challenges` first and `otp_phone_state` second. Before this commit both transactions took the locks in the same order (challenge, then phone state); B-1 reversed the order on the verify side.
+- **How it fails:** an owner confirms POST /api/business/delete while a login or email-change verify for a phone of that business is between its two statements. Postgres finds the deadlock after `deadlock_timeout` (1 s) and aborts one of the two with 40P01, which the user sees as a 500. Retrying works and no data is damaged. The time window is milliseconds and needs both actions at the same moment. I did not reproduce it.
+- **Suggested fix:** in `deleteBusiness`, delete `otp_phone_state` before `otp_challenges` (move line 125 above line 124).
+
+#### R2-I1 (info, no action)
+
+The pre-check `phoneLockedUntil` before the transaction (`otp.ts:172-175`) is now redundant but harmless. It is a cheap early 429 and the authoritative check is inside the lock.
+
+### Verdict
+
+**APPROVED.** No blocking or major issue is left. B-1 and B-2 hold on a real Postgres. R2-N1 is minor and can be fixed later.

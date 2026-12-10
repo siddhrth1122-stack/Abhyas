@@ -57,8 +57,9 @@ export const routes: RouteEntry[] = [
     file: "src/app/api/situations/[id]/route.ts",
     method: "PATCH",
     contexts: OWNER_CONTENT,
-    valid: { query: DEMO, params: { id: "<owner situation id with no personas>" }, body: { personas: ["<one PersonaDraft>"] } },
-    invalid: { query: DEMO, params: { id: "<owner situation id with no personas>" }, body: { personas: [] } },
+    // sit-0e0e0e0e0e0e: owner situation with no personas, created in hotel-kesar by tests/routeMatrix.test.ts.
+    valid: { query: DEMO, params: { id: "sit-0e0e0e0e0e0e" }, body: { personas: ["<one PersonaDraft>"] } },
+    invalid: { query: DEMO, params: { id: "sit-0e0e0e0e0e0e" }, body: { personas: [] } },
     ids: ["hotel-kesar"],
   },
   {

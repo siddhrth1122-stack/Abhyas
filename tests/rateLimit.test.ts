@@ -84,6 +84,74 @@ describe("AC-19 paid limits", () => {
   });
 });
 
+describe("AC-19 POST /api/attempts over the AI limit (spec OQ-34)", () => {
+  it("returns 200, saves and meters the attempt with keyword scoring, logs rate_limited and does not call the LLM", async () => {
+    const { POST } = await import("../src/app/api/attempts/route");
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.stubEnv("LLM_PROVIDER", "openai");
+    vi.stubEnv("LLM_MODEL", "test-model");
+    vi.stubEnv("OPENAI_API_KEY", "sk-test-invalid");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      for (let i = 0; i < 20; i++) expect(await checkPaid("ai", "7.7.7.7", "hotel-kesar", at(i))).toEqual({ ok: true });
+      setClockForTests(at(30));
+      const turn = {
+        id: "t1",
+        speaker: "staff",
+        text: "sorry sir",
+        textDeva: null,
+        status: "ok",
+        kind: "staff",
+        atMs: 0,
+        durationMs: 1000,
+        confidence: null,
+        sttSource: "browser",
+        replySource: "llm",
+        ttsSource: "browser",
+      };
+      const body = {
+        staffId: "staff-ravi",
+        situationId: "sit-early-checkin",
+        personaId: "p-emma",
+        lang: "hinglish",
+        mode: "keyed",
+        startedAt: "2026-12-10T06:28:00.000Z",
+        endedAt: "2026-12-10T06:29:30.000Z",
+        durationSec: 90,
+        endReason: "end_button",
+        pushToTalkUsed: false,
+        turns: [turn],
+      };
+      const res = await POST(
+        new Request("http://localhost/api/attempts?biz=hotel-kesar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": "7.7.7.7" },
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(res.status).toBe(200);
+      const { attempt } = await res.json();
+      expect(attempt.scoringSource).toBe("keyword");
+      expect(fetchSpy).not.toHaveBeenCalled();
+      const events = stdout.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('"event":"rate_limited"'));
+      expect(events.map((l) => JSON.parse(l))).toEqual([expect.objectContaining({ level: "warn", kind: "ai" })]);
+      const saved = await db.sql.query<{ metered: boolean; minutes: number; scoring_source: string }>(
+        "select metered, minutes, scoring_source from attempts where id = $1",
+        [attempt.id],
+      );
+      expect(saved).toEqual([{ metered: true, minutes: 2, scoring_source: "keyword" }]);
+      const ledger = await db.sql.query<{ pool: string; minutes: number }>("select pool, minutes from usage_ledger where attempt_id = $1", [attempt.id]);
+      expect(ledger).toEqual([{ pool: "demo", minutes: 2 }]);
+    } finally {
+      setClockForTests(null);
+      stdout.mockRestore();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("AC-6 per-IP OTP limit (AD-R2-24)", () => {
   it("allows 10 code issues from one IP in an hour and refuses the 11th", async () => {
     for (let i = 0; i < 10; i++) {

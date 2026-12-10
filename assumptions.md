@@ -183,7 +183,7 @@ architecture.md was written before the PM decisions OQ-24 to OQ-42 and has not b
 - D-8 `resetDemo` lives in `jobs/demoReset.ts` (WP-M) using WP-A's exported seed helpers, instead of `db/seed.ts` (arch R2-6), so WP-M does not edit a WP-A file in batch 1.
 - D-9 `tests/copy.test.ts` (E-6) is assigned to WP-G0, the first package to change an existing copy key.
 - D-10 WP-W (customer wording) is a new package not in arch R2-22 (see section 6 item 9).
-- D-11 Sentry v11 removed `sendDefaultPii`; WP-P sets `dataCollection` off instead (arch R2-14.2 intent unchanged)
+- D-11 Sentry v11 removed `sendDefaultPii`; WP-P sets `dataCollection` off instead (including `databaseQueryData` and `stackFrameVariables`) (arch R2-14.2 intent unchanged)
 
 ## 8. Questions (answer before BUILD; the packages each one blocks are named)
 

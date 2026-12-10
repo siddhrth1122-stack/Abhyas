@@ -5,7 +5,8 @@ import type { NodeOptions } from "@sentry/nextjs";
 // non-empty, and only then imported (dynamic import), so with the DSN empty it is never initialised.
 //
 // Sentry v11 removed `sendDefaultPii`; an unset `dataCollection` now collects everything (user info and IP, cookies,
-// headers, bodies, query values). So `dataCollection` is set explicitly to collect none of these (assumptions D-11).
+// headers, bodies, query values, database query data, stack frame variables). So `dataCollection` is set explicitly to
+// collect none of these (assumptions D-11).
 // Sources (checked 10 December 2026):
 // - https://docs.sentry.io/platforms/javascript/migration/v10-to-v11/ ("`sendDefaultPii` was removed. Use
 //   `dataCollection` instead.")
@@ -20,6 +21,8 @@ export const SENTRY_DATA_COLLECTION = {
   httpBodies: [],
   httpHeaders: false,
   urlQueryParams: false,
+  databaseQueryData: false,
+  stackFrameVariables: false,
 } satisfies NonNullable<NodeOptions["dataCollection"]>;
 
 const SCRUBBED = "[scrubbed]";

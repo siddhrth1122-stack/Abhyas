@@ -77,6 +77,8 @@ describe("AC-53 Sentry initialisation", () => {
       httpBodies: [],
       httpHeaders: false,
       urlQueryParams: false,
+      databaseQueryData: false,
+      stackFrameVariables: false,
     });
     expect(options.dataCollection).toBe(SENTRY_DATA_COLLECTION);
     expect(typeof options.beforeSend).toBe("function");

@@ -36,4 +36,15 @@ describe("web app manifest", () => {
       expect(src).toContain(`addEventListener("${ev}"`);
     }
   });
+
+  // Spec OQ-28, architecture R2-13.2: Digital Asset Links for the Android app (full screen, no URL bar).
+  it("serves assetlinks.json for in.abhyaas.app with a SHA-256 fingerprint", () => {
+    const links = JSON.parse(readFileSync(new URL("../public/.well-known/assetlinks.json", import.meta.url), "utf8"));
+    expect(links).toHaveLength(1);
+    expect(links[0].relation).toEqual(["delegate_permission/common.handle_all_urls"]);
+    expect(links[0].target.namespace).toBe("android_app");
+    expect(links[0].target.package_name).toBe("in.abhyaas.app");
+    expect(links[0].target.sha256_cert_fingerprints).toHaveLength(1);
+    expect(links[0].target.sha256_cert_fingerprints[0]).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  });
 });

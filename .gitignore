@@ -9,3 +9,8 @@ coverage
 # Playwright output
 test-results/
 playwright-report/
+
+# Android signing keys and their passwords (never commit; OQ-28)
+*.keystore
+*.jks
+*.keystore-password.txt

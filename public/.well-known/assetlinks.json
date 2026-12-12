@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.abhyaas.app",
+      "sha256_cert_fingerprints": [
+        "50:26:98:B7:64:59:67:FE:E9:72:6F:EF:C0:37:C8:23:98:A7:7A:97:63:C1:C8:42:37:DC:57:69:6D:6A:CC:9F"
+      ]
+    }
+  }
+]

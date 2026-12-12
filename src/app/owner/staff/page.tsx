@@ -91,14 +91,14 @@ export default function StaffListPage() {
     <PageShell back={{ href: "/owner" }}>
       {(lang) => (
         <>
-          <h1 className="text-2xl font-semibold">{t("staffm.title", lang)}</h1>
+          <h1 className="text-2xl font-bold">{t("staffm.title", lang)}</h1>
           {banner ? <Banner>{t(banner.key, lang, { name: banner.name })}</Banner> : null}
           {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
           {load.status === "ok" && load.staff.length === 0 ? <p className="text-base">{t("staffm.empty", lang)}</p> : null}
           {load.status === "ok" ? (
             <ul className="flex flex-col gap-2">
               {load.staff.map((s) => (
-                <li key={s.id} className="flex flex-col gap-2 rounded-lg border border-slate-200 px-4 py-3 text-base">
+                <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-base shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <span className="font-semibold">{s.name}</span>
                     <span className="shrink-0 text-slate-600">{ROLE_LABELS[s.roleKey][lang]}</span>
@@ -109,16 +109,16 @@ export default function StaffListPage() {
                     <div className="flex flex-col gap-2">
                       <p>{t("staffm.removeConfirm", lang, { name: s.name })}</p>
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => void remove(s)} className="min-h-12 rounded-lg bg-slate-900 px-4 text-base text-white">
+                        <button type="button" onClick={() => void remove(s)} className="min-h-12 rounded-lg bg-teal-700 px-4 text-base font-semibold text-white hover:bg-teal-800">
                           {t("common.yes", lang)}
                         </button>
-                        <button type="button" onClick={() => setConfirmId(null)} className="min-h-12 rounded-lg border border-slate-900 px-4 text-base">
+                        <button type="button" onClick={() => setConfirmId(null)} className="min-h-12 rounded-lg border-2 border-teal-700 px-4 text-base font-semibold text-teal-800 hover:bg-teal-50">
                           {t("common.no", lang)}
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <button type="button" onClick={() => setConfirmId(s.id)} className="min-h-12 self-end rounded-lg border border-slate-900 px-4 text-base">
+                    <button type="button" onClick={() => setConfirmId(s.id)} className="min-h-12 self-end rounded-lg border-2 border-teal-700 px-4 text-base font-semibold text-teal-800 hover:bg-teal-50">
                       {t("staffm.remove", lang)}
                     </button>
                   )}
@@ -129,7 +129,7 @@ export default function StaffListPage() {
           {load.status === "error" ? (
             <FullScreenNotice notice={{ kind: "error", message: "error.load", onRetry: fetchStaff }} lang={lang} onBack={() => router.push("/owner")} />
           ) : null}
-          <h2 className="text-xl font-semibold">{t("staffm.addTitle", lang)}</h2>
+          <h2 className="text-lg font-semibold">{t("staffm.addTitle", lang)}</h2>
           <Field
             id="staffName"
             label={t("staffm.name", lang)}

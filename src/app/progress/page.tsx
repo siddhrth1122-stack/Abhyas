@@ -74,7 +74,7 @@ function ProgressPage() {
         <ModeBadge config={cfg.config} />
       </header>
       <NavLink href={back}>{t("common.back", lang)}</NavLink>
-      <h1 className="text-2xl font-semibold">{t("progress.title", lang)}</h1>
+      <h1 className="text-2xl font-bold">{t("progress.title", lang)}</h1>
       {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
       {load.status === "ok"
         ? load.staff.map((s) => {
@@ -82,8 +82,8 @@ function ProgressPage() {
             const th = "border-b border-slate-300 px-3 py-2 text-left font-semibold";
             const td = "border-b border-slate-200 px-3 py-2";
             return (
-              <section key={s.staffId} className="flex flex-col gap-3" data-testid="progress-staff">
-                <h2 className="text-xl font-semibold">{s.name}</h2>
+              <section key={s.staffId} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="progress-staff">
+                <h2 className="text-lg font-semibold">{s.name}</h2>
                 {s.rows.length === 0 ? (
                   <p className="text-base">{t("dash.empty", lang)}</p>
                 ) : (

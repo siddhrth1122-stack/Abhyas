@@ -447,7 +447,7 @@ export default function NewSituationPage() {
 
       {phase === "describe" && vs === "listening" ? (
         <>
-          <div className="min-h-24 rounded-lg border border-slate-200 px-4 py-3 text-base" aria-live="polite">
+          <div className="min-h-24 rounded-2xl border border-slate-200 bg-white p-4 text-base shadow-sm" aria-live="polite">
             {caption}
           </div>
           <BigButton label={t("owner.done", lang)} onClick={() => void finishDescribe()} />

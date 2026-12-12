@@ -67,7 +67,7 @@ How to read these:
 - **Voice-first:** live captions, a customer who interrupts and pushes back, spoken coach feedback (spec-round1 section 2, D-2).
 - **The owner creates situations by voice:** the owner describes a situation out loud, the app turns it into a practice situation with customer personas, and the owner confirms with "Haan" (spec-round1 Flow 1, D-20).
 - **Ready for each trade:** starter packs for hotel, restaurant or cafe, retail shop, salon and spa, clinic and pharmacy, gym, and custom types, with roles named per trade (spec 5.1). Demo businesses let anyone try each trade with no sign-up (spec 5.2).
-- **Runs on a cheap phone:** an installable web app (spec 5.6). An Android app that opens it full screen is planned but not built yet. Without paid keys it still works in the browser, using the browser's own speech (keyless mode).
+- **Runs on a cheap phone:** an installable web app (spec 5.6). An Android app (APK) that opens it full screen can be installed from the start screen. Without paid keys it still works in the browser, using the browser's own speech (keyless mode).
 - **Owner tools:** a progress view per staff member, a certificate once every starter situation is passed at 60 or more, push reminders, a "Remind on WhatsApp" link and CSV export (spec 5.7, 5.8).
 - **Small-business pricing** (spec 5.5; shown only, no payment step this round):
 
@@ -104,7 +104,7 @@ Short summary of `architecture.md` Part R2:
 - **Accounts:** phone plus email OTP; roles of owner, Staff mode and staff; per-staff consent before practice (R2-7).
 - **Metering:** minutes are metered per call from the provider sources used, counted per IST month, warned at 80% and blocked at 100%. Demo businesses share 1,500 minutes a month (warning at 1,200), with a per-IP cap of 30 demo minutes a day (R2-10, spec OQ-52, OQ-53).
 - **Operations:** daily encrypted backups, Sentry with personal data scrubbed, Vercel Web Analytics (page views only), a health endpoint and structured logs (R2-14, R2-19).
-- **Tests:** 800 automated tests (Vitest, on an in-process Postgres), plus simulated user tests in a headless browser.
+- **Tests:** 802 automated tests (Vitest, on an in-process Postgres), plus simulated user tests in a headless browser.
 
 ---
 

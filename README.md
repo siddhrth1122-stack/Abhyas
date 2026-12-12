@@ -38,11 +38,11 @@ Log in works the same way: enter the phone number, and the code is shown on the 
 
 ## Live link
 
-To be completed at live setup: the live link (https://abhyaas-sidprak.vercel.app), its Neon database, email sign-in through Brevo, push reminders and the Vercel settings. Until then, the Docker setup above is the reference.
+The app is live at https://abhyaas-sidprak.vercel.app. It runs on Vercel with a Neon Postgres database, email sign-in codes sent through Brevo, push reminders, daily encrypted backups and Sentry error reporting. The Docker setup above is the reference for running it yourself.
 
 ## Install on a phone
 
-The app is an installable web app. Microphones need https (or localhost), so use the live link once it is set up.
+The app is an installable web app. Microphones need https (or localhost), so use the live link.
 
 iPhone (Safari):
 
@@ -51,7 +51,7 @@ iPhone (Safari):
 3. Scroll down and tap **Add to Home Screen**.
 4. Tap **Add**. The Abhyaas icon appears on the home screen and opens the app full screen.
 
-Android app: to be completed at live setup. The APK has not been built, so there is no "Install Android app" link in this build.
+Android app: tap **Install Android app** on the start screen or on owner home (or open https://abhyaas-sidprak.vercel.app/abhyaas.apk) to download the app. It opens the live link full screen. If the phone asks, allow installing from your browser. The app is signed with a self-signed key, so it is installed outside the Play Store.
 
 ## Try a practice call
 

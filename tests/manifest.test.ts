@@ -12,7 +12,7 @@ describe("web app manifest", () => {
     expect(m.start_url).toBe("/");
     expect(m.display).toBe("standalone");
     expect(m.background_color).toBe("#ffffff");
-    expect(m.theme_color).toBe("#ffffff");
+    expect(m.theme_color).toBe("#0f766e"); // spec OQ-58
   });
 
   it("lists 192 and 512 px PNG icons that exist with those sizes", () => {

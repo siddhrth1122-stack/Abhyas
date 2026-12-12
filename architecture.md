@@ -685,7 +685,7 @@ Set for every path in `next.config.mjs` `headers()` (applies to pages, API route
 
 ### R2-13.1 PWA (spec 5.6, AC-38)
 
-- Manifest from `src/app/manifest.ts`: `name` and `short_name` "Abhyaas", `start_url` "/", `display` "standalone", `background_color` and `theme_color` white (design.md R2-4), icons `/icons/icon-192.png` and `/icons/icon-512.png` (PNG, design.md R2-4 look; one also marked `purpose: "maskable"` if the art allows).
+- Manifest from `src/app/manifest.ts`: `name` and `short_name` "Abhyaas", `start_url` "/", `display` "standalone", `background_color` white and `theme_color` teal-700 `#0f766e` (spec OQ-58, design.md R2-4), icons `/icons/icon-192.png` and `/icons/icon-512.png` (PNG, design.md R2-4 look; one also marked `purpose: "maskable"` if the art allows).
 - `public/sw.js`: `install` (skipWaiting), `activate` (clients.claim), a pass-through `fetch` handler that never caches (offline use is a non-goal; cached API data would be wrong), plus R2-12 handlers. Registered from the root layout's client component on every page with scope `/`.
 
 ### R2-13.2 Android APK (spec 5.6, AC-39, AC-40)

@@ -956,7 +956,7 @@ Three BigButtons with `checked`, order Lite, Starter, Growth. Text is fixed Engl
 ## R2-4. Step 4: phone app
 
 - A1 bottom and O1 bottom (signed-in and demo): text link "Install Android app" (fixed, AC-40), round-1 secondary link style, downloads the APK (OQ-26). If the APK is deferred (OQ-28), the link is not shown on either screen.
-- App icon (192 and 512 px): slate-900 square, white Devanagari "अ" centred, no other text. Manifest `name` "Abhyaas", `theme_color` and `background_color` white.
+- App icon (192 and 512 px): slate-900 square, white Devanagari "अ" centred, no other text. Manifest `name` "Abhyaas", `background_color` white, `theme_color` teal-700 `#0f766e` (spec OQ-58).
 - Standalone mode needs no other UI: every screen already has Peeche or a home link.
 
 ---

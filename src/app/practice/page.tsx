@@ -438,13 +438,13 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
           <span className="text-slate-600">{t("briefing.headphonesHint", lang, {}, wording)}</span>
         </span>
       </label>
-      <div className="flex items-center gap-4">
+      <div className="flex items-start gap-4">
         <MicIndicator on={voice.micOn} lang={lang} />
         {status ? <span className="text-base" data-testid="status">{t(status, lang)}</span> : null}
       </div>
       <BigButton label={t("briefing.start", lang)} onClick={go} disabled={blocked !== null} />
       {ready && voice.vs === "idle" ? (
-        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800">
+        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg border-2 border-slate-900 bg-white px-4 text-base text-slate-900 hover:bg-slate-100">
           {t("common.micOn", lang)}
         </button>
       ) : null}
@@ -722,7 +722,7 @@ function ResultScreen({
         {t("result.home", lang)}
       </Link>
       {voice.vs === "idle" ? (
-        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800">
+        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg border-2 border-slate-900 bg-white px-4 text-base text-slate-900 hover:bg-slate-100">
           {t("common.micOn", lang)}
         </button>
       ) : null}

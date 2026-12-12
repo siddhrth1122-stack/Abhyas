@@ -276,6 +276,14 @@ Design and architecture questions. The user said: "Ask everything from product m
   - O1 Owner home shows a banner in a trial business: "Trial account. Staff mode PIN: 1234."
   - Trial businesses are not deleted automatically. Known limit: a random trial phone could match a real person's number, who would then get `phone_in_use` at sign-up (chance about 1 in 400 million per trial).
   - Tests: with `TRIAL_MODE` off the route gives 404 and config `auth.trial` false; with it on, a type gives 200, a session cookie, a business with `isTrial` true, plan growth, the starter pack and 2 consented staff; GET /api/me works with the cookie; calls/start in the trial business returns 200 when its usage is over 1,000; delete and email start return 403 `trial_blocked`; the 61st creation from one IP in an hour gives 429.
+- OQ-57 (user decision, 12 December 2026, for the finale) UI polish. Copy keys and spec-locked behaviour are kept unless named here.
+  - `BigButton` gets a secondary look: white background, slate-900 border and text. Primary stays as in 3.1.
+  - A1 Start: when `auth.trial` is true (OQ-56), the language row also holds a "Trial account" button at the top right, styled like the A5 one; it opens A5 Log in already in the trial phase (`/login?trial=1`, whose "Peeche" then goes back to A1). "Sign up" and "Log in" use the secondary look, so the demo businesses stand out. The mode badge stays (3.1, D-23).
+  - S4: tapping a situation scrolls the guest heading into view (smooth, or instant with reduced motion).
+  - S5 briefing: the mic indicator never wraps or shrinks; the status text wraps beside it. The `common.micOn` button on S5 and S7 uses the secondary look (AC-84 keeps it a separate tap).
+  - O1 Owner home: the Staff, dashboard, progress and settings links show as full-width bordered rows with a chevron. They stay links.
+  - `voice.noHindi` reads as information, not an error. English: "This phone has no Hindi voice, so an English voice speaks instead."
+  - Tests: the copy keys still exist in hi, hinglish and en; checked by screenshots on a phone-size browser.
 
 ## 10. Success measures
 

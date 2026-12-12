@@ -19,9 +19,11 @@ type StartBody = { ok: true; demoCode?: string };
 // A5 Log in and A3 Code entry as phases of one page (design.md R2-1, architecture AD-R2-21, AD-R2-22).
 function LoginPage() {
   const router = useRouter();
-  const ended = useSearchParams().get("ended") === "1";
+  const params = useSearchParams();
+  const ended = params.get("ended") === "1";
+  const fromStart = params.get("trial") === "1"; // spec OQ-57: A1's trial button
   const auth = useAuthConfig();
-  const [phase, setPhase] = useState<"phone" | "code" | "trial">("phone");
+  const [phase, setPhase] = useState<"phone" | "code" | "trial">(fromStart ? "trial" : "phone");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState<CopyKey | null>(null);
   const [formError, setFormError] = useState<CopyKey | null>(null);
@@ -74,7 +76,7 @@ function LoginPage() {
   }
 
   return (
-    <PageShell back={phase === "phone" ? { href: "/" } : { onClick: () => setPhase("phone") }}>
+    <PageShell back={phase === "phone" || (phase === "trial" && fromStart) ? { href: "/" } : { onClick: () => setPhase("phone") }}>
       {(lang) => {
         // Spec OQ-56: top-right Trial account button, also when email sign-in is off.
         const trialButton =
@@ -92,7 +94,8 @@ function LoginPage() {
               </button>
             </div>
           ) : null;
-        if (auth.status === "ok" && !auth.auth.signIn && phase !== "trial") {
+        const inTrial = phase === "trial" && auth.status === "ok" && auth.auth.trial;
+        if (auth.status === "ok" && !auth.auth.signIn && !inTrial) {
           return (
             <>
               {trialButton}
@@ -113,7 +116,7 @@ function LoginPage() {
             />
           );
         }
-        if (phase === "trial") {
+        if (inTrial) {
           return (
             <>
               <h1 className="text-2xl font-semibold">{t("trial.button", lang)}</h1>

@@ -83,7 +83,7 @@ export const COPY = {
   "result.home": { hinglish: "Shuruaat par jaayein", hi: "शुरुआत पर जाएँ", en: "Home" },
   "result.voiceHint": { hinglish: "'Phir se' ya 'Agla' boliye", hi: "'फिर से' या 'अगला' बोलिए", en: "Say 'Phir se' to retry or 'Agla' for the next guest" },
   "result.share": { hinglish: "WhatsApp par bhejiye", hi: "WhatsApp पर भेजिए", en: "Share on WhatsApp" },
-  "voice.noHindi": { hinglish: "Hindi awaaz install nahi hai, English awaaz use ho rahi hai.", hi: "हिन्दी आवाज़ इंस्टॉल नहीं है, अंग्रेज़ी आवाज़ इस्तेमाल हो रही है।", en: "No Hindi voice is installed, so an English voice is used." },
+  "voice.noHindi": { hinglish: "Is phone mein Hindi awaaz nahi hai, isliye English awaaz bolegi.", hi: "इस फ़ोन में हिन्दी आवाज़ नहीं है, इसलिए अंग्रेज़ी आवाज़ बोलेगी।", en: "This phone has no Hindi voice, so an English voice speaks instead." },
   "unsupported.banner": { hinglish: "Yeh browser awaaz nahi sun sakta. Chrome mein kholiye.", hi: "यह ब्राउज़र आवाज़ नहीं सुन सकता। Chrome में खोलिए।", en: "This browser cannot listen to speech. Open the app in Chrome." },
   "unsupported.title": { hinglish: "Yeh browser awaaz nahi sun sakta", hi: "यह ब्राउज़र आवाज़ नहीं सुन सकता", en: "This browser cannot listen to speech" },
   "unsupported.body": { hinglish: "Abhyaas ko Google Chrome mein kholiye. Computer par: http://localhost:3000", hi: "अभ्यास को Google Chrome में खोलिए। कंप्यूटर पर: http://localhost:3000", en: "Open Abhyaas in Google Chrome. On a computer: http://localhost:3000" },

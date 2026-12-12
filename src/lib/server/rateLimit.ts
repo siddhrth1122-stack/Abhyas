@@ -1,5 +1,5 @@
 import "server-only";
-import { consumeAll, isUnderLimit, recordHit, type Bucket } from "./db/rateLimit";
+import { consumeAll, consumeIfUnder, isUnderLimit, recordHit, type Bucket } from "./db/rateLimit";
 
 // Rate limits (architecture R2-9.1, AD-R2-24, spec S-5, OQ-25, OQ-34), stored in Postgres through db/rateLimit.ts.
 
@@ -11,6 +11,8 @@ const IP_LIMIT: Record<PaidKind, number> = { speech: 30, ai: 20 };
 const BUSINESS_PAID_LIMIT = 120;
 const OTP_WINDOW_SEC = 3600;
 const OTP_IP_LIMIT = 10;
+const DEMO_WINDOW_SEC = 86_400; // spec OQ-52
+const DEMO_IP_MINUTES = 30;
 
 function paidBuckets(kind: PaidKind, ip: string, businessId: string): Bucket[] {
   return [
@@ -45,4 +47,20 @@ export async function checkOtpIp(ip: string, now: Date): Promise<{ ok: true } | 
 // recorded (AD-R2-24).
 export async function recordOtpIp(ip: string, now: Date): Promise<void> {
   await recordHit(otpBucket(ip).bucket, now);
+}
+
+// Spec OQ-52: per-IP cap on demo minutes, bucket `ip:<ip>:demomin`, one hit per metered minute, 30 per 86400 s.
+function demoBucket(ip: string): Bucket {
+  return { bucket: `ip:${ip}:demomin`, windowSec: DEMO_WINDOW_SEC, limit: DEMO_IP_MINUTES };
+}
+
+// POST /api/calls/start in a demo business: true when the IP has used fewer than 30 demo minutes. Records nothing.
+export async function checkDemoIp(ip: string, now: Date): Promise<boolean> {
+  return isUnderLimit(demoBucket(ip), now);
+}
+
+// POST /api/attempts in a demo business: when the IP has used fewer than 30 demo minutes, records `minutes` hits and
+// returns true; else records nothing and returns false.
+export async function tryConsumeDemoMinutes(ip: string, minutes: number, now: Date): Promise<boolean> {
+  return consumeIfUnder(demoBucket(ip), minutes, now);
 }

@@ -3,6 +3,8 @@ import { isOwnStaff } from "@/lib/server/auth/context";
 import { errorResponse, route } from "@/lib/server/http";
 import { personaInBusiness, getUsage } from "@/lib/server/db/usage";
 import { getActiveStaff, hasConsent } from "@/lib/server/db/users";
+import { log } from "@/lib/server/log";
+import { checkDemoIp } from "@/lib/server/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +20,7 @@ const Body = z.object({
 });
 
 export const POST = route(
-  async ({ ctx, body, now }) => {
+  async ({ ctx, body, now, ip }) => {
     if (ctx.kind === "staff" && !isOwnStaff(ctx, body.staffId)) return errorResponse(403, "forbidden", "Not allowed.");
     const staff = await getActiveStaff(ctx.businessId, body.staffId);
     if (!staff || !(await personaInBusiness(ctx.businessId, body.situationId, body.personaId))) {
@@ -29,6 +31,11 @@ export const POST = route(
     }
     const usage = await getUsage(ctx.businessId, ctx.business.isDemo, ctx.business.plan, now);
     if (usage.blocked) return errorResponse(409, "minutes_used_up", "This month's practice minutes are used up.", { usage });
+    // Spec OQ-52: per-IP cap on demo minutes (30 per 24 hours).
+    if (ctx.business.isDemo && !(await checkDemoIp(ip, now))) {
+      log("warn", "rate_limited", { kind: "demo" });
+      return errorResponse(429, "rate_limited", "Too many demo practice minutes from this network today.");
+    }
     return Response.json({ ok: true, usage });
   },
   {

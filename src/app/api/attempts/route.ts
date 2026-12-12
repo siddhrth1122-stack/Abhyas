@@ -11,7 +11,7 @@ import { getActiveStaff, hasConsent } from "@/lib/server/db/users";
 import { errorResponse, route } from "@/lib/server/http";
 import { scoreOnServer } from "@/lib/server/llmScoring";
 import { log } from "@/lib/server/log";
-import { tryConsumeAiForScoring } from "@/lib/server/rateLimit";
+import { tryConsumeAiForScoring, tryConsumeDemoMinutes } from "@/lib/server/rateLimit";
 import type { Attempt } from "@/lib/types";
 import { customerLangField } from "@/lib/validation";
 
@@ -75,6 +75,13 @@ export const POST = route(
     // AD-R2-25: in Staff mode the picked staff member must have given consent.
     if (ctx.kind === "staffMode" && !(await hasConsent(staff.id))) {
       return errorResponse(403, "consent_required", "Consent is required first.");
+    }
+    // Spec OQ-52: per-IP cap on demo minutes; only minutes already used are checked, so this call is saved if under.
+    if (ctx.business.isDemo && minutesFor(input.turns, input.durationSec) > 0) {
+      if (!(await tryConsumeDemoMinutes(ip, minutesFor(input.turns, input.durationSec), now))) {
+        log("warn", "rate_limited", { kind: "demo" });
+        return errorResponse(429, "rate_limited", "Too many demo practice minutes from this network today.");
+      }
     }
 
     // D-33: LLM scoring with keyword fallback when the LLM is active, else keyword scoring. Over the AI limit the

@@ -41,6 +41,18 @@ export async function consumeAll(buckets: Bucket[], now: Date): Promise<number> 
   });
 }
 
+// In one transaction locked on the bucket: when it is below its limit, insert `n` hits and return true; else record
+// nothing and return false. Only hits already in the window are compared with the limit (spec OQ-52).
+export async function consumeIfUnder(b: Bucket, n: number, now: Date): Promise<boolean> {
+  const db = await getSql();
+  return db.tx(async (sql) => {
+    await lock(sql, b.bucket);
+    if ((await countInWindow(sql, b, now)) >= b.limit) return false;
+    for (let i = 0; i < n; i++) await sql.query("insert into rate_limit_hits (bucket, at) values ($1, $2)", [b.bucket, now]);
+    return true;
+  });
+}
+
 // True when the bucket is below its limit. Records nothing.
 export async function isUnderLimit(b: Bucket, now: Date): Promise<boolean> {
   const db = await getSql();

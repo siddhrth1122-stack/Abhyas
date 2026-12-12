@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { BigButton } from "@/components/BigButton";
+import { InstallAppLink } from "@/components/InstallAppLink";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { TYPE_LABELS } from "@/lib/businessTypes";
@@ -104,6 +105,7 @@ function Start() {
           <BigButton large label={t("start.demoTitle", lang)} subtitle={t("start.demoSub", lang)} onClick={() => router.push("/?demo=1")} />
           <BigButton secondary label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />
           <BigButton secondary label={t("start.signup", lang)} subtitle={t("start.signupSub", lang)} onClick={() => router.push("/signup")} />
+          <InstallAppLink />
         </>
       )}
     </main>

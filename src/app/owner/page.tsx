@@ -8,6 +8,7 @@ import { FullScreenNotice, type Notice } from "@/components/FullScreenNotice";
 import { KeyNotSetBadge } from "@/components/KeyNotSetBadge";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
+import { InstallAppLink } from "@/components/InstallAppLink";
 import { NavLink } from "@/components/NavLink";
 import { UsageLine } from "@/components/UsageLine";
 import { TYPE_LABELS, wordingFor } from "@/lib/businessTypes";
@@ -134,6 +135,7 @@ export default function OwnerPage() {
         <NavLink href="/owner/dashboard" row>{t("owner.dashboard", lang)}</NavLink>
         <NavLink href="/progress" row>{t("progress.title", lang)}</NavLink>
         {business && !demo ? <NavLink href="/owner/settings" row>{t("owner.settings", lang)}</NavLink> : null}
+        <InstallAppLink />
       </div>
       {load.status === "error" ? (
         <FullScreenNotice

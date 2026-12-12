@@ -47,4 +47,16 @@ describe("web app manifest", () => {
     expect(links[0].target.sha256_cert_fingerprints).toHaveLength(1);
     expect(links[0].target.sha256_cert_fingerprints[0]).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   });
+
+  // Spec OQ-28, AC-40: the Install link is shown only when the signed APK is committed.
+  it("has public/abhyaas.apk (a signed zip) whenever APK_AVAILABLE is true", async () => {
+    const { APK_AVAILABLE } = await import("@/lib/apk");
+    const apk = new URL("../public/abhyaas.apk", import.meta.url);
+    if (APK_AVAILABLE) {
+      expect(existsSync(apk)).toBe(true);
+      expect(readFileSync(apk).subarray(0, 2).toString("ascii")).toBe("PK");
+    } else {
+      expect(APK_AVAILABLE).toBe(false);
+    }
+  });
 });

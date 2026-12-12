@@ -28,7 +28,7 @@ async function session(businessId: string, userId: string, staffMode: boolean): 
   const token = randomBytes(32).toString("base64url");
   await db.sql.query(
     "insert into sessions (token_hash, user_id, business_id, staff_mode, created_at, expires_at) values ($1, $2, $3, $4, $5, $6)",
-    [createHash("sha256").update(token).digest("hex"), userId, businessId, staffMode, AT, new Date(AT.getTime() + 86_400_000)],
+    [createHash("sha256").update(token).digest("hex"), userId, businessId, staffMode, AT, new Date("2100-01-01T00:00:00Z")],
   );
   return token;
 }

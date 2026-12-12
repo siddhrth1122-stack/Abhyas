@@ -16,7 +16,7 @@ import { missingVoiceSupport, type Missing } from "@/lib/voice/support";
 type DemoBusiness = { id: string; name: string; city: string; type: BusinessType; customTypeName: string | null };
 type Load = { status: "loading" } | { status: "error" } | { status: "ok"; businesses: DemoBusiness[] };
 
-// A1 Start (design.md R2-1, DD-1; spec 5.2, OQ-59). A signed-in person is sent home. Main view and demo view (`/?demo=1`).
+// A1 Start (design.md R2-1, DD-1; spec 5.2, OQ-58). A signed-in person is sent home. Main view and demo view (`/?demo=1`).
 function Start() {
   const lang = useLang();
   const cfg = useConfig();
@@ -30,7 +30,7 @@ function Start() {
   useEffect(() => setMissing(missingVoiceSupport()), []);
   // O6 sends `/?deleted=1` after the business was deleted.
   useEffect(() => setDeleted(new URLSearchParams(window.location.search).get("deleted") === "1"), []);
-  // Spec OQ-59: `/?demo=1` is the demo view (business list); `/` is the main view. Read from the URL on every navigation.
+  // Spec OQ-58: `/?demo=1` is the demo view (business list); `/` is the main view. Read from the URL on every navigation.
   const search = useSearchParams();
   useEffect(() => setDemoView(search.get("demo") === "1"), [search]);
 
@@ -93,7 +93,7 @@ function Start() {
               ))
             : null}
           {cfg.config?.auth?.trial ? (
-            // Spec OQ-57, OQ-59: the trial account sits below the demo list; it opens Log in in the trial phase.
+            // Spec OQ-57, OQ-58: the trial account sits below the demo list; it opens Log in in the trial phase.
             <BigButton secondary label={t("trial.button", lang)} onClick={() => router.push("/login?trial=1")} />
           ) : null}
         </>

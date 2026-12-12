@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-// Primary button (spec OQ-59, design 1.2): teal-700, white text, full width, at least 48 px high. `large`: the one main action of a screen.
-// `checked` draws the check outline used for the current choice (design 1.2). `secondary`: white with a teal-700 border (spec OQ-57, OQ-59).
+// Primary button (spec OQ-58, design 1.2): teal-700, white text, full width, at least 48 px high. `large`: the one main action of a screen.
+// `checked` draws the check outline used for the current choice (design 1.2). `secondary`: white with a teal-700 border (spec OQ-57, OQ-58).
 export function BigButton({
   label,
   subtitle,

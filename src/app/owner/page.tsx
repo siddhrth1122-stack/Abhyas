@@ -94,22 +94,22 @@ export default function OwnerPage() {
         <LanguageSwitch value={lang} />
       </div>
       {business ? (
-        <div className="flex flex-col gap-2 lg:col-span-2">
-          <h1 className="text-2xl font-semibold">{business.name}</h1>
+        <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
+          <h1 className="text-2xl font-bold">{business.name}</h1>
           <p className="text-base text-slate-600">
             {business.type === "custom" && business.customTypeName ? business.customTypeName : TYPE_LABELS[business.type][lang]}
           </p>
           <UsageLine lang={lang} usage={me.status === "ok" ? me.me.usage : null} />
         </div>
       ) : (
-        <h1 className="text-2xl font-semibold lg:col-span-2">{t("owner.title", lang)}</h1>
+        <h1 className="text-2xl font-bold lg:col-span-2">{t("owner.title", lang)}</h1>
       )}
-      <h2 className="text-xl font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
+      <h2 className="text-lg font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
       {load.status === "loading" || (load.status === "ok" && me.status === "loading") ? <p className="text-base lg:col-start-1">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" && me.status === "ok" ? (
         <ul className="flex flex-col gap-2 lg:col-start-1">
           {load.situations.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3 text-base">
+            <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-base shadow-sm">
               <span>{s.title[lang]}</span>
               <span className="shrink-0 text-slate-600">{t("owner.personaCount", lang, { n: s.personas.length }, wordingFor(me.me.business.type))}</span>
             </li>

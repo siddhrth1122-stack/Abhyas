@@ -140,7 +140,7 @@ export default function SignupPage() {
         if (phase === "business") {
           return (
             <>
-              <h1 className="text-2xl font-semibold">{t("signup.bizTitle", lang)}</h1>
+              <h1 className="text-2xl font-bold">{t("signup.bizTitle", lang)}</h1>
               <Field
                 id="bizName"
                 label={t("signup.bizName", lang)}
@@ -193,7 +193,7 @@ export default function SignupPage() {
         return (
           <>
             {expired ? <Banner>{t("auth.sessionEnded", lang)}</Banner> : null}
-            <h1 className="text-2xl font-semibold">{t("start.signup", lang)}</h1>
+            <h1 className="text-2xl font-bold">{t("start.signup", lang)}</h1>
             <PhoneField lang={lang} value={phone} onChange={setPhone} error={phoneError ? t(phoneError, lang) : null} />
             <Field
               id="email"

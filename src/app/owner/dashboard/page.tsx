@@ -77,7 +77,7 @@ export default function DashboardPage() {
         <ModeBadge config={cfg.config} />
       </header>
       <NavLink href="/owner">{t("common.back", lang)}</NavLink>
-      <h1 className="text-2xl font-semibold">{t("dash.title", lang)}</h1>
+      <h1 className="text-2xl font-bold">{t("dash.title", lang)}</h1>
       <UsageLine lang={lang} usage={meta ? meta.usage : null} />
       <DashboardFilters
         lang={lang}
@@ -96,7 +96,7 @@ export default function DashboardPage() {
         <p className="text-base">{t(Object.values(filters).every((v) => v === "") ? "dash.empty" : "dash.noMatch", lang)}</p>
       ) : null}
       {load.status === "ok" && load.rows.length > 0 ? <DashboardTable rows={load.rows} lang={lang} /> : null}
-      <button type="button" className="rounded-lg bg-slate-900 px-4 py-3 text-base text-white" onClick={exportCsv}>
+      <button type="button" className="min-h-12 rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800" onClick={exportCsv}>
         {t("dash.export", lang)}
       </button>
       {exportError ? (

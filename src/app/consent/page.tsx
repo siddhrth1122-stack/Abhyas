@@ -60,7 +60,7 @@ function ConsentPage() {
       {(lang) => (
         <>
           {staffId !== null ? <p className="text-base font-semibold">{t("smode.label", lang)}</p> : null}
-          {staffName ? <h1 className="text-2xl font-semibold">{staffName}</h1> : null}
+          {staffName ? <h1 className="text-2xl font-bold">{staffName}</h1> : null}
           <ConsentNotice lang={lang} checked={checked} onChange={setChecked} heading={staffName ? "h2" : "h1"} />
           <BigButton label={t("auth.continue", lang)} disabled={!checked || busy || (staffId !== null && staffName === null)} onClick={() => void agree()} />
           {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}

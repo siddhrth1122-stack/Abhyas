@@ -67,7 +67,7 @@ How to read these:
 - **Voice-first:** live captions, a customer who interrupts and pushes back, spoken coach feedback (spec-round1 section 2, D-2).
 - **The owner creates situations by voice:** the owner describes a situation out loud, the app turns it into a practice situation with customer personas, and the owner confirms with "Haan" (spec-round1 Flow 1, D-20).
 - **Ready for each trade:** starter packs for hotel, restaurant or cafe, retail shop, salon and spa, clinic and pharmacy, gym, and custom types, with roles named per trade (spec 5.1). Demo businesses let anyone try each trade with no sign-up (spec 5.2).
-- **Runs on a cheap phone:** an installable web app plus an Android app that opens it full screen (spec 5.6). Without paid keys it still works in the browser, using the browser's own speech (keyless mode).
+- **Runs on a cheap phone:** an installable web app (spec 5.6). An Android app that opens it full screen is planned but not built yet. Without paid keys it still works in the browser, using the browser's own speech (keyless mode).
 - **Owner tools:** a progress view per staff member, a certificate once every starter situation is passed at 60 or more, push reminders, a "Remind on WhatsApp" link and CSV export (spec 5.7, 5.8).
 - **Small-business pricing** (spec 5.5; shown only, no payment step this round):
 
@@ -102,9 +102,9 @@ Short summary of `architecture.md` Part R2:
 - **Voice pipeline:** speech-to-text from the browser, Sarvam, ElevenLabs, OpenAI or Wispr. The customer's reply comes from a script or from an LLM (OpenAI or Anthropic). Text-to-speech comes from the browser, Sarvam or ElevenLabs. Each provider call times out at 8 seconds and falls back to the keyless path for that turn (R1 D-21).
 - **Scoring:** LLM scoring with a keyword fallback; the same keyword module also runs on the phone if the save request fails (R1 D-33).
 - **Accounts:** phone plus email OTP; roles of owner, Staff mode and staff; per-staff consent before practice (R2-7).
-- **Metering:** minutes are metered per call from the provider sources used, counted per IST month, warned at 80% and blocked at 100%. Demo businesses share 300 minutes a month, with a per-IP cap of 30 demo minutes a day (R2-10, spec OQ-52).
+- **Metering:** minutes are metered per call from the provider sources used, counted per IST month, warned at 80% and blocked at 100%. Demo businesses share 1,500 minutes a month (warning at 1,200), with a per-IP cap of 30 demo minutes a day (R2-10, spec OQ-52, OQ-53).
 - **Operations:** daily encrypted backups, Sentry with personal data scrubbed, Vercel Web Analytics (page views only), a health endpoint and structured logs (R2-14, R2-19).
-- **Tests:** 789 automated tests (Vitest, on an in-process Postgres), plus simulated user tests in a headless browser.
+- **Tests:** 800 automated tests (Vitest, on an in-process Postgres), plus simulated user tests in a headless browser.
 
 ---
 
@@ -115,20 +115,20 @@ Each row is drawn from what is built.
 | Risk | What could go wrong | How it is handled (built) |
 |---|---|---|
 | Provider cost | Paid speech and LLM calls cost money per minute | Every call that uses a paid provider is metered in minutes per IST month; warning at 80%, new calls refused at 100% (409 `minutes_used_up`), and calls already running still finish and save (spec 5.5, AC-36) |
-| Demo abuse | Anonymous requests use up the shared 300 demo minutes | Call length is capped at 300 s per attempt (OQ-48), and each IP is capped at 30 demo minutes per 24 hours (OQ-52) |
-| Request abuse | Scripts flood the paid endpoints | Postgres-backed rate limits across server instances: per IP 30 speech and 20 AI requests a minute, 120 paid requests a minute per business, and 10 OTP sends an hour per IP (spec S-5). Phones lock for 15 minutes after 5 wrong codes |
+| Demo abuse | Anonymous requests use up the shared 1,500 demo minutes | Call length is capped at 300 s per attempt (OQ-48), and each IP is capped at 30 demo minutes per 24 hours (OQ-52) |
+| Request abuse | Scripts flood the paid endpoints | Postgres-backed rate limits across server instances: per IP 30 speech and 20 AI requests a minute, 120 paid requests a minute per business, and 60 OTP sends an hour per IP (spec S-5, OQ-54). Phones lock for 15 minutes after 5 wrong codes |
 | Provider outage | Sarvam, ElevenLabs, OpenAI or Anthropic is slow or down | 8-second timeout, then the browser's speech or the scripted customer for that turn; `provider_fallback` is logged (R1 D-21) |
 | AI scoring errors | The LLM gives a wrong or invalid score | LLM output is validated with zod; when it fails, keyword scoring is used. Keyword matching has known limits, for example it does not handle negation (R1 D-29) |
 | Privacy and consent | Staff voices and data are mishandled | No audio is recorded or stored; staff give consent before practice; Sentry events are scrubbed of phones, emails, codes, PINs and transcripts; owners can delete their business and all its data (spec 5.10, 5.11) |
 | Data loss | The database is lost or corrupted | Neon's own restore, plus a daily backup encrypted with AES-256-GCM and kept for about 6 days (spec 5.10, OQ-50); a restore script is in `scripts/` |
-| Shared Wi-Fi | Everyone at one venue shares one IP, so they share the 30-minute demo cap | Known and accepted (OQ-52); signed-up businesses are not affected |
+| Shared Wi-Fi | Everyone at one venue shares one IP, so they share the 30-minute demo cap | Known and accepted (OQ-52); signed-up businesses are not affected. When trial accounts are on, a mentor can open a Trial account (their own signed-in business, no minutes cap) instead (OQ-56) |
 | Language coverage | Tamil, Telugu, Marathi and Bengali need paid providers | They appear only when Sarvam and the LLM are active; Hindi, Hinglish and English always work (spec 5.9) |
 
 ---
 
 ## 5. Mentor round (round 1) criteria: what to show
 
-- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 789 passing tests.
+- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 800 passing tests.
 - **Live reliability (20%):** run a call with paid keys, then show the same call in keyless mode working on the browser's speech. Show the health endpoint, and the demo businesses that work with no login.
 - **Voice-first flow (15%):** start with "shuru karo", let the customer interrupt, hear the spoken coach feedback, retry and go next by voice, and create a new situation by speaking it as the owner.
 - **User fit for voice (15%):** the Hindi and Hinglish customer on a budget Android phone, a Tamil, Telugu, Marathi or Bengali customer, each trade's starter pack, and the small-business plan prices.

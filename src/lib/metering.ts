@@ -31,7 +31,7 @@ export function includedMinutes(plan: PlanKey): number {
 }
 
 // One shared monthly cap for all demo businesses (spec 5.5).
-export const DEMO_CAP = 300;
+export const DEMO_CAP = 1500; // spec OQ-53 (was 300)
 
 // Integer maths (architecture R2-8.2, AC-35): warn at 80% or more, blocked at 100% or more.
 export function usageFlags(used: number, included: number): { warn: boolean; blocked: boolean } {

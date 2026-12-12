@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { SHIPPED_TYPES } from "../../businessTypes";
+import { ROLES_BY_TYPE, SHIPPED_TYPES, TYPE_LABELS } from "../../businessTypes";
 import type { Business, BusinessType, PlanKey, User } from "../../types";
 import { getSql, type Sql } from "./client";
 import { copyStarterPack } from "./seed";
@@ -16,6 +16,7 @@ export type BusinessRow = {
   custom_type_name: string | null;
   plan: PlanKey | null;
   is_demo: boolean;
+  is_trial: boolean;
   demo_order: number | null;
   created_at: Date;
 };
@@ -29,6 +30,7 @@ export function mapBusiness(r: BusinessRow): Business {
     customTypeName: r.custom_type_name,
     plan: r.plan,
     isDemo: r.is_demo,
+    isTrial: r.is_trial,
     demoOrder: r.demo_order,
     createdAt: r.created_at.toISOString(),
   };
@@ -94,6 +96,48 @@ export async function createBusinessWithOwner(
     input.consentedAt,
   ]);
   await copyStarterPack(tx, businessId, input.type, at);
+  return { business: mapBusiness(b), user: mapUser(u) };
+}
+
+// Trial business (spec OQ-56): business (plan growth, is_trial), owner with a random unused phone starting with 6,
+// a non-deliverable email and Staff mode PIN hash `pinHash` (PIN 1234), the owner's consent, the starter pack and two
+// consented staff. Run it inside the caller's transaction; the caller adds the session.
+export async function createTrialBusiness(
+  tx: Sql,
+  input: { type: BusinessType; pinHash: string; noticeVersion: string },
+  at: Date,
+): Promise<{ business: Business; user: User }> {
+  let phone = "";
+  for (let i = 0; i < 5 && phone === ""; i++) {
+    const candidate = `6${String(randomBytes(4).readUInt32BE(0) % 1_000_000_000).padStart(9, "0")}`;
+    const used = await tx.query<{ n: number }>("select count(*)::int as n from users where phone = $1 and removed_at is null", [candidate]);
+    if (used[0].n === 0) phone = candidate;
+  }
+  if (phone === "") throw new Error("no free trial phone");
+  const businessId = `biz_${randomBytes(8).toString("hex")}`;
+  const userId = `usr_${randomBytes(8).toString("hex")}`;
+  const customTypeName = input.type === "custom" ? "Trial business" : null;
+  const [b] = await tx.query<BusinessRow>(
+    `insert into businesses (id, name, city, type, custom_type_name, plan, is_demo, is_trial, demo_order, created_at)
+     values ($1, $2, null, $3, $4, 'growth', false, true, null, $5) returning *`,
+    [businessId, `Trial ${TYPE_LABELS[input.type].en}`, input.type, customTypeName, at],
+  );
+  const [u] = await tx.query<UserRow>(
+    `insert into users (id, business_id, role, name, role_key, phone, email, pin_hash, created_at)
+     values ($1, $2, 'owner', null, null, $3, $4, $5, $6) returning *`,
+    [userId, businessId, phone, `trial-${randomBytes(6).toString("hex")}@trial.abhyaas.invalid`, input.pinHash, at],
+  );
+  await tx.query("insert into consents (user_id, notice_version, consented_at) values ($1, $2, $3)", [userId, input.noticeVersion, at]);
+  await copyStarterPack(tx, businessId, input.type, at);
+  for (const [i, name] of ["Asha", "Ravi"].entries()) {
+    const staffId = `usr_${randomBytes(8).toString("hex")}`;
+    await tx.query(
+      `insert into users (id, business_id, role, name, role_key, phone, email, created_at)
+       values ($1, $2, 'staff', $3, $4, null, null, $5)`,
+      [staffId, businessId, name, ROLES_BY_TYPE[input.type][0], new Date(at.getTime() + i + 1)],
+    );
+    await tx.query("insert into consents (user_id, notice_version, consented_at) values ($1, $2, $3)", [staffId, input.noticeVersion, at]);
+  }
   return { business: mapBusiness(b), user: mapUser(u) };
 }
 

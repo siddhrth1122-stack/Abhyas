@@ -93,36 +93,40 @@ function start(body: unknown, opts: { biz?: string; token?: string } = {}): Prom
   return callsStart(new Request(url, { method: "POST", headers, body: JSON.stringify(body) }));
 }
 
-describe("AC-37 demo businesses share one 300-minute monthly pool", () => {
+describe("AC-37 demo businesses share one 1,500-minute monthly pool (OQ-53)", () => {
   it("starts a call with no usage and reports the demo pool", async () => {
     const res = await start(HOTEL_BODY, { biz: "hotel-kesar" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       ok: true,
-      usage: { used: 0, included: 300, pool: "demo", warn: false, blocked: false, nextMonthStart: "2027-01-01" },
+      usage: { used: 0, included: 1500, pool: "demo", warn: false, blocked: false, nextMonthStart: "2027-01-01" },
     });
   });
 
-  it("minutes of every demo business add up; warning at 240 and not at 239; block at 300", async () => {
-    await addMinutes("demo", "hotel-kesar", "2026-12", 150);
-    await addMinutes("demo", "swad-restaurant", "2026-12", 89);
+  it("minutes of every demo business add up; warning at 1,200 and not at 1,199; block at 1,500", async () => {
+    await addMinutes("demo", "hotel-kesar", "2026-12", 900);
+    await addMinutes("demo", "swad-restaurant", "2026-12", 299);
     await addMinutes("demo", "hotel-kesar", "2026-11", 200); // last month does not count
     let res = await start(HOTEL_BODY, { biz: "hotel-kesar" });
     expect(res.status).toBe(200);
-    expect((await res.json()).usage).toMatchObject({ used: 239, warn: false, blocked: false });
+    expect((await res.json()).usage).toMatchObject({ used: 1199, warn: false, blocked: false });
 
     await addMinutes("demo", "roop-salon", "2026-12", 1);
-    expect(await getUsage("swad-restaurant", true, null, DEC)).toMatchObject({ used: 240, included: 300, pool: "demo", warn: true });
+    expect(await getUsage("swad-restaurant", true, null, DEC)).toMatchObject({ used: 1200, included: 1500, pool: "demo", warn: true });
     res = await start(HOTEL_BODY, { biz: "hotel-kesar" });
     expect(res.status).toBe(200);
-    expect((await res.json()).usage).toMatchObject({ used: 240, warn: true, blocked: false });
+    expect((await res.json()).usage).toMatchObject({ used: 1200, warn: true, blocked: false });
 
-    await addMinutes("demo", "sharma-general-store", "2026-12", 60);
+    await addMinutes("demo", "sharma-general-store", "2026-12", 299);
+    res = await start(HOTEL_BODY, { biz: "hotel-kesar" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).usage).toMatchObject({ used: 1499, blocked: false });
+    await addMinutes("demo", "sharma-general-store", "2026-12", 1);
     res = await start(HOTEL_BODY, { biz: "hotel-kesar" });
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error.code).toBe("minutes_used_up");
-    expect(body.usage).toEqual({ used: 300, included: 300, pool: "demo", warn: true, blocked: true, nextMonthStart: "2027-01-01" });
+    expect(body.usage).toEqual({ used: 1500, included: 1500, pool: "demo", warn: true, blocked: true, nextMonthStart: "2027-01-01" });
   });
 
   it("a business's own minutes do not count toward the demo pool", async () => {
@@ -132,8 +136,8 @@ describe("AC-37 demo businesses share one 300-minute monthly pool", () => {
 });
 
 describe("AC-36 at 100% calls are refused until the next IST month", () => {
-  it("refuses at 300 demo minutes, allows again from 1 January IST", async () => {
-    await addMinutes("demo", "hotel-kesar", "2026-12", 300);
+  it("refuses at 1,500 demo minutes, allows again from 1 January IST", async () => {
+    await addMinutes("demo", "hotel-kesar", "2026-12", 1500);
     setClockForTests(new Date("2026-12-31T18:29:59Z"));
     expect((await start(HOTEL_BODY, { biz: "hotel-kesar" })).status).toBe(409);
     setClockForTests(JAN_FIRST_IST);

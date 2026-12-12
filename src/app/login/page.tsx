@@ -7,9 +7,11 @@ import { BigButton } from "@/components/BigButton";
 import { CodeEntry, type ResendOutcome, type VerifyOutcome } from "@/components/CodeEntry";
 import { PageShell } from "@/components/PageShell";
 import { PhoneField } from "@/components/PhoneField";
+import { SHIPPED_TYPES, TYPE_LABELS } from "@/lib/businessTypes";
 import { sendErrorKey, verifyErrorKey } from "@/lib/client/authErrors";
 import { callApi, useAuthConfig } from "@/lib/client/authApi";
 import { t, type CopyKey } from "@/lib/copy";
+import type { BusinessType } from "@/lib/types";
 import { phoneField } from "@/lib/validation";
 
 type StartBody = { ok: true; demoCode?: string };
@@ -17,9 +19,11 @@ type StartBody = { ok: true; demoCode?: string };
 // A5 Log in and A3 Code entry as phases of one page (design.md R2-1, architecture AD-R2-21, AD-R2-22).
 function LoginPage() {
   const router = useRouter();
-  const ended = useSearchParams().get("ended") === "1";
+  const params = useSearchParams();
+  const ended = params.get("ended") === "1";
+  const fromStart = params.get("trial") === "1"; // spec OQ-57: A1's trial button
   const auth = useAuthConfig();
-  const [phase, setPhase] = useState<"phone" | "code">("phone");
+  const [phase, setPhase] = useState<"phone" | "code" | "trial">(fromStart ? "trial" : "phone");
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState<CopyKey | null>(null);
   const [formError, setFormError] = useState<CopyKey | null>(null);
@@ -45,6 +49,16 @@ function LoginPage() {
     else setFormError(sendErrorKey(r.code));
   }
 
+  // Spec OQ-56: one tap creates a signed-in trial business of the chosen type.
+  async function startTrial(type: BusinessType) {
+    setFormError(null);
+    setBusy(true);
+    const r = await callApi("POST", "/api/trial/start", { type });
+    setBusy(false);
+    if (r.ok) router.replace("/owner");
+    else setFormError("error.generic");
+  }
+
   async function verify(code: string): Promise<VerifyOutcome> {
     const r = await callApi<{ role: "owner" | "staff"; consentRequired: boolean }>("POST", "/api/auth/login/verify", { phone, code });
     if (r.ok && r.data) {
@@ -62,11 +76,29 @@ function LoginPage() {
   }
 
   return (
-    <PageShell back={phase === "phone" ? { href: "/" } : { onClick: () => setPhase("phone") }}>
+    <PageShell back={phase === "phone" || (phase === "trial" && fromStart) ? { href: "/" } : { onClick: () => setPhase("phone") }}>
       {(lang) => {
-        if (auth.status === "ok" && !auth.auth.signIn) {
+        // Spec OQ-56: top-right Trial account button, also when email sign-in is off.
+        const trialButton =
+          auth.status === "ok" && auth.auth.trial ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setFormError(null);
+                  setPhase("trial");
+                }}
+                className="min-h-12 rounded-full border-2 border-slate-900 px-4 text-base font-semibold"
+              >
+                {t("trial.button", lang)}
+              </button>
+            </div>
+          ) : null;
+        const inTrial = phase === "trial" && auth.status === "ok" && auth.auth.trial;
+        if (auth.status === "ok" && !auth.auth.signIn && !inTrial) {
           return (
             <>
+              {trialButton}
               <Banner>{t("auth.signinOff", lang)}</Banner>
               <BigButton label={t("auth.toDemo", lang)} onClick={() => router.push("/")} />
             </>
@@ -84,8 +116,22 @@ function LoginPage() {
             />
           );
         }
+        if (inTrial) {
+          return (
+            <>
+              <h1 className="text-2xl font-semibold">{t("trial.button", lang)}</h1>
+              <p className="text-base">{t("trial.pick", lang)}</p>
+              {SHIPPED_TYPES.map((ty) => (
+                <BigButton key={ty} label={TYPE_LABELS[ty][lang]} disabled={busy} onClick={() => void startTrial(ty)} />
+              ))}
+              {busy ? <p className="text-base">{t("trial.creating", lang)}</p> : null}
+              {formError ? <p role="alert" className="text-base text-red-600">{t(formError, lang)}</p> : null}
+            </>
+          );
+        }
         return (
           <>
+            {trialButton}
             {ended ? <Banner>{t("auth.sessionEnded", lang)}</Banner> : null}
             <h1 className="text-2xl font-semibold">{t("start.login", lang)}</h1>
             <PhoneField lang={lang} value={phone} onChange={setPhone} error={phoneError ? t(phoneError, lang) : null} />

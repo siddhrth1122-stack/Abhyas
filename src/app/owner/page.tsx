@@ -89,6 +89,7 @@ export default function OwnerPage() {
           <BigButton label={t("common.retry", lang)} onClick={cfg.retry} />
         </Banner>
       ) : null}
+      {business?.isTrial ? <div className="lg:col-span-2"><Banner>{t("owner.trialBanner", lang)}</Banner></div> : null}
       <div className="flex justify-end lg:col-span-2">
         <LanguageSwitch value={lang} />
       </div>
@@ -127,12 +128,12 @@ export default function OwnerPage() {
           <>
             <BigButton label={t("owner.staffMode", lang)} subtitle={t("owner.staffModeSub", lang)} onClick={() => void enterStaffMode()} />
             {staffModeFailed ? <p role="alert" className="text-base text-red-600">{t("error.generic", lang)}</p> : null}
-            <NavLink href="/owner/staff">{t("owner.staffLink", lang)}</NavLink>
+            <NavLink href="/owner/staff" row>{t("owner.staffLink", lang)}</NavLink>
           </>
         ) : null}
-        <NavLink href="/owner/dashboard">{t("owner.dashboard", lang)}</NavLink>
-        <NavLink href="/progress">{t("progress.title", lang)}</NavLink>
-        {business && !demo ? <NavLink href="/owner/settings">{t("owner.settings", lang)}</NavLink> : null}
+        <NavLink href="/owner/dashboard" row>{t("owner.dashboard", lang)}</NavLink>
+        <NavLink href="/progress" row>{t("progress.title", lang)}</NavLink>
+        {business && !demo ? <NavLink href="/owner/settings" row>{t("owner.settings", lang)}</NavLink> : null}
       </div>
       {load.status === "error" ? (
         <FullScreenNotice

@@ -153,10 +153,10 @@ describe("AC-19 POST /api/attempts over the AI limit (spec OQ-34)", () => {
 });
 
 describe("AC-6 per-IP OTP limit (AD-R2-24)", () => {
-  it("allows 10 code issues from one IP in an hour and refuses the 11th", async () => {
-    for (let i = 0; i < 10; i++) {
-      expect(await checkOtpIp("4.4.4.4", at(i * 60))).toEqual({ ok: true });
-      await recordOtpIp("4.4.4.4", at(i * 60));
+  it("allows 60 code issues from one IP in an hour and refuses the 61st (OQ-54)", async () => {
+    for (let i = 0; i < 60; i++) {
+      expect(await checkOtpIp("4.4.4.4", at(i * 10))).toEqual({ ok: true });
+      await recordOtpIp("4.4.4.4", at(i * 10));
     }
     expect(await checkOtpIp("4.4.4.4", at(3599))).toEqual({ ok: false });
     expect(await checkOtpIp("5.5.5.5", at(3599))).toEqual({ ok: true });

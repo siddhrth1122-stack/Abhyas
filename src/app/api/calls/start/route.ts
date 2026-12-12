@@ -30,7 +30,8 @@ export const POST = route(
       return errorResponse(403, "consent_required", "Consent is required first.");
     }
     const usage = await getUsage(ctx.businessId, ctx.business.isDemo, ctx.business.plan, now);
-    if (usage.blocked) return errorResponse(409, "minutes_used_up", "This month's practice minutes are used up.", { usage });
+    // Spec OQ-56: a trial business has no minutes cap.
+    if (usage.blocked && !ctx.business.isTrial) return errorResponse(409, "minutes_used_up", "This month's practice minutes are used up.", { usage });
     // Spec OQ-52: per-IP cap on demo minutes (30 per 24 hours).
     if (ctx.business.isDemo && !(await checkDemoIp(ip, now))) {
       log("warn", "rate_limited", { kind: "demo" });

@@ -48,7 +48,12 @@ describe("copy table", () => {
   // Round-1 keys that Round 2 changes (spec OQ-43). Each entry cites the section that changes it.
   const changedInRound2 = [
     "result.passRule", // pass mark 60: spec 5.1, design.md R2-2
+    "voice.noHindi", // spec OQ-57
   ];
+
+  it("words voice.noHindi as information (spec OQ-57)", () => {
+    expect(COPY["voice.noHindi"].en).toBe("This phone has no Hindi voice, so an English voice speaks instead.");
+  });
 
   it("has every round-1 spec 3.5 key (new Round 2 keys are allowed)", () => {
     expect(spec.size).toBeGreaterThan(100);

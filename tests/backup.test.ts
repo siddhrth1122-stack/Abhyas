@@ -120,7 +120,7 @@ describe("AC-54 backup job", () => {
     expect(file.toString("utf8")).not.toContain("abhyaas-backup");
     const data = decryptBackup(file, parseBackupKey(KEY_B64));
     expect(Object.keys(data.tables).sort()).toEqual([...BACKUP_TABLES].sort());
-    expect(data.schemaVersion).toBe("0001_init");
+    expect(data.schemaVersion).toBe("0002_trial");
 
     // Restore into a fresh, migrated, empty PGlite: same row counts per table.
     const source = await countRows(db.sql);

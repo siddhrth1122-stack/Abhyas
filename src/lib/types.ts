@@ -178,6 +178,7 @@ export type Business = {
   customTypeName: string | null; // custom only
   plan: PlanKey | null; // null for demo businesses
   isDemo: boolean;
+  isTrial: boolean; // spec OQ-56
   demoOrder: number | null;
   createdAt: string; // ISO UTC
 };

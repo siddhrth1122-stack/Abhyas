@@ -17,6 +17,7 @@ export const GET = route(
       customTypeName: b.customTypeName,
       plan: b.plan,
       isDemo: b.isDemo,
+      isTrial: b.isTrial, // spec OQ-56
       ...(ctx.kind === "owner" ? { ownerEmail: ctx.user?.email ?? null } : {}),
     };
     const user = ctx.user ? { id: ctx.user.id, role: ctx.user.role, name: ctx.user.name, roleKey: ctx.user.roleKey } : null;

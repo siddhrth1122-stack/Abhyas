@@ -167,7 +167,7 @@ describe("GET /api/dashboard", () => {
       { id: "staff-ravi", name: "Ravi", roleKey: "front_desk", phone: null, lastPracticeAt: "2026-12-09T06:00:00.000Z" },
       { id: "staff-pooja", name: "Pooja", roleKey: "front_desk", phone: null, lastPracticeAt: lastPooja[0].m.toISOString() },
     ]);
-    expect(body.usage).toEqual({ used: 7, included: 300, pool: "demo", warn: false, blocked: false, nextMonthStart: "2027-01-01" });
+    expect(body.usage).toEqual({ used: 7, included: 1500, pool: "demo", warn: false, blocked: false, nextMonthStart: "2027-01-01" });
   });
 
   it("returns 500 internal when the database cannot be reached", async () => {

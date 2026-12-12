@@ -55,6 +55,7 @@ export type Me = {
     customTypeName: string | null;
     plan: PlanKey | null;
     isDemo: boolean;
+    isTrial?: boolean; // spec OQ-56
     ownerEmail?: string | null;
   };
   consentRequired: boolean;
@@ -90,7 +91,7 @@ export function useMe(): MeState & { reload: () => void } {
 }
 
 // The fields of GET /api/config that the step 1 screens use (architecture R2-8.2).
-export type AuthConfig = { auth: { otpMode: "demo" | "email"; signIn: boolean } };
+export type AuthConfig = { auth: { otpMode: "demo" | "email"; signIn: boolean; trial?: boolean } };
 
 export type AuthConfigState = { status: "loading" } | { status: "error" } | { status: "ok"; auth: AuthConfig["auth"] };
 

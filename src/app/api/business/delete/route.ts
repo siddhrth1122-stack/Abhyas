@@ -14,6 +14,7 @@ const body = z.object({ confirmName: z.string() });
 
 export const POST = route(
   async ({ request, ctx, body }) => {
+    if (ctx.business.isTrial) throw new HttpError(403, "trial_blocked", "Not available in a trial account."); // spec OQ-56
     if (body.confirmName !== ctx.business.name) throw new HttpError(400, "bad_request", "The name does not match.");
     await deleteBusiness(ctx.businessId);
     log("info", "business_deleted", { businessId: ctx.businessId });

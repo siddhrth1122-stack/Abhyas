@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { BigButton } from "@/components/BigButton";
 import { FullScreenNotice } from "@/components/FullScreenNotice";
@@ -40,6 +40,16 @@ function SituationsPage() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const biz = useBusiness(); // WP-W: wording by business type
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const guestHeading = useRef<HTMLHeadingElement>(null);
+
+  // Spec OQ-57: after a situation tap the guest list comes into view.
+  function pickSituation(id: string) {
+    setSelectedId(id);
+    const h = guestHeading.current;
+    if (!h || h.getBoundingClientRect().top < window.innerHeight / 2) return; // already in view (two columns on lg)
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    h.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
 
   const fetchAll = useCallback(() => {
     if (!isLang(langParam)) {
@@ -96,11 +106,11 @@ function SituationsPage() {
         <>
           <div className="contents lg:flex lg:flex-col lg:gap-4">
           {situations.map((s) => (
-            <SituationCard key={s.id} title={s.title[lang]} selected={s.id === selected?.id} onSelect={() => setSelectedId(s.id)} />
+            <SituationCard key={s.id} title={s.title[lang]} selected={s.id === selected?.id} onSelect={() => pickSituation(s.id)} />
           ))}
           </div>
           <div className="contents lg:flex lg:flex-col lg:gap-4">
-          <h2 className="text-xl font-semibold">{t("persona.title", lang, {}, biz.wording)}</h2>
+          <h2 ref={guestHeading} className="scroll-mt-4 text-xl font-semibold">{t("persona.title", lang, {}, biz.wording)}</h2>
           {personas.map((p) => {
             const owner = selected !== undefined && needsLlm(selected);
             // PM-16 while loading; U-1 on failure; spec 3.3 S4 when the LLM is inactive.

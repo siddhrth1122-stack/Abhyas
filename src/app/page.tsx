@@ -59,7 +59,17 @@ export default function StartPage() {
         <span className="text-lg font-semibold">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {cfg.config?.auth?.trial ? (
+          // Spec OQ-57: the A5 trial button, also on A1; it opens Log in in the trial phase.
+          <button
+            type="button"
+            onClick={() => router.push("/login?trial=1")}
+            className="min-h-12 rounded-full border-2 border-slate-900 px-4 text-base font-semibold"
+          >
+            {t("trial.button", lang)}
+          </button>
+        ) : null}
         <LanguageSwitch value={lang} />
       </div>
       {missing.length > 0 ? <Banner>{t("unsupported.banner", lang)}</Banner> : null}
@@ -85,8 +95,8 @@ export default function StartPage() {
             />
           ))
         : null}
-      <BigButton label={t("start.signup", lang)} subtitle={t("start.signupSub", lang)} onClick={() => router.push("/signup")} />
-      <BigButton label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />
+      <BigButton secondary label={t("start.signup", lang)} subtitle={t("start.signupSub", lang)} onClick={() => router.push("/signup")} />
+      <BigButton secondary label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />
     </main>
   );
 }

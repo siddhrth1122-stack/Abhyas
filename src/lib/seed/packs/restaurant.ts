@@ -995,10 +995,10 @@ const allergyQuestion: Situation = {
         "you did not suggest a dish without peanuts",
       ),
       t(
-        "Sir, dal tadka aur jeera rice mein moongphali nahi hai.",
-        "सर, दाल तड़का और जीरा राइस में मूँगफली नहीं है।",
-        "दाल तड़का और जीरा राइस में मूँगफली नहीं है।",
-        "The dal tadka and jeera rice have no peanuts.",
+        "Sir, chef ki list mein dal tadka aur jeera rice mein moongphali nahi hai. Tel aur bartan bhi main chef se pakka karke batata hoon.",
+        "सर, शेफ़ की लिस्ट में दाल तड़का और जीरा राइस में मूँगफली नहीं है। तेल और बर्तन भी मैं शेफ़ से पक्का करके बताता हूँ।",
+        "शेफ़ की लिस्ट में दाल तड़का और जीरा राइस में मूँगफली नहीं है। तेल और बर्तन भी मैं शेफ़ से पक्का करके बताता हूँ।",
+        "The chef's list shows no peanuts in the dal tadka and jeera rice. I will also confirm the oil and the pans with the chef.",
       ),
     ),
     action(

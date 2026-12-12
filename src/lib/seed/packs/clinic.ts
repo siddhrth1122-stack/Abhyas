@@ -512,10 +512,10 @@ const prescriptionMissing: Situation = {
       "The customer wants a medicine but has no prescription.",
     ),
     t(
-      "Yeh dawai parchi ke bina nahi di ja sakti. Parchi ki photo bhi chal jaati hai.",
-      "ये दवाई पर्ची के बिना नहीं दी जा सकती। पर्ची की फ़ोटो भी चल जाती है।",
-      "यह दवा पर्ची के बिना नहीं दी जा सकती। पर्ची की फ़ोटो भी चल जाती है।",
-      "This medicine cannot be sold without a prescription. A photo of the prescription is accepted.",
+      "Yeh dawai parchi ke bina nahi di ja sakti. Parchi ki photo chalegi ya nahi, yeh pharmacist dekh kar batayenge.",
+      "ये दवाई पर्ची के बिना नहीं दी जा सकती। पर्ची की फ़ोटो चलेगी या नहीं, ये फ़ार्मासिस्ट देखकर बताएँगे।",
+      "यह दवा पर्ची के बिना नहीं दी जा सकती। पर्ची की फ़ोटो चलेगी या नहीं, यह फ़ार्मासिस्ट देखकर बताएँगे।",
+      "This medicine cannot be sold without a prescription. The pharmacist will check whether a photo of the prescription is enough.",
     ),
     t(
       "Clinic ke doctor aaj shaam 6 baje tak baithte hain.",
@@ -579,10 +579,10 @@ const prescriptionMissing: Situation = {
         "you did not ask for a photo of the prescription",
       ),
       suggestedLine: t(
-        "Kya parchi ki photo aapke phone mein hai? Woh bhi chal jayegi.",
-        "क्या पर्ची की फ़ोटो आपके फ़ोन में है? वो भी चल जाएगी।",
-        "क्या पर्ची की फ़ोटो आपके फ़ोन में है? वह भी चल जाएगी।",
-        "Do you have a photo of the prescription on your phone? That will do.",
+        "Kya parchi ki photo aapke phone mein hai? Pharmacist dekh kar batayenge ki chalegi ya nahi.",
+        "क्या पर्ची की फ़ोटो आपके फ़ोन में है? फ़ार्मासिस्ट देखकर बताएँगे कि चलेगी या नहीं।",
+        "क्या पर्ची की फ़ोटो आपके फ़ोन में है? फ़ार्मासिस्ट देखकर बताएँगे कि चलेगी या नहीं।",
+        "Do you have a photo of the prescription on your phone? The pharmacist will check whether it is enough.",
       ),
     },
     {
@@ -738,10 +738,10 @@ const billInsurance: Situation = {
       praise: t("Claim ka tareeka achha bataya", "क्लेम का तरीका अच्छा बताया", "क्लेम का तरीका अच्छे से बताया", "Explaining the claim was good"),
       miss: t("claim ka tareeka nahi bataya", "क्लेम का तरीका नहीं बताया", "क्लेम का तरीका नहीं बताया", "you did not explain how to claim insurance"),
       suggestedLine: t(
-        "Yeh receipt insurance company ko dijiye, aapka paisa claim se wapas aayega.",
-        "ये रसीद इंश्योरेंस कंपनी को दीजिए, आपका पैसा क्लेम से वापस आएगा।",
-        "यह रसीद बीमा कंपनी को दीजिए, आपका पैसा क्लेम से वापस आएगा।",
-        "Give this receipt to your insurance company to claim the money back.",
+        "Yeh receipt insurance company ko dijiye, isse claim kar sakte hain. Kitna milega, yeh aapki policy par hai.",
+        "ये रसीद इंश्योरेंस कंपनी को दीजिए, इससे क्लेम कर सकते हैं। कितना मिलेगा, ये आपकी पॉलिसी पर है।",
+        "यह रसीद बीमा कंपनी को दीजिए, इससे क्लेम कर सकते हैं। कितना मिलेगा, यह आपकी पॉलिसी पर है।",
+        "Give this receipt to your insurance company to make a claim. How much you get back depends on your policy.",
       ),
     },
     {

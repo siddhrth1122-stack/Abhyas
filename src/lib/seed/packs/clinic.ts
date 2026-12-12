@@ -579,10 +579,10 @@ const prescriptionMissing: Situation = {
         "you did not ask for a photo of the prescription",
       ),
       suggestedLine: t(
-        "Kya parchi ki photo aapke phone mein hai? Pharmacist dekh kar batayenge ki chalegi ya nahi.",
-        "क्या पर्ची की फ़ोटो आपके फ़ोन में है? फ़ार्मासिस्ट देखकर बताएँगे कि चलेगी या नहीं।",
-        "क्या पर्ची की फ़ोटो आपके फ़ोन में है? फ़ार्मासिस्ट देखकर बताएँगे कि चलेगी या नहीं।",
-        "Do you have a photo of the prescription on your phone? The pharmacist will check whether it is enough.",
+        "Kya parchi ki photo phone mein hai? Pharmacist dekh kar batayenge.",
+        "क्या पर्ची की फ़ोटो फ़ोन में है? फ़ार्मासिस्ट देखकर बताएँगे।",
+        "क्या पर्ची की फ़ोटो फ़ोन में है? फ़ार्मासिस्ट देखकर बताएँगे।",
+        "Do you have a photo of the prescription? The pharmacist will check it.",
       ),
     },
     {
@@ -738,10 +738,10 @@ const billInsurance: Situation = {
       praise: t("Claim ka tareeka achha bataya", "क्लेम का तरीका अच्छा बताया", "क्लेम का तरीका अच्छे से बताया", "Explaining the claim was good"),
       miss: t("claim ka tareeka nahi bataya", "क्लेम का तरीका नहीं बताया", "क्लेम का तरीका नहीं बताया", "you did not explain how to claim insurance"),
       suggestedLine: t(
-        "Yeh receipt insurance company ko dijiye, isse claim kar sakte hain. Kitna milega, yeh aapki policy par hai.",
-        "ये रसीद इंश्योरेंस कंपनी को दीजिए, इससे क्लेम कर सकते हैं। कितना मिलेगा, ये आपकी पॉलिसी पर है।",
-        "यह रसीद बीमा कंपनी को दीजिए, इससे क्लेम कर सकते हैं। कितना मिलेगा, यह आपकी पॉलिसी पर है।",
-        "Give this receipt to your insurance company to make a claim. How much you get back depends on your policy.",
+        "Yeh receipt claim ke liye dijiye. Kitna milega, yeh aapki policy par hai.",
+        "ये रसीद क्लेम के लिए दीजिए। कितना मिलेगा, ये आपकी पॉलिसी पर है।",
+        "यह रसीद क्लेम के लिए दीजिए। कितना मिलेगा, यह आपकी पॉलिसी पर है।",
+        "Use this receipt to claim. How much you get depends on your policy.",
       ),
     },
     {

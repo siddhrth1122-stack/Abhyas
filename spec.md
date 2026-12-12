@@ -284,6 +284,12 @@ Design and architecture questions. The user said: "Ask everything from product m
   - O1 Owner home: the Staff, dashboard, progress and settings links show as full-width bordered rows with a chevron. They stay links.
   - `voice.noHindi` reads as information, not an error. English: "This phone has no Hindi voice, so an English voice speaks instead."
   - Tests: the copy keys still exist in hi, hinglish and en; checked by screenshots on a phone-size browser.
+- OQ-58 (user decision, 13 December 2026, for the finale) Redesign of the owner-side screens (two sessions in parallel; this entry covers the owner session only). Routes, copy keys, behaviour, 48 px tap targets and `data-voice-state` values do not change.
+  - Look: primary teal-700 (hover teal-800), text slate-900, secondary text slate-600, page background slate-50. A card is `rounded-2xl border border-slate-200 bg-white p-4 shadow-sm`. Title `text-2xl font-bold`, section heading `text-lg font-semibold`, spacing `gap-4`. This replaces the slate-900 primary of 3.1 on the screens below.
+  - Screens: O1 to O6 (`/owner`, `/owner/new`, `/owner/staff`, `/owner/dashboard`, `/owner/settings`), A5 Log in, A2 Sign up, A3 Code entry, A7 Consent, P1 Progress and the certificate.
+  - Shared components (`BigButton`, `PageShell`, `NavLink`) are restyled by the other session; these screens use them with their current props.
+  - New copy, if any, goes in a marked block at the end of `src/lib/copy.ts`.
+  - Tests: unchanged behaviour tests keep passing; checked by screenshots on a phone-size browser.
 
 ## 10. Success measures
 

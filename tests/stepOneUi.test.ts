@@ -60,9 +60,9 @@ describe("WP-I copy", () => {
 
   it("AC-33: plan texts show price, included minutes and the overage price", () => {
     for (const lang of LANGS) {
-      expect(t("plan.liteSub", lang)).toBe("₹1,500/month, 150 minutes per month (₹10/min), extra minutes ₹12/min");
-      expect(t("plan.starterSub", lang)).toBe("₹4,500/month, 500 minutes per month (₹9/min), extra minutes ₹12/min");
-      expect(t("plan.growthSub", lang)).toBe("₹8,000/month, 1,000 minutes per month (₹8/min), extra minutes ₹12/min");
+      expect(t("plan.liteSub", lang)).toBe("₹3,000/month, 150 minutes per month (₹20/min), extra minutes ₹24/min");
+      expect(t("plan.starterSub", lang)).toBe("₹9,000/month, 500 minutes per month (₹18/min), extra minutes ₹24/min");
+      expect(t("plan.growthSub", lang)).toBe("₹16,000/month, 1,000 minutes per month (₹16/min), extra minutes ₹24/min");
     }
   });
 

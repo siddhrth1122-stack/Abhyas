@@ -927,9 +927,9 @@ Role labels:
 ### PlanPicker (A4 and O6)
 
 Three BigButtons with `checked`, order Lite, Starter, Growth. Text is fixed English in all UI languages (RA-3, AC-33):
-- Label "Lite", subtitle "₹1,500/month, 150 minutes per month (₹10/min), extra minutes ₹12/min".
-- Label "Starter", subtitle "₹4,500/month, 500 minutes per month (₹9/min), extra minutes ₹12/min".
-- Label "Growth", subtitle "₹8,000/month, 1,000 minutes per month (₹8/min), extra minutes ₹12/min".
+- Label "Lite", subtitle "₹3,000/month, 150 minutes per month (₹20/min), extra minutes ₹24/min".
+- Label "Starter", subtitle "₹9,000/month, 500 minutes per month (₹18/min), extra minutes ₹24/min".
+- Label "Growth", subtitle "₹16,000/month, 1,000 minutes per month (₹16/min), extra minutes ₹24/min".
 - A4: Lite checked at first. O6: the current plan checked, BigButton `settings.planSave` enabled only when a different plan is checked; success Banner `settings.planSaved`. No payment step.
 
 ### Usage on O1 and O3

@@ -73,11 +73,11 @@ How to read these:
 
 | Plan | Price shown | Included practice minutes per month | Effective price per minute |
 |---|---|---|---|
-| Lite | ₹1,500/month | 150 | ₹10 |
-| Starter | ₹4,500/month | 500 | ₹9 |
-| Growth | ₹8,000/month | 1,000 | ₹8 |
+| Lite | ₹3,000/month | 150 | ₹20 |
+| Starter | ₹9,000/month | 500 | ₹18 |
+| Growth | ₹16,000/month | 1,000 | ₹16 |
 
-Extra minutes cost ₹12/min on every plan, more than any plan's per-minute rate, so the plan that covers your month is always the cheaper choice (Starter beats Lite plus extra minutes above 400 minutes a month; Growth beats Starter plus extra minutes above about 792). For a 4-staff business practising 3 times a week, about 52 calls of 3 to 5 minutes a month, that is Starter at about ₹87 a call. The cost per minute to us (about ₹2 to ₹6) is an assumption not yet measured. Extra minutes are shown, not sold, this round: at 100% new calls stop until the next IST month or a plan change. Calls that use only the browser's speech are not metered.
+Extra minutes cost ₹24/min on every plan, more than any plan's per-minute rate, so the plan that covers your month is always the cheaper choice (Starter beats Lite plus extra minutes above 400 minutes a month; Growth beats Starter plus extra minutes above about 792). For a 4-staff business practising 3 times a week, about 52 calls of 3 to 5 minutes a month, that is Starter at about ₹173 a call. The cost per minute to us (about ₹2 to ₹6) is an assumption not yet measured; at these prices every plan keeps a wide margin over it. Extra minutes are shown, not sold, this round: at 100% new calls stop until the next IST month or a plan change. Calls that use only the browser's speech are not metered.
 
 ### The moat
 

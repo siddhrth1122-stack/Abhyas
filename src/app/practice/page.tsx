@@ -33,7 +33,7 @@ import type { CustomerLang, Difficulty, Lang, Line, Persona, Result, Situation, 
 import { usageBlockedText } from "@/lib/usageText";
 import { checkMicPermission, createRecognizer, type Recognizer, type RecognizerLang } from "@/lib/voice/recognizer";
 import { missingVoiceSupport, isSecure } from "@/lib/voice/support";
-import { cancel as cancelSpeech, customerSpeechCode, onNoHindiVoice, setPremiumTts, speak, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
+import { cancel as cancelSpeech, customerSpeechCode, onNoHindiVoice, setPremiumTts, speak, unlockAudio, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
 
 // /practice: S5 briefing, S6 call and S7 result as phases of one client page (spec 3.2, 3.3, design S5 to S7).
 // Practice state is in the URL query: staff, lang, situation, persona (D-39).
@@ -344,6 +344,7 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
   const go = () => {
     if (started.current) return;
     started.current = true;
+    unlockAudio(); // iPhone: audio may only start from a tap, so unlock it here (spec OQ-62)
     voice.stopAll();
     void onStart().then((out) => {
       if (out.status === "ok") return;

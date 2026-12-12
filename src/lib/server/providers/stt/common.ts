@@ -5,7 +5,7 @@ import { ProviderError } from "../../timeout";
 
 // File name with an extension that matches the recorded type (webm or ogg), for providers that read it.
 export function audioFile(audio: Buffer, mime: string): File {
-  const ext = mime.includes("ogg") ? "ogg" : "webm";
+  const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
   return new File([new Uint8Array(audio)], `turn.${ext}`, { type: mime });
 }
 

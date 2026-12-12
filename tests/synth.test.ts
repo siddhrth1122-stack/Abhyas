@@ -110,3 +110,10 @@ describe("AC-72 speak() waits until speech has really finished", () => {
     expect(state.done).toBe(true);
   });
 });
+
+describe("unlockAudio (spec OQ-62)", () => {
+  it("does not throw when Audio and speechSynthesis are missing", async () => {
+    const { unlockAudio } = await import("@/lib/voice/synth");
+    expect(() => unlockAudio()).not.toThrow();
+  });
+});

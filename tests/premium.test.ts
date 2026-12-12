@@ -118,6 +118,18 @@ describe("POST /api/stt", () => {
     expect((sent.get("file") as File).type).toBe("audio/webm");
   });
 
+  it("accepts iPhone audio/mp4 and sends it as an m4a file (spec OQ-62)", async () => {
+    vi.stubEnv("STT_PROVIDER", "sarvam");
+    vi.stubEnv("SARVAM_API_KEY", "test-key");
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ transcript: "ok" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await sttPost(sttRequest({ type: "audio/mp4" }));
+    expect(res.status).toBe(200);
+    const file = ((fetchMock.mock.calls[0][1] as RequestInit).body as FormData).get("file") as File;
+    expect(file.type).toBe("audio/mp4");
+    expect(file.name).toBe("turn.m4a");
+  });
+
   it("times out at 8 s with 504 and reason timeout", async () => {
     // Only timers are faked: multipart parsing needs the real setImmediate.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

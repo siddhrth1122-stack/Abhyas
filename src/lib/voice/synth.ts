@@ -174,6 +174,28 @@ export async function fetchTts(body: TtsRequest, signal: AbortSignal, fetchImpl:
   }
 }
 
+// iPhone Safari only lets an audio element play if it was first played from a tap. One shared element is
+// "unlocked" by unlockAudio() (called from the Start tap) and reused for every premium reply (spec OQ-62).
+let sharedAudio: HTMLAudioElement | null = null;
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+export function unlockAudio(): void {
+  try {
+    if (typeof Audio === "undefined") return;
+    sharedAudio ??= new Audio();
+    sharedAudio.src = SILENT_WAV;
+    void sharedAudio.play().catch(() => {});
+  } catch {
+    // Ignored: premium audio then falls back to browser speech as before.
+  }
+  try {
+    const synth = window.speechSynthesis;
+    if (synth) synth.speak(new SpeechSynthesisUtterance("")); // unlocks browser speech on iPhone
+  } catch {
+    // Ignored.
+  }
+}
+
 let currentAudio: { audio: HTMLAudioElement; url: string; abort: AbortController } | null = null;
 
 function stopAudio() {
@@ -192,7 +214,7 @@ function stopAudio() {
 // Plays premium audio. Resolves "played" after it ends, "failed" if it cannot start (then browser speech is
 // used), or "cancelled".
 async function playPremium(req: TtsRequest, gen: number, onStart: () => void): Promise<"played" | "failed" | "cancelled"> {
-  const holder = { audio: new Audio(), url: "", abort: new AbortController() };
+  const holder = { audio: sharedAudio ?? new Audio(), url: "", abort: new AbortController() };
   currentAudio = holder;
   const blob = await fetchTts(req, holder.abort.signal);
   if (gen !== generation) return "cancelled";

@@ -94,7 +94,7 @@ export async function premiumTranscript(
   const timer = setTimeout(() => ctrl.abort(), STT_CLIENT_TIMEOUT_MS);
   try {
     const form = new FormData();
-    form.append("audio", audio, audio.type.includes("ogg") ? "turn.ogg" : "turn.webm");
+    form.append("audio", audio, audio.type.includes("ogg") ? "turn.ogg" : audio.type.includes("mp4") ? "turn.m4a" : "turn.webm");
     form.append("lang", lang);
     const res = await fetchImpl(withBiz("/api/stt"), { method: "POST", body: form, signal: ctrl.signal });
     if (!res.ok) return null;
@@ -124,7 +124,7 @@ export function ttsRoleFor(p: Persona): TtsRole {
   return p.gender === "male" ? "guest_male" : "guest_female";
 }
 
-const RECORDER_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
+const RECORDER_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg", "audio/mp4"]; // mp4: iPhone Safari records only this (spec OQ-62)
 
 // One MediaRecorder per staff turn: started with the recogniser, paused when it stops (push-to-talk can
 // continue the turn), and finished at turn end. Every step fails quietly (then the browser transcript is used).

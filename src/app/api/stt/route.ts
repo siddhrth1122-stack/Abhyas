@@ -33,7 +33,7 @@ export const POST = route(
     // WP-O: the four customer-language codes only when Sarvam STT, Sarvam TTS and the LLM are all active (R2-8.2).
     if (CUSTOMER_CODES.includes(lang.data) && !getConfig().features.customerLanguages) return errorResponse(400, "bad_request", "Customer languages are not active.");
     const mime = audio.type.toLowerCase().split(";")[0].trim();
-    if (!/^(audio|video)\/(webm|ogg)\b/.test(mime)) return errorResponse(400, "bad_request", "Audio must be webm or ogg.");
+    if (!/^(audio|video)\/(webm|ogg|mp4)\b/.test(mime)) return errorResponse(400, "bad_request", "Audio must be webm, ogg or mp4.");
 
     // R2-9.1: counted once validation passes, whether or not a provider is then called.
     const limit = await checkPaid("speech", ip, ctx.businessId, now);

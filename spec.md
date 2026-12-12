@@ -107,10 +107,10 @@ Build steps, in build order. If time runs short, cut from the end (step 8 first)
 | Plan | Price shown | Included minutes per month |
 |---|---|---|
 | Lite (preselected) | ₹1,500/month | 150 |
-| Starter | ₹5,000/month | 500 |
-| Growth | ₹10,000/month | 1,000 |
+| Starter | ₹4,500/month | 500 |
+| Growth | ₹8,000/month | 1,000 |
 
-- Each plan also shows "₹8/min above plan". No payment step.
+- Each plan also shows its effective price per minute (Lite ₹10, Starter ₹9, Growth ₹8) and "extra minutes ₹12/min" (OQ-60). No payment step, and extra minutes cannot be bought this round: at 100% new calls are blocked (below).
 - The owner can change plan in settings at any time; the new included minutes apply at once.
 - A practice call is metered if any of its turns has `sttSource` "sarvam", `ttsSource` "sarvam" or `replySource` "llm". A metered call counts `ceil(durationSec / 60)` minutes. Keyless calls and owner situation creation count 0.
 - Usage = sum over metered attempts of the business in the current calendar month in IST.
@@ -298,6 +298,12 @@ Design and architecture questions. The user said: "Ask everything from product m
   - Shared components (`BigButton`, `PageShell`, `NavLink`) are restyled by the other session; these screens use them with their current props.
   - New copy, if any, goes in a marked block at the end of `src/lib/copy.ts`.
   - Tests: unchanged behaviour tests keep passing; checked by screenshots on a phone-size browser.
+- OQ-60 (user decision, 13 December 2026, for the finale: "let the product management use its business acumen to figure out what the better prices for the plans are"; the numbers are a product-manager recommendation, not confirmed by the user) New plan prices. Reason: the old table gave 10 rupees per minute on every plan, so a bigger plan had no benefit, and "8/min above plan" was cheaper than the plan itself.
+  - Prices: Lite ₹1,500/month for 150 minutes (₹10/min), Starter ₹4,500/month for 500 minutes (₹9/min), Growth ₹8,000/month for 1,000 minutes (₹8/min). Extra minutes ₹12/min on every plan, dearer than any plan's rate, so the plan that covers the month is the cheaper choice (Starter beats Lite plus extra minutes above 400 minutes a month; Growth beats Starter plus extra minutes above about 792). No struck-through or "was" prices.
+  - Included minutes, plan keys, the Lite default, the 80% warning, the 100% block and all metering logic do not change. Extra minutes are shown, not sold: there is no payment step and no top-up pack this round (the metering rule forbids bought minutes).
+  - Plan texts stay fixed English in all UI languages (design.md R2-3, OQ-39, AC-33): "₹1,500/month, 150 minutes per month (₹10/min), extra minutes ₹12/min", and the same pattern for Starter (₹4,500, 500, ₹9) and Growth (₹8,000, 1,000, ₹8).
+  - Assumption to confirm: our cost per metered minute (Sarvam speech plus Anthropic) is about ₹2 to ₹6. It was not measured. Every plan stays above it while the cost is under ₹8 per minute. The owner should measure about 20 real calls to confirm.
+  - Tests: the plan texts of the three plans in all three UI languages (AC-33).
 
 ## 10. Success measures
 
@@ -346,7 +352,7 @@ Step 2: business types and packs
 - AC-32 Calling the nightly reset job restores every demo business to the seed (staff, situations, attempts, including the seeded certified member) and leaves demo minute usage unchanged.
 
 Step 3: plans and minutes
-- AC-33 The plan picker shows Lite (preselected), Starter and Growth with the prices, included minutes and "₹8/min above plan" text of 5.5, and has no payment step. A plan change in settings changes included minutes at once.
+- AC-33 The plan picker shows Lite (preselected), Starter and Growth with the prices, included minutes, effective price per minute and "extra minutes ₹12/min" text of 5.5 and OQ-60, and has no payment step. A plan change in settings changes included minutes at once.
 - AC-34 Metering unit tests: a call with any Sarvam or LLM turn is metered; 61 seconds counts 2 minutes and 60 seconds counts 1; keyless calls and owner situation creation count 0; an attempt saved by the server at 18:29:59 UTC on 31 December counts in December and one saved at 18:30:00 UTC counts in January (AD-R2-9).
 - AC-35 The owner warning shows at 80% of included minutes and not at 79%.
 - AC-36 At 100%, starting a new call is refused by the server with HTTP 409 `minutes_used_up` (AD-R2-10) and the app shows the message; a call started before reaching 100% finishes and is saved; in the next IST month calls start again.

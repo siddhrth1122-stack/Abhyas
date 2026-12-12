@@ -231,11 +231,11 @@ export const COPY = {
   "settings.planSaved": { hinglish: "Plan badal gaya. Naye minute abhi se lagu hain.", hi: "प्लान बदल गया। नए मिनट अभी से लागू हैं।", en: "Plan changed. The new minutes apply now." },
   // PlanPicker texts (design.md R2-3, spec 5.5, AC-33): fixed English in all UI languages (spec OQ-39).
   "plan.lite": { hinglish: "Lite", hi: "Lite", en: "Lite" },
-  "plan.liteSub": { hinglish: "₹1,500/month, 150 minutes per month, ₹8/min above plan", hi: "₹1,500/month, 150 minutes per month, ₹8/min above plan", en: "₹1,500/month, 150 minutes per month, ₹8/min above plan" },
+  "plan.liteSub": { hinglish: "₹1,500/month, 150 minutes per month (₹10/min), extra minutes ₹12/min", hi: "₹1,500/month, 150 minutes per month (₹10/min), extra minutes ₹12/min", en: "₹1,500/month, 150 minutes per month (₹10/min), extra minutes ₹12/min" },
   "plan.starter": { hinglish: "Starter", hi: "Starter", en: "Starter" },
-  "plan.starterSub": { hinglish: "₹5,000/month, 500 minutes per month, ₹8/min above plan", hi: "₹5,000/month, 500 minutes per month, ₹8/min above plan", en: "₹5,000/month, 500 minutes per month, ₹8/min above plan" },
+  "plan.starterSub": { hinglish: "₹4,500/month, 500 minutes per month (₹9/min), extra minutes ₹12/min", hi: "₹4,500/month, 500 minutes per month (₹9/min), extra minutes ₹12/min", en: "₹4,500/month, 500 minutes per month (₹9/min), extra minutes ₹12/min" },
   "plan.growth": { hinglish: "Growth", hi: "Growth", en: "Growth" },
-  "plan.growthSub": { hinglish: "₹10,000/month, 1,000 minutes per month, ₹8/min above plan", hi: "₹10,000/month, 1,000 minutes per month, ₹8/min above plan", en: "₹10,000/month, 1,000 minutes per month, ₹8/min above plan" },
+  "plan.growthSub": { hinglish: "₹8,000/month, 1,000 minutes per month (₹8/min), extra minutes ₹12/min", hi: "₹8,000/month, 1,000 minutes per month (₹8/min), extra minutes ₹12/min", en: "₹8,000/month, 1,000 minutes per month (₹8/min), extra minutes ₹12/min" },
   // WP-J: design.md R2-5 (progress and certificate).
   "progress.title": { hinglish: "Haftawar progress", hi: "साप्ताहिक प्रगति", en: "Weekly progress" },
   "progress.mine": { hinglish: "Meri progress", hi: "मेरी प्रगति", en: "My progress" },

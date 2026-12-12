@@ -128,7 +128,7 @@ Each row is drawn from what is built.
 
 ## 5. Mentor round (round 1) criteria: what to show
 
-- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 800 passing tests.
+- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 802 passing tests.
 - **Live reliability (20%):** run a call with paid keys, then show the same call in keyless mode working on the browser's speech. Show the health endpoint, and the demo businesses that work with no login.
 - **Voice-first flow (15%):** start with "shuru karo", let the customer interrupt, hear the spoken coach feedback, retry and go next by voice, and create a new situation by speaking it as the owner.
 - **User fit for voice (15%):** the Hindi and Hinglish customer on a budget Android phone, a Tamil, Telugu, Marathi or Bengali customer, each trade's starter pack, and the small-business plan prices.

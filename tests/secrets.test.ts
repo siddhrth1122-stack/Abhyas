@@ -39,6 +39,6 @@ describe("AC-20 no secret in /api/config", () => {
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).not.toContain(SECRET);
-    expect(JSON.parse(text).auth).toEqual({ otpMode: "email", signIn: true });
+    expect(JSON.parse(text).auth).toEqual({ otpMode: "email", signIn: true, trial: false });
   });
 });

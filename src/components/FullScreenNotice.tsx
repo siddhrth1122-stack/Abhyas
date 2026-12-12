@@ -13,7 +13,7 @@ export type Notice =
   | { kind: "unsupported"; missing: Missing[] }
   | { kind: "insecure" }
   | { kind: "mic"; onRetry: () => void }
-  | { kind: "error"; message: Extract<CopyKey, "error.network" | "error.load" | "error.generic">; onRetry: () => void };
+  | { kind: "error"; message: Extract<CopyKey, "error.network" | "error.load" | "error.generic" | "practice.demoLimit" | "practice.demoLimitTrial">; onRetry: () => void };
 
 export function FullScreenNotice({ notice, lang, onBack }: { notice: Notice; lang: Lang; onBack: () => void }) {
   const [url, setUrl] = useState("");

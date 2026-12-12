@@ -89,6 +89,7 @@ export default function OwnerPage() {
           <BigButton label={t("common.retry", lang)} onClick={cfg.retry} />
         </Banner>
       ) : null}
+      {business?.isTrial ? <div className="lg:col-span-2"><Banner>{t("owner.trialBanner", lang)}</Banner></div> : null}
       <div className="flex justify-end lg:col-span-2">
         <LanguageSwitch value={lang} />
       </div>

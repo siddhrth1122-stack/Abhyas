@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { checkSend, issueSync, requireSignIn } from "@/lib/server/auth/otp";
-import { route } from "@/lib/server/http";
+import { HttpError, route } from "@/lib/server/http";
 import { emailField } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = route(
   async ({ ctx, body, ip, now }) => {
+    if (ctx.business.isTrial) throw new HttpError(403, "trial_blocked", "Not available in a trial account."); // spec OQ-56
     requireSignIn();
     const owner = ctx.user!;
     const phone = owner.phone as string;

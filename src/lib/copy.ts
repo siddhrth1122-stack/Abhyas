@@ -269,6 +269,14 @@ export const COPY = {
   "dash.noMatch": { hinglish: "Is filter mein koi practice nahi.", hi: "इस फ़िल्टर में कोई अभ्यास नहीं।", en: "No practice matches these filters." },
   // WP-O: design.md R2-7 (customer language hint). The label and option names are fixed English (spec 5.9, AC-50).
   "custlang.hint": { hinglish: "Customer is bhasha mein bolenge. Coach ka feedback bhi isi bhasha mein hoga.", hi: "ग्राहक इस भाषा में बोलेंगे। कोच का फ़ीडबैक भी इसी भाषा में होगा।", en: "The customer speaks this language. The coach feedback uses it too." },
+  // OQ-55, OQ-56 (finale): demo limit message and trial accounts.
+  "practice.demoLimit": { hinglish: "Is network ke free demo minute aaj ke liye khatam ho gaye. Kal phir koshish karein.", hi: "इस नेटवर्क के मुफ़्त डेमो मिनट आज के लिए ख़त्म हो गए। कल फिर कोशिश करें।", en: "The free demo minutes for this network are used up for today. Please try again tomorrow." },
+  "practice.demoLimitTrial": { hinglish: "Is network ke free demo minute aaj ke liye khatam ho gaye. Practice jaari rakhne ke liye Log in par Trial account kholiye.", hi: "इस नेटवर्क के मुफ़्त डेमो मिनट आज के लिए ख़त्म हो गए। अभ्यास जारी रखने के लिए Log in पर Trial account खोलिए।", en: "The free demo minutes for this network are used up for today. Open a Trial account from Log in to keep practising." },
+  "trial.button": { hinglish: "Trial account", hi: "Trial account", en: "Trial account" },
+  "trial.pick": { hinglish: "Kaunsa business try karna hai? Sign-up ki zaroorat nahi.", hi: "कौन-सा व्यापार आज़माना है? साइन-अप की ज़रूरत नहीं।", en: "Pick a business type to try. No sign-up needed." },
+  "trial.creating": { hinglish: "Aapka trial business ban raha hai", hi: "आपका ट्रायल व्यापार बन रहा है", en: "Creating your trial business" },
+  "owner.trialBanner": { hinglish: "Trial account. Staff mode PIN: 1234.", hi: "Trial account. Staff mode PIN: 1234.", en: "Trial account. Staff mode PIN: 1234." },
+  "settings.trialNote": { hinglish: "Trial account mein email badalna aur business delete karna band hai.", hi: "Trial account में ईमेल बदलना और व्यापार डिलीट करना बंद है।", en: "Email change and business delete are off in a trial account." },
 } satisfies Record<string, CopyEntry>;
 
 export type CopyKey = keyof typeof COPY;

@@ -10,7 +10,7 @@ const PAID_WINDOW_SEC = 60;
 const IP_LIMIT: Record<PaidKind, number> = { speech: 30, ai: 20 };
 const BUSINESS_PAID_LIMIT = 120;
 const OTP_WINDOW_SEC = 3600;
-const OTP_IP_LIMIT = 10;
+const OTP_IP_LIMIT = 60; // spec OQ-54 (was 10)
 const DEMO_WINDOW_SEC = 86_400; // spec OQ-52
 const DEMO_IP_MINUTES = 30;
 
@@ -63,4 +63,17 @@ export async function checkDemoIp(ip: string, now: Date): Promise<boolean> {
 // returns true; else records nothing and returns false.
 export async function tryConsumeDemoMinutes(ip: string, minutes: number, now: Date): Promise<boolean> {
   return consumeIfUnder(demoBucket(ip), minutes, now);
+}
+
+// Spec OQ-56: trial creations per IP, bucket `ip:<ip>:trial`, 60 per 3600 s. Check, then record only on success.
+function trialBucket(ip: string): Bucket {
+  return { bucket: `ip:${ip}:trial`, windowSec: 3600, limit: 60 };
+}
+
+export async function checkTrialIp(ip: string, now: Date): Promise<boolean> {
+  return isUnderLimit(trialBucket(ip), now);
+}
+
+export async function recordTrialIp(ip: string, now: Date): Promise<void> {
+  await recordHit(trialBucket(ip).bucket, now);
 }

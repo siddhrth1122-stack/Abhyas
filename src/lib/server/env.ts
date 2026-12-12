@@ -49,6 +49,11 @@ export function signInOn(): boolean {
   return apiKey !== "" && from !== "";
 }
 
+// Trial accounts (spec OQ-56): on only when TRIAL_MODE is exactly "on".
+export function trialOn(): boolean {
+  return env("TRIAL_MODE") === "on";
+}
+
 function base64urlBytes(value: string): number | null {
   if (!/^[A-Za-z0-9_-]+={0,2}$/.test(value)) return null;
   return Buffer.from(value, "base64url").length;

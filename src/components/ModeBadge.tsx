@@ -10,6 +10,7 @@ export type ClientConfig = {
   tts: { provider: string; active: boolean };
   llm: { provider: string; active: boolean };
   features: { ownerFlow: boolean; llmGuest: boolean; llmScoring: boolean; premiumStt: boolean; premiumTts: boolean; customerLanguages?: boolean };
+  auth?: { trial?: boolean }; // spec OQ-56
 };
 
 export type ConfigState = { status: "loading" | "error"; config: null } | { status: "ok"; config: ClientConfig };

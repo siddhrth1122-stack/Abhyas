@@ -42,18 +42,18 @@ describe("AC-1 config: OTP mode demo, no database access", () => {
   it("reports OTP mode demo with sign-in on by default (demo setup)", async () => {
     clearEnv();
     vi.stubEnv("DATABASE_URL", "postgres://dummy:dummy@127.0.0.1:1/none");
-    expect(getConfig().auth).toEqual({ otpMode: "demo", signIn: true });
+    expect(getConfig().auth).toEqual({ otpMode: "demo", signIn: true, trial: false });
     const res = configRoute();
     expect(res.status).toBe(200);
-    expect((await res.json()).auth).toEqual({ otpMode: "demo", signIn: true });
+    expect((await res.json()).auth).toEqual({ otpMode: "demo", signIn: true, trial: false });
   });
 
   it("docker-compose OTP_MODE=demo gives demo; on Vercel demo mode turns sign-in off", () => {
     clearEnv();
     vi.stubEnv("OTP_MODE", "demo");
-    expect(getConfig().auth).toEqual({ otpMode: "demo", signIn: true });
+    expect(getConfig().auth).toEqual({ otpMode: "demo", signIn: true, trial: false });
     vi.stubEnv("VERCEL", "1");
-    expect(getConfig().auth).toEqual({ otpMode: "demo", signIn: false });
+    expect(getConfig().auth).toEqual({ otpMode: "demo", signIn: false, trial: false });
   });
 });
 
@@ -138,7 +138,7 @@ describe("AC-2 seed contents", () => {
     const again = fromPglite(db.pglite); // a new process sees the same database
     await ensureSchema(again);
     expect(await seedDemoIfMissing(again, SEED_TIME)).toEqual([]);
-    expect(await count("select count(*)::int as n from schema_migrations")).toBe(1);
+    expect(await count("select count(*)::int as n from schema_migrations")).toBe(2);
     expect(await count("select count(*)::int as n from businesses")).toBe(7);
   });
 

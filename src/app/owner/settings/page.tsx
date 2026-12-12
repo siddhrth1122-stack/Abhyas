@@ -126,6 +126,9 @@ export default function SettingsPage() {
           <>
             <h1 className="text-2xl font-semibold">{t("settings.title", lang)}</h1>
             {banner ? <Banner>{t(banner, lang)}</Banner> : null}
+            {business?.isTrial ? <Banner>{t("settings.trialNote", lang)}</Banner> : null}
+            {business?.isTrial ? null : (
+              <>
             <h2 className="text-xl font-semibold">{t("auth.email", lang)}</h2>
             {business?.ownerEmail ? <p className="text-base">{t("settings.emailNow", lang, { email: business.ownerEmail })}</p> : null}
             <Field
@@ -139,11 +142,15 @@ export default function SettingsPage() {
               onChange={(e) => setNewEmail(e.target.value)}
             />
             <BigButton label={t("settings.sendCode", lang)} disabled={busy} onClick={() => void sendCode()} />
+              </>
+            )}
             <h2 className="text-xl font-semibold">{t("signup.plan", lang)}</h2>
             {chosenPlan ? <PlanPicker lang={lang} value={chosenPlan} onChange={setPlan} /> : null}
             <BigButton label={t("settings.planSave", lang)} disabled={busy || chosenPlan === null || chosenPlan === currentPlan} onClick={() => void savePlan()} />
             {planError ? <p role="alert" className="text-base text-red-600">{t(planError, lang)}</p> : null}
             <BigButton label={t("auth.logout", lang)} onClick={() => void logout()} />
+            {business?.isTrial ? null : (
+              <>
             <h2 className="text-xl font-semibold">{t("settings.deleteTitle", lang)}</h2>
             {business ? <p className="text-base">{t("settings.deleteBody", lang, { name: business.name })}</p> : null}
             <input
@@ -162,6 +169,8 @@ export default function SettingsPage() {
               {t("settings.deleteButton", lang)}
             </button>
             {deleteError ? <p role="alert" className="text-base text-red-600">{t(deleteError, lang)}</p> : null}
+              </>
+            )}
           </>
         );
       }}

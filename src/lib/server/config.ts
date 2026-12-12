@@ -1,6 +1,6 @@
 import "server-only";
 import type { LlmProvider, SttProvider, TtsProvider, TtsRole } from "../types";
-import { otpMode, signInOn, type OtpMode } from "./env";
+import { otpMode, signInOn, trialOn, type OtpMode } from "./env";
 import { log } from "./log";
 import { createAnthropicLlm } from "./providers/llm/anthropic";
 import { createOpenAiLlm } from "./providers/llm/openai";
@@ -33,7 +33,7 @@ export type AppConfig = {
   tts: ProviderStatus<"browser" | TtsName, "browser" | TtsName>;
   llm: ProviderStatus<"none" | LlmName, "none" | LlmName> & { model: string | null };
   storage: "postgres"; // spec 7, AC-1: the only store
-  auth: { otpMode: OtpMode; signIn: boolean }; // Round 2 (architecture R2-8.2)
+  auth: { otpMode: OtpMode; signIn: boolean; trial: boolean }; // Round 2 (architecture R2-8.2)
   push: { enabled: boolean; publicKey: string | null };
   features: {
     ownerFlow: boolean;
@@ -115,7 +115,7 @@ export function getConfig(): AppConfig {
     tts,
     llm,
     storage: "postgres",
-    auth: { otpMode: otpMode(), signIn: signInOn() },
+    auth: { otpMode: otpMode(), signIn: signInOn(), trial: trialOn() }, // trial: spec OQ-56
     push: pushState(),
     features: {
       ownerFlow: llmActive,

@@ -406,9 +406,9 @@ describe("GET /api/me", () => {
 });
 
 describe("AC-6 per-IP limit (real limiter; passes once WP-E's rateLimit.ts body is merged)", () => {
-  it("the 11th code issue from one IP within 3600 s gets 429 otp_send_limit", async () => {
+  it("the 61st code issue from one IP within 3600 s gets 429 otp_send_limit (OQ-54)", async () => {
     const fixedIp = "10.9.9.9";
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 60; i++) {
       const r = await call(signupStart, "/api/auth/signup/start", {
         body: { phone: `97000000${String(i).padStart(2, "0")}`, email: `ip${i}@example.com`, consent: true, noticeVersion: "1" },
         ip: fixedIp,
@@ -416,14 +416,14 @@ describe("AC-6 per-IP limit (real limiter; passes once WP-E's rateLimit.ts body 
       expect(r.status).toBe(200);
     }
     const eleventh = await call(signupStart, "/api/auth/signup/start", {
-      body: { phone: "9700000010", email: "ip10@example.com", consent: true, noticeVersion: "1" },
+      body: { phone: "9700000060", email: "ip60@example.com", consent: true, noticeVersion: "1" },
       ip: fixedIp,
     });
     expect(eleventh.status).toBe(429);
     expect(eleventh.json.error.code).toBe("otp_send_limit");
     clock += 3600_000 + 1;
     const later = await call(signupStart, "/api/auth/signup/start", {
-      body: { phone: "9700000010", email: "ip10@example.com", consent: true, noticeVersion: "1" },
+      body: { phone: "9700000060", email: "ip60@example.com", consent: true, noticeVersion: "1" },
       ip: fixedIp,
     });
     expect(later.status).toBe(200);

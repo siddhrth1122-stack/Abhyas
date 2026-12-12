@@ -19,6 +19,7 @@ import { type CallState, callMsAt, canUndo } from "@/lib/call/callMachine";
 import { type EndedCall, useCall } from "@/lib/call/useCall";
 import { saveAttempt, withBiz } from "@/lib/client/api";
 import { buildUrl, callApi } from "@/lib/client/authApi";
+import { startErrorKey } from "@/lib/client/startOutcome";
 import { useBusiness } from "@/lib/client/business";
 import { resolveStaff, staffHome, staffUrl, type StaffRef } from "@/lib/client/staffContext";
 import { logEvent } from "@/lib/client/log";
@@ -51,7 +52,7 @@ type Load =
   | { status: "ok"; situation: Situation; persona: Persona; config: ClientConfig; staff: StaffRef };
 
 // POST /api/calls/start (S5 Start, design.md R2-3, AC-36): `blocked` is the 409 `minutes_used_up` answer.
-type StartOutcome = { status: "ok" } | { status: "blocked"; usage: Usage } | { status: "failed" };
+type StartOutcome = { status: "ok" } | { status: "blocked"; usage: Usage } | { status: "failed"; message: ReturnType<typeof startErrorKey> };
 
 // D-4: briefing and scorecard listen in hi-IN for Hindi and Hinglish, en-IN for English.
 const uiRecLang = (lang: Lang): RecognizerLang => (lang === "en" ? "en-IN" : "hi-IN");
@@ -229,7 +230,8 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
     if (r.status === 401) router.replace("/login?ended=1");
     else if (r.code === "consent_required") router.replace(buildUrl("/consent", { staff: staffId }));
     else if (r.status === 403 && staff.context === "staffMode") router.replace("/staff-mode");
-    return { status: "failed" };
+    // Spec OQ-55: a 429 rate_limited here is the per-IP demo cap.
+    return { status: "failed", message: startErrorKey(r.code, load.status === "ok" && load.config.auth?.trial === true) };
   };
 
   const header = (
@@ -349,7 +351,7 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
       if (out.status === "blocked") setBlocked(out.usage);
       else {
         started.current = false; // a failed request can be tried again
-        setNotice({ kind: "error", message: "error.generic", onRetry: () => setNotice(null) });
+        setNotice({ kind: "error", message: out.message, onRetry: () => setNotice(null) });
       }
     });
   };

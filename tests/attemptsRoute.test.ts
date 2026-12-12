@@ -133,7 +133,7 @@ describe("saved attempt (Round 2)", () => {
 
   it("AC-36: is saved even when the month's minutes are used up", async () => {
     setClockForTests(new Date("2026-12-10T06:30:00Z"));
-    await db.sql.query("insert into usage_ledger (pool, business_id, month, minutes, created_at) values ('demo', 'hotel-kesar', '2026-12', 300, now())");
+    await db.sql.query("insert into usage_ledger (pool, business_id, month, minutes, created_at) values ('demo', 'hotel-kesar', '2026-12', 1500, now())");
     const res = await post(attemptBody({ turns: [turn("t1", "namaste", { sttSource: "sarvam" })] }));
     expect(res.status).toBe(200);
   });

@@ -63,11 +63,11 @@ describe("AC-34 metering", () => {
 });
 
 describe("AC-33 included minutes per plan, AC-37 demo cap", () => {
-  it("Lite 150, Starter 500, Growth 1000; demo businesses share 300", () => {
+  it("Lite 150, Starter 500, Growth 1000; demo businesses share 1,500 (OQ-53)", () => {
     expect(includedMinutes("lite")).toBe(150);
     expect(includedMinutes("starter")).toBe(500);
     expect(includedMinutes("growth")).toBe(1000);
-    expect(DEMO_CAP).toBe(300);
+    expect(DEMO_CAP).toBe(1500);
   });
 });
 
@@ -77,8 +77,8 @@ describe("AC-35 warning at 80%, block at 100%", () => {
     expect(usageFlags(79, 100)).toEqual({ warn: false, blocked: false });
     expect(usageFlags(120, 150).warn).toBe(true);
     expect(usageFlags(119, 150).warn).toBe(false);
-    expect(usageFlags(240, DEMO_CAP).warn).toBe(true);
-    expect(usageFlags(239, DEMO_CAP).warn).toBe(false);
+    expect(usageFlags(1200, DEMO_CAP).warn).toBe(true);
+    expect(usageFlags(1199, DEMO_CAP).warn).toBe(false);
   });
 
   it("blocks at 100% and above", () => {

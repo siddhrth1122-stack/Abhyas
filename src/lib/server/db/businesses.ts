@@ -121,8 +121,8 @@ export async function deleteBusiness(businessId: string, sql?: Sql): Promise<boo
     const phones = (
       await tx.query<{ phone: string }>("select distinct phone from users where business_id = $1 and phone is not null", [businessId])
     ).map((r) => r.phone);
-    await tx.query("delete from otp_challenges where phone = any($1::text[])", [phones]);
     await tx.query("delete from otp_phone_state where phone = any($1::text[])", [phones]);
+    await tx.query("delete from otp_challenges where phone = any($1::text[])", [phones]);
     await tx.query("delete from signup_tickets where phone = any($1::text[])", [phones]);
     // Prefix compare, not LIKE: business ids contain "_", a LIKE wildcard.
     const prefix = `biz:${businessId}:`;

@@ -85,9 +85,9 @@ function SituationsPage() {
     : [];
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm lg:grid lg:grid-cols-2 lg:gap-6">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm lg:grid lg:grid-cols-2 lg:gap-6">
       <header className="flex items-start justify-between gap-4 lg:col-span-2">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       <NavLink href={buildUrl("/staff/language", { staff: staffId })} className="lg:col-span-2">
@@ -100,7 +100,7 @@ function SituationsPage() {
           <BigButton label={t("common.retry", lang)} onClick={cfg.retry} />
         </Banner>
       ) : null}
-      <h1 className="text-2xl font-semibold lg:col-span-2">{t("situ.title", lang)}</h1>
+      <h1 className="text-2xl font-bold lg:col-span-2">{t("situ.title", lang)}</h1>
       {status === "loading" ? <p className="text-base lg:col-span-2">{t("common.loading", lang)}</p> : null}
       {status === "ok" ? (
         <>
@@ -110,7 +110,7 @@ function SituationsPage() {
           ))}
           </div>
           <div className="contents lg:flex lg:flex-col lg:gap-4">
-          <h2 ref={guestHeading} className="scroll-mt-4 text-xl font-semibold">{t("persona.title", lang, {}, biz.wording)}</h2>
+          <h2 ref={guestHeading} className="scroll-mt-4 text-lg font-semibold">{t("persona.title", lang, {}, biz.wording)}</h2>
           {personas.map((p) => {
             const owner = selected !== undefined && needsLlm(selected);
             // PM-16 while loading; U-1 on failure; spec 3.3 S4 when the LLM is inactive.

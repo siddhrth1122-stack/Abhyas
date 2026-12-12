@@ -43,15 +43,15 @@ function LanguagePage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       {staff && staff.context !== "staff" ? (
         <NavLink href={staff.context === "demo" ? "/staff" : "/staff-mode"}>{t("common.back", lang)}</NavLink>
       ) : null}
-      <h1 className="text-2xl font-semibold">{t("lang.title", lang)}</h1>
+      <h1 className="text-2xl font-bold">{t("lang.title", lang)}</h1>
       {status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
       {status === "ok"
         ? LANGS.map((choice) => (
@@ -67,7 +67,7 @@ function LanguagePage() {
           ))
         : null}
       {status === "ok" && staffId === null ? (
-        <button type="button" onClick={() => void logout()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+        <button type="button" onClick={() => void logout()} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
           {t("auth.logout", lang)}
         </button>
       ) : null}

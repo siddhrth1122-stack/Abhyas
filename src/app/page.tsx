@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { BigButton } from "@/components/BigButton";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
@@ -16,19 +16,23 @@ import { missingVoiceSupport, type Missing } from "@/lib/voice/support";
 type DemoBusiness = { id: string; name: string; city: string; type: BusinessType; customTypeName: string | null };
 type Load = { status: "loading" } | { status: "error" } | { status: "ok"; businesses: DemoBusiness[] };
 
-// A1 Start (design.md R2-1, DD-1; spec 5.2). A signed-in person is sent home. No "Peeche".
-export default function StartPage() {
+// A1 Start (design.md R2-1, DD-1; spec 5.2, OQ-59). A signed-in person is sent home. Main view and demo view (`/?demo=1`).
+function Start() {
   const lang = useLang();
   const cfg = useConfig();
   const router = useRouter();
   const [missing, setMissing] = useState<Missing[]>([]);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [deleted, setDeleted] = useState(false);
+  const [demoView, setDemoView] = useState(false);
 
   // Checked after mount so the server render and the first client render match.
   useEffect(() => setMissing(missingVoiceSupport()), []);
   // O6 sends `/?deleted=1` after the business was deleted.
   useEffect(() => setDeleted(new URLSearchParams(window.location.search).get("deleted") === "1"), []);
+  // Spec OQ-59: `/?demo=1` is the demo view (business list); `/` is the main view. Read from the URL on every navigation.
+  const search = useSearchParams();
+  useEffect(() => setDemoView(search.get("demo") === "1"), [search]);
 
   // DD-1: owner on O1, staff on S3 (A7 first when consent is missing), a device in Staff mode on M1. 401 means stay.
   useEffect(() => {
@@ -54,49 +58,62 @@ export default function StartPage() {
   useEffect(fetchDemos, [fetchDemos]);
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {cfg.config?.auth?.trial ? (
-          // Spec OQ-57: the A5 trial button, also on A1; it opens Log in in the trial phase.
-          <button
-            type="button"
-            onClick={() => router.push("/login?trial=1")}
-            className="min-h-12 rounded-full border-2 border-slate-900 px-4 text-base font-semibold"
-          >
-            {t("trial.button", lang)}
-          </button>
-        ) : null}
+      <div className="flex justify-end">
         <LanguageSwitch value={lang} />
       </div>
       {missing.length > 0 ? <Banner>{t("unsupported.banner", lang)}</Banner> : null}
       {deleted ? <Banner>{t("settings.deleted", lang)}</Banner> : null}
-      <h1 className="text-3xl font-semibold">{t("app.name", lang)}</h1>
-      <p className="text-base">{t("app.tagline", lang)}</p>
-      <h2 className="text-xl font-semibold">{t("start.demoTitle", lang)}</h2>
-      <p className="text-base">{t("start.demoSub", lang)}</p>
-      {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-      {load.status === "error" ? (
+      {demoView ? (
         <>
-          <p className="text-base text-red-600">{t("error.load", lang)}</p>
-          <BigButton label={t("common.retry", lang)} onClick={fetchDemos} />
+          <button type="button" onClick={() => router.push("/")} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+            {t("common.back", lang)}
+          </button>
+          <h1 className="text-2xl font-bold">{t("start.demoTitle", lang)}</h1>
+          <p className="text-base text-slate-600">{t("start.demoSub", lang)}</p>
+          {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+          {load.status === "error" ? (
+            <>
+              <p className="text-base text-red-600">{t("error.load", lang)}</p>
+              <BigButton label={t("common.retry", lang)} onClick={fetchDemos} />
+            </>
+          ) : null}
+          {load.status === "ok"
+            ? load.businesses.map((b) => (
+                <BigButton
+                  key={b.id}
+                  label={`${b.name}, ${b.city}`}
+                  subtitle={b.type === "custom" && b.customTypeName ? b.customTypeName : TYPE_LABELS[b.type][lang]}
+                  onClick={() => router.push(`/demo?biz=${encodeURIComponent(b.id)}`)}
+                />
+              ))
+            : null}
+          {cfg.config?.auth?.trial ? (
+            // Spec OQ-57, OQ-59: the trial account sits below the demo list; it opens Log in in the trial phase.
+            <BigButton secondary label={t("trial.button", lang)} onClick={() => router.push("/login?trial=1")} />
+          ) : null}
         </>
-      ) : null}
-      {load.status === "ok"
-        ? load.businesses.map((b) => (
-            <BigButton
-              key={b.id}
-              label={`${b.name}, ${b.city}`}
-              subtitle={b.type === "custom" && b.customTypeName ? b.customTypeName : TYPE_LABELS[b.type][lang]}
-              onClick={() => router.push(`/demo?biz=${encodeURIComponent(b.id)}`)}
-            />
-          ))
-        : null}
-      <BigButton secondary label={t("start.signup", lang)} subtitle={t("start.signupSub", lang)} onClick={() => router.push("/signup")} />
-      <BigButton secondary label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />
+      ) : (
+        <>
+          <h1 className="mt-4 text-3xl font-bold">{t("app.name", lang)}</h1>
+          <p className="text-lg text-slate-600">{t("app.tagline", lang)}</p>
+          <BigButton large label={t("start.demoTitle", lang)} subtitle={t("start.demoSub", lang)} onClick={() => router.push("/?demo=1")} />
+          <BigButton secondary label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />
+          <BigButton secondary label={t("start.signup", lang)} subtitle={t("start.signupSub", lang)} onClick={() => router.push("/signup")} />
+        </>
+      )}
     </main>
+  );
+}
+
+export default function StartPage() {
+  return (
+    <Suspense fallback={null}>
+      <Start />
+    </Suspense>
   );
 }

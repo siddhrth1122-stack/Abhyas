@@ -142,7 +142,7 @@ export function Scorecard({
       </div>
 
       {notes.map((n) => (
-        <div key={n.turnId} className="flex flex-col gap-1 rounded-lg bg-slate-100 p-4 text-base text-slate-700" data-testid="interruption-note">
+        <div key={n.turnId} className="flex flex-col gap-1 rounded-2xl bg-slate-100 p-4 text-base text-slate-700" data-testid="interruption-note">
           <span>{t(n.line !== null ? "result.interrupted" : "result.interruptedNoReply", lang, {}, wording)}</span>
           {n.line !== null ? <span className="text-slate-900">{n.line}</span> : null}
           <span className="text-sm">{t("result.notScored", lang)}</span>
@@ -150,7 +150,7 @@ export function Scorecard({
             <button
               type="button"
               onClick={() => onReplay(heard(n.line!))}
-              className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800"
+              className="min-h-12 self-start rounded-2xl bg-teal-700 px-4 text-base text-white hover:bg-teal-800"
             >
               {t("result.replay", lang)}
             </button>

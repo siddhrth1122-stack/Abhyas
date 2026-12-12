@@ -1,4 +1,4 @@
-// Situation card (design 1.2). Selected: 2 px slate-900 border and a check at the right edge.
+// Situation card (design 1.2). Selected: 2 px teal-700 border and a check at the right edge.
 export function SituationCard({
   title,
   selected,
@@ -13,8 +13,8 @@ export function SituationCard({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`flex min-h-12 w-full items-center gap-3 rounded-lg border-2 bg-white px-4 py-3 text-left text-base text-slate-900 ${
-        selected ? "border-slate-900" : "border-slate-200"
+      className={`flex min-h-12 w-full items-center gap-3 rounded-2xl border-2 bg-white px-4 py-3 text-left text-base text-slate-900 shadow-sm ${
+        selected ? "border-teal-700 bg-teal-50" : "border-slate-200 hover:border-teal-700"
       }`}
     >
       <span className="flex-1 font-semibold">{title}</span>

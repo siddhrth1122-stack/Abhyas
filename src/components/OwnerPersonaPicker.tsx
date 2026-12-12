@@ -31,7 +31,7 @@ export function OwnerPersonaPicker({
   return (
     <div className="flex flex-col gap-3">
       {personas.map((p) => (
-        <div key={p.difficulty} className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white px-4 py-3 text-base text-slate-900">
+        <div key={p.difficulty} className="flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm">
           <label className="flex min-h-12 cursor-pointer items-center gap-2">
             <input
               type="checkbox"

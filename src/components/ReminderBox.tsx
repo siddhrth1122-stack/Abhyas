@@ -63,7 +63,7 @@ export function ReminderBox({ lang }: { lang: Lang }) {
 
   if (state === "hidden") return null;
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-base text-slate-900">
+    <section className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm">
       <h2 className="text-lg font-semibold">{t("remind.title", lang)}</h2>
       <p>{t("remind.body", lang)}</p>
       {state === "on" ? <p role="status">{t("remind.on", lang)}</p> : null}
@@ -74,7 +74,7 @@ export function ReminderBox({ lang }: { lang: Lang }) {
           type="button"
           onClick={() => void allow()}
           disabled={state === "busy"}
-          className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800 disabled:opacity-60"
+          className="min-h-12 self-start rounded-2xl bg-teal-700 px-4 text-base text-white hover:bg-teal-800 disabled:opacity-60"
         >
           {t("remind.allow", lang)}
         </button>

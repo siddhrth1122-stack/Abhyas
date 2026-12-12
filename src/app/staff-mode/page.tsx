@@ -53,7 +53,7 @@ export default function StaffModePage() {
       {(lang) => (
         <>
           <p className="text-base font-semibold">{t("smode.label", lang)}</p>
-          <h1 className="text-2xl font-semibold">{t("staff.title", lang)}</h1>
+          <h1 className="text-2xl font-bold">{t("staff.title", lang)}</h1>
           <p className="text-base">{t("staff.subtitle", lang)}</p>
           {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
           {load.status === "ok" && load.staff.length === 0 ? <p className="text-base">{t("smode.empty", lang)}</p> : null}
@@ -71,7 +71,7 @@ export default function StaffModePage() {
           {load.status === "error" ? (
             <FullScreenNotice notice={{ kind: "error", message: "error.load", onRetry: fetchAll }} lang={lang} onBack={fetchAll} />
           ) : null}
-          <button type="button" onClick={() => setPinOpen(true)} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+          <button type="button" onClick={() => setPinOpen(true)} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
             {t("smode.exit", lang)}
           </button>
           {pinOpen ? <PinOverlay lang={lang} onSubmit={exit} onClose={() => setPinOpen(false)} /> : null}

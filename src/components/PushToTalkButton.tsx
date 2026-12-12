@@ -48,9 +48,9 @@ export function PushToTalkButton({
         if (!disabled) onToggle();
       }}
       onContextMenu={(e) => e.preventDefault()}
-      className={`flex min-h-12 w-full touch-none select-none items-center justify-center rounded-lg px-4 py-3 text-base font-semibold text-white ${
-        recording ? "bg-red-600" : "bg-slate-900"
-      } ${disabled ? "cursor-not-allowed opacity-50" : recording ? "" : "hover:bg-slate-800"}`}
+      className={`flex min-h-12 w-full touch-none select-none items-center justify-center rounded-2xl px-4 py-3 text-base font-semibold text-white ${
+        recording ? "bg-red-600" : "bg-teal-700"
+      } ${disabled ? "cursor-not-allowed opacity-50" : recording ? "" : "hover:bg-teal-800"}`}
     >
       {label}
     </button>

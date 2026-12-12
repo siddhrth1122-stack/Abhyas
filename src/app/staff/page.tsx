@@ -32,13 +32,13 @@ export default function StaffPage() {
   useEffect(fetchStaff, [fetchStaff]);
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       <NavLink href="/demo">{t("common.back", lang)}</NavLink>
-      <h1 className="text-2xl font-semibold">{t("staff.title", lang)}</h1>
+      <h1 className="text-2xl font-bold">{t("staff.title", lang)}</h1>
       <p className="text-base">{t("staff.subtitle", lang)}</p>
       {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
       {load.status === "error" ? (

@@ -284,6 +284,13 @@ Design and architecture questions. The user said: "Ask everything from product m
   - O1 Owner home: the Staff, dashboard, progress and settings links show as full-width bordered rows with a chevron. They stay links.
   - `voice.noHindi` reads as information, not an error. English: "This phone has no Hindi voice, so an English voice speaks instead."
   - Tests: the copy keys still exist in hi, hinglish and en; checked by screenshots on a phone-size browser.
+- OQ-59 (user decision, 13 December 2026, for the finale) Redesign of the home, demo, staff, practice and result screens (two sessions in parallel; the owner-side screens are OQ-58). Routes, copy keys, behaviour, 48 px tap targets, `data-testid`, `data-voice-state` and `aria-pressed` do not change unless named here.
+  - Look: primary teal-700 (hover teal-800), text slate-900, secondary text slate-600, page background slate-50. A card is `rounded-2xl border border-slate-200 bg-white p-4 shadow-sm`. Title `text-2xl font-bold`, section heading `text-lg font-semibold`, spacing `gap-4`. This replaces the slate-900 primary of 3.1.
+  - Shared components (`BigButton`, `PageShell`, `NavLink`, `SituationCard`, `PersonaCard`, `LanguageSwitch`, `Banner`, the call and result components) and `globals.css` take this look with their props unchanged. `BigButton` gets a `large` option: a taller, full-width teal button for the one main action of a screen.
+  - A1 Start (changes OQ-57): the page shows the app name, the one-line tagline (`app.tagline`) and the language switch, then a large **Try a demo** button (`start.demoTitle`), then **Log in** and **Sign up** as smaller secondary buttons. The business list and the "Trial account" button are not on this first view.
+  - A1 Start, demo view (`/?demo=1`, reached by Try a demo): the demo business list (`start.demoSub` above it) and, below it, the "Trial account" button when `auth.trial` is true (OQ-56, OQ-57). A back link returns to `/`. D1 "Peeche" returns to `/?demo=1`.
+  - Signed-in redirects of A1 (DD-1) and the `/?deleted=1` banner work on both views.
+  - Tests: the sim specs that tap a business card on `/` first tap Try a demo; copy keys still exist in hi, hinglish and en; checked by screenshots on a phone-size browser.
 
 ## 10. Success measures
 

@@ -24,7 +24,7 @@ export function NavLink({
     return (
       <Link
         href={keepBiz ? withBizHref : href}
-        className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border-2 border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 hover:border-slate-900 ${className}`}
+        className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 shadow-sm hover:border-teal-700 ${className}`}
       >
         <span>{children}</span>
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -34,7 +34,7 @@ export function NavLink({
     );
   }
   return (
-    <Link href={keepBiz ? withBizHref : href} className={`flex min-h-12 items-center self-start text-base text-slate-900 underline ${className}`}>
+    <Link href={keepBiz ? withBizHref : href} className={`flex min-h-12 items-center self-start text-base text-teal-800 underline ${className}`}>
       {children}
     </Link>
   );

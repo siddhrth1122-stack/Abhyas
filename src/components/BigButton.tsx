@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-// Primary button (spec 3.1, design 1.2): slate-900, white text, full width, at least 48 px high.
-// `checked` draws the check outline used for the current choice (design 1.2). `secondary`: white with a slate-900 border (spec OQ-57).
+// Primary button (spec OQ-59, design 1.2): teal-700, white text, full width, at least 48 px high. `large`: the one main action of a screen.
+// `checked` draws the check outline used for the current choice (design 1.2). `secondary`: white with a teal-700 border (spec OQ-57, OQ-59).
 export function BigButton({
   label,
   subtitle,
@@ -10,6 +10,7 @@ export function BigButton({
   checked = false,
   badge,
   secondary = false,
+  large = false,
 }: {
   label: string;
   subtitle?: string;
@@ -18,6 +19,7 @@ export function BigButton({
   checked?: boolean;
   badge?: ReactNode;
   secondary?: boolean;
+  large?: boolean;
 }) {
   return (
     <button
@@ -25,13 +27,15 @@ export function BigButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={checked || undefined}
-      className={`flex min-h-12 w-full items-center gap-3 rounded-lg border-2 px-4 py-3 text-left text-base ${
-        secondary ? "border-slate-900 bg-white text-slate-900" : `bg-slate-900 text-white ${checked ? "border-slate-900" : "border-transparent"}`
-      } ${disabled ? "cursor-not-allowed opacity-50" : secondary ? "hover:bg-slate-100" : "hover:bg-slate-800"}`}
+      className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 text-left shadow-sm ${
+        large ? "min-h-16 py-4 text-xl" : "min-h-12 py-3 text-base"
+      } ${
+        secondary ? "border-teal-700 bg-white text-teal-800" : `bg-teal-700 text-white ${checked ? "border-teal-900" : "border-transparent"}`
+      } ${disabled ? "cursor-not-allowed opacity-50" : secondary ? "hover:bg-teal-50" : "hover:bg-teal-800"}`}
     >
       <span className="flex flex-1 flex-col">
         <span className="font-semibold">{label}</span>
-        {subtitle ? <span className={`text-base ${secondary ? "text-slate-600" : "text-slate-200"}`}>{subtitle}</span> : null}
+        {subtitle ? <span className={`text-base ${secondary ? "text-slate-600" : "text-teal-50"}`}>{subtitle}</span> : null}
       </span>
       {badge}
       {checked ? (

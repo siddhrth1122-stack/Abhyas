@@ -24,8 +24,8 @@ export function PersonaCard({
       type="button"
       onClick={onSelect}
       disabled={disabled}
-      className={`flex w-full flex-col gap-1 rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-base text-slate-900 ${
-        disabled ? "cursor-not-allowed opacity-50" : "hover:border-slate-900"
+      className={`flex w-full flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-4 text-left text-base text-slate-900 shadow-sm ${
+        disabled ? "cursor-not-allowed opacity-50" : "hover:border-teal-700"
       }`}
     >
       <span className="flex items-center gap-2">

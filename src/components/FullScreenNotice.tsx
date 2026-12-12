@@ -28,7 +28,7 @@ export function FullScreenNotice({ notice, lang, onBack }: { notice: Notice; lan
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-white">
       <div className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8">
-        <button type="button" onClick={onBack} className="min-h-12 self-start text-base text-slate-900 underline">
+        <button type="button" onClick={onBack} className="min-h-12 self-start text-base text-teal-800 underline">
           {t("common.back", lang)}
         </button>
         {notice.kind === "unsupported" ? (
@@ -70,7 +70,7 @@ export function FullScreenNotice({ notice, lang, onBack }: { notice: Notice; lan
             <h1 className="text-2xl font-semibold">{t("error.title", lang)}</h1>
             <p className="text-base text-red-600">{t(notice.message, lang)}</p>
             <BigButton label={t("common.retry", lang)} onClick={notice.onRetry} />
-            <Link href="/" className="flex min-h-12 items-center text-base text-slate-900 underline">
+            <Link href="/" className="flex min-h-12 items-center text-base text-teal-800 underline">
               {t("result.home", lang)}
             </Link>
           </>

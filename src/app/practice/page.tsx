@@ -236,7 +236,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
 
   const header = (
     <header className="flex items-start justify-between gap-4">
-      <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+      <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
       <ModeBadge config={load.status === "ok" ? load.config : null} />
     </header>
   );
@@ -244,7 +244,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
   if (load.status !== "ok" || biz.status !== "ok") {
     const failed = load.status !== "ok" ? load.status : biz.status; // WP-W: the business type must be known before any wording shows
     return (
-      <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state="idle">
+      <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm" data-voice-state="idle">
         {header}
         <NavLink href={buildUrl("/staff/situations", { staff: staffId, lang })}>{t("common.back", lang)}</NavLink>
         {failed === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
@@ -392,14 +392,14 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
   };
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state={voice.vs}>
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm" data-voice-state={voice.vs}>
       {header}
-      <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+      <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
         {t("common.back", lang)}
       </button>
       {blocked ? <Banner>{usageBlockedText(blocked, lang)}</Banner> : null}
       {banner}
-      <h1 className="text-2xl font-semibold">{t("briefing.title", lang)}</h1>
+      <h1 className="text-2xl font-bold">{t("briefing.title", lang)}</h1>
       <p className="text-base font-semibold" data-testid="briefing-guest">
         {t("briefing.guest", lang, { name: persona.name, difficulty: t(`difficulty.${persona.difficulty}`, lang) }, wording)}
       </p>
@@ -408,7 +408,7 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
         <label className="flex flex-col gap-1 text-base">
           {CUSTOMER_LANG_LABEL}
           <select
-            className="min-h-12 rounded-lg border border-slate-400 px-3 py-2 text-base"
+            className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base"
             data-testid="customer-language"
             value={customerLang ?? ""}
             onChange={(e) => onCustomerLang(isCustomerLang(e.target.value) ? e.target.value : null)}
@@ -444,7 +444,7 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
       </div>
       <BigButton label={t("briefing.start", lang)} onClick={go} disabled={blocked !== null} />
       {ready && voice.vs === "idle" ? (
-        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg border-2 border-slate-900 bg-white px-4 text-base text-slate-900 hover:bg-slate-100">
+        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-2xl border-2 border-teal-700 bg-white px-4 text-base text-teal-800 hover:bg-teal-50">
           {t("common.micOn", lang)}
         </button>
       ) : null}
@@ -552,7 +552,7 @@ function CallRun({ header, lang, wording, situation, persona, llmGuest, premiumS
   return (
     <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:bg-white" data-voice-state={voiceState}>
       {header}
-      <button type="button" onClick={end} disabled={isEnded} className="flex min-h-12 items-center self-start text-base text-slate-900 underline disabled:opacity-50">
+      <button type="button" onClick={end} disabled={isEnded} className="flex min-h-12 items-center self-start text-base text-teal-800 underline disabled:opacity-50">
         {t("common.back", lang)}
       </button>
       <CallHeader name={persona.name} difficulty={persona.difficulty} callMs={callMsAt(state, now || performance.now())} lang={lang} />
@@ -563,7 +563,7 @@ function CallRun({ header, lang, wording, situation, persona, llmGuest, premiumS
       <div className="flex-1">
         <CaptionList items={items} />
       </div>
-      <div className="sticky bottom-0 flex flex-col gap-3 bg-white py-3">
+      <div className="sticky bottom-0 flex flex-col gap-3 bg-slate-50 py-3 lg:bg-white">
         <div className="flex items-center gap-4">
           <MicIndicator on={state.recRunning} lang={lang} />
           <span className="text-base" data-testid="status">
@@ -696,9 +696,9 @@ function ResultScreen({
   const tap = (c: Command) => onCommand(c);
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state={voice.vs}>
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm" data-voice-state={voice.vs}>
       {header}
-      <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+      <button type="button" onClick={back} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
         {t("common.back", lang)}
       </button>
       {saved?.failed ? <Banner>{t("error.save", lang)}</Banner> : null}
@@ -718,11 +718,11 @@ function ResultScreen({
       <BigButton label={t("result.retry", lang)} onClick={() => tap("retry")} />
       <BigButton label={t("result.next", lang, {}, wording)} onClick={() => tap("next")} />
       {saved !== null ? <ShareButton staffName={staffName} situation={situation} persona={persona} result={saved.result} lang={lang} /> : null}
-      <Link href={home} onClick={() => voice.stopAll()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+      <Link href={home} onClick={() => voice.stopAll()} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
         {t("result.home", lang)}
       </Link>
       {voice.vs === "idle" ? (
-        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-lg border-2 border-slate-900 bg-white px-4 text-base text-slate-900 hover:bg-slate-100">
+        <button type="button" onClick={voice.listen} className="min-h-12 self-start rounded-2xl border-2 border-teal-700 bg-white px-4 text-base text-teal-800 hover:bg-teal-50">
           {t("common.micOn", lang)}
         </button>
       ) : null}

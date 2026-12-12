@@ -150,6 +150,7 @@ async function gapCheck(page: Page, clicks: number[] = []) {
 // Taps for the demo business (A1, D1 with biz=hotel-kesar), name, language, situation and persona (4.15, AC-61).
 async function openBriefing(page: Page, p: SimPersona) {
   await page.goto("/");
+  await page.getByRole("button", { name: /^Try a demo/ }).click(); // OQ-59
   await page.getByRole("button", { name: /Hotel Kesar/ }).click();
   await page.waitForURL(/\/demo\?biz=hotel-kesar/);
   await page.getByRole("button", { name: /^Staff/ }).click();

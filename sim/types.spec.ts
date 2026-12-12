@@ -113,7 +113,8 @@ for (const ty of TYPES) {
     test(`${ty.type}: ${sit.id} with ${p.name} (${p.language})`, async ({ page }) => {
       const before = (await attempts(page, ty.bizId)).length;
       await page.goto("/");
-      await page.getByRole("button", { name: ty.card }).click(); // A1
+      await page.getByRole("button", { name: /^Try a demo/ }).click(); // A1 main view (OQ-59)
+      await page.getByRole("button", { name: ty.card }).click(); // A1 demo view
       await page.waitForURL(new RegExp(`/demo\\?biz=${ty.bizId}`)); // D1
       await page.getByRole("button", { name: /^Staff/ }).click();
       await page.getByRole("button", { name: new RegExp(`^${ty.staff}`) }).click();

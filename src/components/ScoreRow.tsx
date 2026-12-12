@@ -37,7 +37,7 @@ export function ScoreRow({
       </div>
       <span className={tone === "banned" ? "" : "text-slate-600"}>{sub}</span>
       <span>{line}</span>
-      <button type="button" onClick={onReplay} className="min-h-12 self-start rounded-lg bg-slate-900 px-4 text-base text-white hover:bg-slate-800">
+      <button type="button" onClick={onReplay} className="min-h-12 self-start rounded-2xl bg-teal-700 px-4 text-base text-white hover:bg-teal-800">
         {replayLabel}
       </button>
     </div>

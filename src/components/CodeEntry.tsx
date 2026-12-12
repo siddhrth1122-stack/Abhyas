@@ -74,7 +74,7 @@ export function CodeEntry({
       {resent ? <p className="text-base text-slate-600">{t("otp.resent", lang)}</p> : null}
       <BigButton label={t("otp.verify", lang)} disabled={code.length !== 6 || busy || locked} onClick={() => void verify()} />
       {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-      <button type="button" onClick={() => void resend()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+      <button type="button" onClick={() => void resend()} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
         {t("otp.resend", lang)}
       </button>
     </div>

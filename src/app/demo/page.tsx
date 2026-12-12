@@ -51,18 +51,18 @@ function DemoStart() {
   }
 
   return (
-    <PageShell back={{ href: "/" }} languageSwitch>
+    <PageShell back={{ href: "/?demo=1" }} languageSwitch>
       {(lang) => (
         <>
           {missing.length > 0 ? <Banner>{t("unsupported.banner", lang)}</Banner> : null}
-          <h1 className="text-3xl font-semibold">{t("app.name", lang)}</h1>
+          <h1 className="text-3xl font-bold">{t("app.name", lang)}</h1>
           {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
           {load.status === "ok" ? (
             <>
-              <h2 className="text-xl font-semibold" data-testid="demo-heading">
+              <h2 className="text-lg font-semibold" data-testid="demo-heading">
                 {load.city ? `${load.name}, ${load.city}` : load.name}
               </h2>
-              <p className="text-base">{t("app.tagline", lang, {}, load.wording)}</p>
+              <p className="text-base text-slate-600">{t("app.tagline", lang, {}, load.wording)}</p>
               <BigButton label={t("start.owner", lang)} subtitle={t("start.ownerSub", lang)} onClick={() => router.push(pageUrl("/owner"))} />
               <BigButton label={t("start.staff", lang)} subtitle={t("start.staffSub", lang, {}, load.wording)} onClick={onStaff} />
             </>
@@ -71,7 +71,7 @@ function DemoStart() {
             <FullScreenNotice
               notice={{ kind: "error", message: "error.load", onRetry: () => window.location.reload() }}
               lang={lang}
-              onBack={() => router.push("/")}
+              onBack={() => router.push("/?demo=1")}
             />
           ) : null}
           {showN1 ? (

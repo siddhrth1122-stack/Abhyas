@@ -33,15 +33,15 @@ export function CaptionBubble({
           type="button"
           onClick={onTap}
           data-testid="bubble-speaking"
-          className="flex max-w-[85%] animate-pulse flex-col gap-1 rounded-lg bg-slate-100 px-4 py-3 text-left text-base ring-2 ring-slate-900"
+          className="flex max-w-[85%] animate-pulse flex-col gap-1 rounded-lg bg-slate-100 px-4 py-3 text-left text-base ring-2 ring-teal-700"
         >
           {body}
         </button>
       ) : (
-        <div className={`flex max-w-[85%] flex-col gap-1 rounded-lg px-4 py-3 text-base ${guest ? "bg-slate-100" : "bg-sky-50"}`}>
+        <div className={`flex max-w-[85%] flex-col gap-1 rounded-2xl px-4 py-3 text-base ${guest ? "border border-slate-200 bg-white" : "bg-teal-50"}`}>
           {body}
           {undoLabel && onUndo ? (
-            <button type="button" onClick={onUndo} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+            <button type="button" onClick={onUndo} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
               {undoLabel}
             </button>
           ) : null}

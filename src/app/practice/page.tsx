@@ -349,8 +349,8 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
   const go = () => {
     if (started.current) return;
     started.current = true;
-    unlockAudio(); // iPhone: audio may only start from a tap, so unlock it here (spec OQ-62)
     voice.stopAll();
+    unlockAudio(); // iPhone: audio may only start from a tap, so unlock it here, after the recogniser is off (spec OQ-62)
     void onStart().then((out) => {
       if (out.status === "ok") return;
       voice.setVs("idle"); // stay on S5, state idle (design.md R2-3)

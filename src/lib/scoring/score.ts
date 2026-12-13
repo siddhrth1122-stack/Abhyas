@@ -11,11 +11,11 @@ export function countedTurns(turns: Turn[]): Turn[] {
   return turns.filter((t) => t.speaker === "staff" && (t.status === "ok" || t.status === "interrupted"));
 }
 
-// OQ-63: when the outcome is judged (`resolved` true or false), the actions are worth 50 points and a solved
-// guest problem the other 50. Without a judgement (null) the actions are worth all 100, as before.
+// OQ-63: the score is the action score. When the guest's problem was judged not solved (`resolved` false) it is
+// capped just below the pass mark, so the call cannot pass. Solved or not judged (true, null) leave it unchanged.
 export function scoreFrom(done: number, n: number, bannedCount: number, resolved: boolean | null): number {
-  const raw = resolved === null ? done * (100 / n) : done * (50 / n) + (resolved ? 50 : 0);
-  return Math.max(0, Math.round(raw) - BANNED_PENALTY * bannedCount);
+  const score = Math.max(0, Math.round(done * (100 / n)) - BANNED_PENALTY * bannedCount);
+  return resolved === false ? Math.min(score, PASS_SCORE - 1) : score;
 }
 
 export function scoreAttempt(turns: Turn[], situation: Situation, resolved: boolean | null = null): Result {

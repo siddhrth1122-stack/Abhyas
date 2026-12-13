@@ -234,11 +234,15 @@ describe("AC-57 scoring vectors (spec-clarifications 11.7)", () => {
 
 describe("outcome scoring (spec OQ-63)", () => {
   const all = ["apologise", "offer_tea", "keep_luggage", "exact_time"];
-  it("all four actions with the guest not helped scores 50 and does not pass", () => {
+  it("all four actions with the guest not helped is capped at 59 and does not pass", () => {
     const r = scoreAttempt(turnsFor(all, 0), situation, false);
-    expect(r.score).toBe(50);
+    expect(r.score).toBe(59);
     expect(r.passed).toBe(false);
     expect(r.resolved).toBe(false);
+  });
+  it("a lower action score is not raised by the cap", () => {
+    const r = scoreAttempt(turnsFor(["apologise"], 0), situation, false);
+    expect(r.score).toBe(25);
   });
   it("all four actions with the guest helped scores 100", () => {
     const r = scoreAttempt(turnsFor(all, 0), situation, true);

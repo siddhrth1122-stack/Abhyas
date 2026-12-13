@@ -11,6 +11,8 @@
     "test:standalone": "node sim/run.mjs --config playwright.standalone.config.ts"
   },
   "dependencies": {
+    "@fontsource/hind": "5.3.1",
+    "@fontsource/newsreader": "5.3.1",
     "@sentry/nextjs": "11.25.0",
     "@vercel/analytics": "2.0.1",
     "@vercel/blob": "2.9.0",

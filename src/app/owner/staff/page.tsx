@@ -91,34 +91,34 @@ export default function StaffListPage() {
     <PageShell back={{ href: "/owner" }}>
       {(lang) => (
         <>
-          <h1 className="text-2xl font-bold">{t("staffm.title", lang)}</h1>
+          <h1 className="serif text-title">{t("staffm.title", lang)}</h1>
           {banner ? <Banner>{t(banner.key, lang, { name: banner.name })}</Banner> : null}
-          {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-          {load.status === "ok" && load.staff.length === 0 ? <p className="text-base">{t("staffm.empty", lang)}</p> : null}
+          {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+          {load.status === "ok" && load.staff.length === 0 ? <p className="text-body">{t("staffm.empty", lang)}</p> : null}
           {load.status === "ok" ? (
             <ul className="flex flex-col gap-2">
               {load.staff.map((s) => (
-                <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-base shadow-sm">
+                <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-rule bg-surface p-4 text-body">
                   <div className="flex items-start justify-between gap-3">
                     <span className="font-semibold">{s.name}</span>
-                    <span className="shrink-0 text-slate-600">{ROLE_LABELS[s.roleKey][lang]}</span>
+                    <span className="shrink-0 text-ink-2">{ROLE_LABELS[s.roleKey][lang]}</span>
                   </div>
                   <span>+91 {s.phone}</span>
-                  {!s.hasEmail ? <span className="text-slate-600">{t("staffm.noEmail", lang)}</span> : null}
+                  {!s.hasEmail ? <span className="text-ink-2">{t("staffm.noEmail", lang)}</span> : null}
                   {confirmId === s.id ? (
                     <div className="flex flex-col gap-2">
                       <p>{t("staffm.removeConfirm", lang, { name: s.name })}</p>
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => void remove(s)} className="min-h-12 rounded-lg bg-teal-700 px-4 text-base font-semibold text-white hover:bg-teal-800">
+                        <button type="button" onClick={() => void remove(s)} className="min-h-12 rounded-lg bg-primary px-4 text-body font-semibold text-white hover:bg-primary-dark">
                           {t("common.yes", lang)}
                         </button>
-                        <button type="button" onClick={() => setConfirmId(null)} className="min-h-12 rounded-lg border-2 border-teal-700 px-4 text-base font-semibold text-teal-800 hover:bg-teal-50">
+                        <button type="button" onClick={() => setConfirmId(null)} className="min-h-12 rounded-lg border-2 border-primary px-4 text-body font-semibold text-primary hover:bg-primary-tint">
                           {t("common.no", lang)}
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <button type="button" onClick={() => setConfirmId(s.id)} className="min-h-12 self-end rounded-lg border-2 border-teal-700 px-4 text-base font-semibold text-teal-800 hover:bg-teal-50">
+                    <button type="button" onClick={() => setConfirmId(s.id)} className="min-h-12 self-end rounded-lg border-2 border-primary px-4 text-body font-semibold text-primary hover:bg-primary-tint">
                       {t("staffm.remove", lang)}
                     </button>
                   )}
@@ -129,7 +129,7 @@ export default function StaffListPage() {
           {load.status === "error" ? (
             <FullScreenNotice notice={{ kind: "error", message: "error.load", onRetry: fetchStaff }} lang={lang} onBack={() => router.push("/owner")} />
           ) : null}
-          <h2 className="text-lg font-semibold">{t("staffm.addTitle", lang)}</h2>
+          <h2 className="text-heading font-semibold">{t("staffm.addTitle", lang)}</h2>
           <Field
             id="staffName"
             label={t("staffm.name", lang)}
@@ -151,16 +151,18 @@ export default function StaffListPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
           <div className="flex flex-col gap-2" role="group" aria-labelledby="role-label">
-            <span id="role-label" className="text-base font-semibold">
+            <span id="role-label" className="text-body font-semibold">
               {t("staffm.role", lang)}
             </span>
+            <div className="rule-list">
             {roles.map((rk) => (
-              <BigButton key={rk} label={ROLE_LABELS[rk][lang]} checked={selectedRole === rk} onClick={() => setRoleKey(rk)} />
+              <BigButton row key={rk} label={ROLE_LABELS[rk][lang]} checked={selectedRole === rk} onClick={() => setRoleKey(rk)} />
             ))}
+            </div>
           </div>
           <BigButton label={t("staffm.add", lang)} disabled={busy || selectedRole === null} onClick={() => void add()} />
-          {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-          {formError ? <p role="alert" className="text-base text-red-600">{t(formError, lang)}</p> : null}
+          {busy ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+          {formError ? <p role="alert" className="text-body text-danger">{t(formError, lang)}</p> : null}
         </>
       )}
     </PageShell>

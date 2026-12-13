@@ -71,13 +71,13 @@ export default function DashboardPage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <NavLink href="/owner">{t("common.back", lang)}</NavLink>
-      <h1 className="text-2xl font-bold">{t("dash.title", lang)}</h1>
+      <NavLink href="/owner" back>{t("common.back", lang)}</NavLink>
+      <h1 className="serif text-title">{t("dash.title", lang)}</h1>
       <UsageLine lang={lang} usage={meta ? meta.usage : null} />
       <DashboardFilters
         lang={lang}
@@ -91,16 +91,16 @@ export default function DashboardPage() {
         }}
       />
       {meta ? <StaffLastPractice staff={meta.staff} lang={lang} /> : null}
-      {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+      {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" && load.rows.length === 0 ? (
-        <p className="text-base">{t(Object.values(filters).every((v) => v === "") ? "dash.empty" : "dash.noMatch", lang)}</p>
+        <p className="text-body">{t(Object.values(filters).every((v) => v === "") ? "dash.empty" : "dash.noMatch", lang)}</p>
       ) : null}
       {load.status === "ok" && load.rows.length > 0 ? <DashboardTable rows={load.rows} lang={lang} /> : null}
-      <button type="button" className="min-h-12 rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800" onClick={exportCsv}>
+      <button type="button" className="min-h-12 rounded-lg bg-primary px-4 py-3 text-body font-semibold text-white hover:bg-primary-dark" onClick={exportCsv}>
         {t("dash.export", lang)}
       </button>
       {exportError ? (
-        <p role="alert" className="text-base text-red-700">
+        <p role="alert" className="text-body text-danger">
           {t("dash.exportNeedsDates", lang)}
         </p>
       ) : null}

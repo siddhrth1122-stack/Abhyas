@@ -52,26 +52,26 @@ export default function StaffModePage() {
     <PageShell>
       {(lang) => (
         <>
-          <p className="text-base font-semibold">{t("smode.label", lang)}</p>
-          <h1 className="text-2xl font-bold">{t("staff.title", lang)}</h1>
-          <p className="text-base">{t("staff.subtitle", lang)}</p>
-          {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-          {load.status === "ok" && load.staff.length === 0 ? <p className="text-base">{t("smode.empty", lang)}</p> : null}
-          {load.status === "ok"
-            ? load.staff.map((s) => (
+          <p className="text-body font-semibold">{t("smode.label", lang)}</p>
+          <h1 className="serif text-title">{t("staff.title", lang)}</h1>
+          <p className="text-body">{t("staff.subtitle", lang)}</p>
+          {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+          {load.status === "ok" && load.staff.length === 0 ? <p className="text-body">{t("smode.empty", lang)}</p> : null}
+          {load.status === "ok" ? <div className="rule-list">{load.staff.map((s) => (
                 <BigButton
+                  row
+                  initial={s.name.charAt(0)}
                   key={s.id}
                   label={s.name}
                   subtitle={ROLE_LABELS[s.roleKey][lang]}
                   // OQ-33: A7 first when this staff member has no earlier consent.
                   onClick={() => router.push(`${s.consented ? "/staff/language" : "/consent"}?staff=${encodeURIComponent(s.id)}`)}
                 />
-              ))
-            : null}
+              ))}</div> : null}
           {load.status === "error" ? (
             <FullScreenNotice notice={{ kind: "error", message: "error.load", onRetry: fetchAll }} lang={lang} onBack={fetchAll} />
           ) : null}
-          <button type="button" onClick={() => setPinOpen(true)} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+          <button type="button" onClick={() => setPinOpen(true)} className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
             {t("smode.exit", lang)}
           </button>
           {pinOpen ? <PinOverlay lang={lang} onSubmit={exit} onClose={() => setPinOpen(false)} /> : null}

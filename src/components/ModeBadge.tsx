@@ -57,7 +57,7 @@ export function ModeBadge({ config }: { config: ClientConfig | null }) {
   if (!config) return null;
   const lines = modeBadgeLines(config);
   return (
-    <div data-testid="mode-badge" className="text-right text-sm text-slate-600">
+    <div data-testid="mode-badge" className="text-right text-caption text-ink-3">
       {lines.map((line) => (
         <div key={line}>{line}</div>
       ))}

@@ -30,23 +30,25 @@ export function OwnerPersonaPicker({
   }
   return (
     <div className="flex flex-col gap-3">
+      <div className="rule-list">
       {personas.map((p) => (
-        <div key={p.difficulty} className="flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 shadow-sm">
+        <div key={p.difficulty} className="flex flex-col gap-1 border-b border-rule py-3 text-body text-ink">
           <label className="flex min-h-12 cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               data-testid={`persona-keep-${p.difficulty}`}
               checked={checked.has(p.difficulty)}
               onChange={() => toggle(p.difficulty)}
-              className="h-6 w-6 shrink-0"
+              className="h-6 w-6 shrink-0 accent-primary"
             />
             <span className="flex-1 font-semibold">{p.name}</span>
             <span>{t(`difficulty.${p.difficulty}`, lang)}</span>
           </label>
           <span>{p.description[lang]}</span>
-          <span className="text-slate-600">{p.opening.roman}</span>
+          <span className="text-small text-ink-2">{p.opening.roman}</span>
         </div>
       ))}
+      </div>
       <div data-testid="persona-keep-confirm">
         <BigButton
           label={t(kept.length === 3 ? "owner.keepAll" : "owner.keepSelected", lang)}

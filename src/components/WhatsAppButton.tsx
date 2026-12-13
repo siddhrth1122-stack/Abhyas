@@ -15,7 +15,7 @@ export function WhatsAppButton({ phone, name, lang }: { phone: string | null; na
       href={whatsappUrl(phone, name, lang, typeof window === "undefined" ? "" : window.location.origin)}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-block rounded-xl border border-slate-300 px-3 py-1 text-base"
+      className="inline-flex min-h-12 items-center rounded-full border border-primary px-4 text-small font-medium text-primary"
     >
       Remind on WhatsApp
     </a>

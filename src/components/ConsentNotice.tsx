@@ -20,17 +20,17 @@ export function ConsentNotice({
   const Heading = heading;
   return (
     <section className="flex flex-col gap-3">
-      <Heading className={heading === "h1" ? "text-2xl font-semibold" : "text-xl font-semibold"}>{t("consent.title", lang)}</Heading>
-      <ul className="flex list-disc flex-col gap-2 pl-6 text-base">
+      <Heading className={heading === "h1" ? "serif text-title" : "serif text-heading font-semibold"}>{t("consent.title", lang)}</Heading>
+      <ul className="rule-list text-body">
         {POINTS.map((key) => (
-          <li key={key}>{t(key, lang)}</li>
+          <li key={key} className="border-b border-rule py-3">{t(key, lang)}</li>
         ))}
       </ul>
-      <p className="text-sm text-slate-600">{t("consent.version", lang)}</p>
-      <label className="flex min-h-12 items-start gap-3 text-base">
+      <p className="text-small text-ink-2">{t("consent.version", lang)}</p>
+      <label className="flex min-h-12 items-start gap-3 text-body">
         <input
           type="checkbox"
-          className="mt-1 h-6 w-6"
+          className="mt-1 h-6 w-6 accent-primary"
           checked={checked}
           data-testid="consent-check"
           onChange={(e) => onChange(e.target.checked)}

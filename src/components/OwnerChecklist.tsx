@@ -12,10 +12,10 @@ export function OwnerChecklist({ draft, lang }: { draft: Draft; lang: Lang }) {
     <div className="flex flex-col gap-3">
       {sections.map((s) => (
         <section key={s.title} className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold">{s.title}</h2>
-          <ul className="list-disc pl-6 text-base">
+          <h2 className="text-heading font-semibold">{s.title}</h2>
+          <ul className="rule-list text-body">
             {s.items.map((item, i) => (
-              <li key={i}>{item}</li>
+              <li key={i} className="border-b border-rule py-2">{item}</li>
             ))}
           </ul>
         </section>

@@ -68,27 +68,27 @@ function ProgressPage() {
   const back = isStaffView ? buildUrl("/staff/situations", { staff: staffParam, lang }) : "/owner";
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <NavLink href={back}>{t("common.back", lang)}</NavLink>
-      <h1 className="text-2xl font-bold">{t("progress.title", lang)}</h1>
-      {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+      <NavLink href={back} back>{t("common.back", lang)}</NavLink>
+      <h1 className="serif text-title">{t("progress.title", lang)}</h1>
+      {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
       {load.status === "ok"
         ? load.staff.map((s) => {
             const cert = load.certs[s.staffId];
-            const th = "border-b border-slate-300 px-3 py-2 text-left font-semibold";
-            const td = "border-b border-slate-200 px-3 py-2";
+            const th = "border-b border-ink-3 px-3 py-2 text-left font-semibold";
+            const td = "border-b border-rule px-3 py-2";
             return (
-              <section key={s.staffId} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="progress-staff">
-                <h2 className="text-lg font-semibold">{s.name}</h2>
+              <section key={s.staffId} className="flex flex-col gap-4 rounded-2xl border border-rule bg-surface p-4" data-testid="progress-staff">
+                <h2 className="text-heading font-semibold">{s.name}</h2>
                 {s.rows.length === 0 ? (
-                  <p className="text-base">{t("dash.empty", lang)}</p>
+                  <p className="text-body">{t("dash.empty", lang)}</p>
                 ) : (
                   <div className="w-full overflow-x-auto">
-                    <table className="min-w-full text-base">
+                    <table className="min-w-full text-body">
                       <thead>
                         <tr>
                           <th className={th}>{t("dash.situation", lang)}</th>
@@ -119,7 +119,7 @@ function ProgressPage() {
                     {t("cert.view", lang)}
                   </NavLink>
                 ) : (
-                  <p className="text-base">{t("cert.notYet", lang, { done: cert.done, total: cert.total })}</p>
+                  <p className="text-body">{t("cert.notYet", lang, { done: cert.done, total: cert.total })}</p>
                 )}
               </section>
             );

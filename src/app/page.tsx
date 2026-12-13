@@ -65,9 +65,9 @@ function Start() {
   useEffect(fetchDemos, [fetchDemos]);
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       <div className="flex justify-end">
@@ -77,28 +77,27 @@ function Start() {
       {deleted ? <Banner>{t("settings.deleted", lang)}</Banner> : null}
       {demoView ? (
         <>
-          <button type="button" onClick={() => router.push("/")} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+          <button type="button" onClick={() => router.push("/")} className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
             {t("common.back", lang)}
           </button>
-          <h1 className="text-2xl font-bold">{t("start.demoTitle", lang)}</h1>
-          <p className="text-base text-slate-600">{t("start.demoSub", lang)}</p>
-          {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+          <h1 className="serif text-title">{t("start.demoTitle", lang)}</h1>
+          <p className="text-body text-ink-2">{t("start.demoSub", lang)}</p>
+          {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
           {load.status === "error" ? (
             <>
-              <p className="text-base text-red-600">{t("error.load", lang)}</p>
+              <p className="text-body text-danger">{t("error.load", lang)}</p>
               <BigButton label={t("common.retry", lang)} onClick={fetchDemos} />
             </>
           ) : null}
-          {load.status === "ok"
-            ? load.businesses.map((b) => (
+          {load.status === "ok" ? <div className="rule-list">{load.businesses.map((b) => (
                 <BigButton
+                  row
                   key={b.id}
                   label={`${b.name}, ${b.city}`}
                   subtitle={b.type === "custom" && b.customTypeName ? b.customTypeName : TYPE_LABELS[b.type][lang]}
                   onClick={() => router.push(`/demo?biz=${encodeURIComponent(b.id)}`)}
                 />
-              ))
-            : null}
+              ))}</div> : null}
           {cfg.config?.auth?.trial ? (
             // Spec OQ-57, OQ-58: the trial account sits below the demo list; it opens Log in in the trial phase.
             <BigButton secondary label={t("trial.button", lang)} onClick={() => router.push("/login?trial=1")} />
@@ -106,11 +105,13 @@ function Start() {
         </>
       ) : (
         <>
-          <h1 className="mt-4 text-3xl font-bold">{t("app.name", lang)}</h1>
-          <p className="text-lg text-slate-600">{t("app.tagline", lang)}</p>
-          <BigButton large label={t("start.demoTitle", lang)} subtitle={t("start.demoSub", lang)} onClick={() => router.push("/?demo=1")} />
-          <BigButton secondary label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />
-          <BigButton secondary label={t("start.signup", lang)} subtitle={t("start.signupSub", lang)} onClick={() => router.push("/signup")} />
+          <h1 className="mt-4 serif text-display">{t("app.name", lang)}</h1>
+          <p className="text-heading text-ink-2">{t("app.tagline", lang)}</p>
+          <div className="rule-list mt-4">
+            <BigButton row label={t("start.demoTitle", lang)} subtitle={t("start.demoSub", lang)} onClick={() => router.push("/?demo=1")} />
+            <BigButton row label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />
+            <BigButton row label={t("start.signup", lang)} subtitle={t("start.signupSub", lang)} onClick={() => router.push("/signup")} />
+          </div>
           <InstallAppLink />
         </>
       )}

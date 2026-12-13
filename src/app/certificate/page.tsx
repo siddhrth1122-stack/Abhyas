@@ -45,15 +45,15 @@ function CertificatePage() {
   const onDrawError = useCallback(() => setLoad({ status: "error" }), []);
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      <NavLink href={buildUrl("/progress", { staff })}>{t("common.back", lang)}</NavLink>
-      {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+      <NavLink href={buildUrl("/progress", { staff })} back>{t("common.back", lang)}</NavLink>
+      {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" && !load.data.earned ? (
-        <p className="text-base">{t("cert.notYet", lang, { done: load.data.done, total: load.data.total })}</p>
+        <p className="text-body">{t("cert.notYet", lang, { done: load.data.done, total: load.data.total })}</p>
       ) : null}
       {load.status === "ok" && load.data.earned && load.data.dateEarned !== null ? (
         <CertificateCanvas data={{ ...load.data, dateEarned: load.data.dateEarned }} lang={lang} onError={onDrawError} />

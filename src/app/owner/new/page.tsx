@@ -426,9 +426,9 @@ export default function NewSituationPage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm" data-voice-state={vs}>
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface" data-voice-state={vs}>
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       <Link
@@ -437,17 +437,17 @@ export default function NewSituationPage() {
           e.preventDefault();
           back();
         }}
-        className="flex min-h-12 items-center self-start text-base text-slate-900 underline"
+        className="flex min-h-12 items-center self-start text-body text-ink underline"
       >
         {t("common.back", lang)}
       </Link>
       {noHindiPhase !== null && noHindiPhase === phase ? <Banner>{t("voice.noHindi", lang)}</Banner> : null}
       <MicIndicator on={micOn} lang={lang} />
-      {status ? <p className="text-base">{status}</p> : null}
+      {status ? <p className="text-body">{status}</p> : null}
 
       {phase === "describe" && vs === "listening" ? (
         <>
-          <div className="min-h-24 rounded-2xl border border-slate-200 bg-white p-4 text-base shadow-sm" aria-live="polite">
+          <div className="min-h-24 rounded-2xl border border-rule bg-surface p-4 text-body" aria-live="polite">
             {caption}
           </div>
           <BigButton label={t("owner.done", lang)} onClick={() => void finishDescribe()} />

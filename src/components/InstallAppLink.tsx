@@ -4,7 +4,7 @@ import { APK_AVAILABLE } from "@/lib/apk";
 export function InstallAppLink() {
   if (!APK_AVAILABLE) return null;
   return (
-    <a href="/abhyaas.apk" download className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+    <a href="/abhyaas.apk" download className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
       Install Android app
     </a>
   );

@@ -11,7 +11,7 @@ export function UsageLine({ lang, usage }: { lang: Lang; usage: Usage | null }) 
   const banner = usageBanner(usage);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-base" data-testid="usage-line">
+      <p className="text-body" data-testid="usage-line">
         {usageLineText(usage, lang)}
       </p>
       {banner === "warn" ? <Banner>{t("usage.warn", lang)}</Banner> : null}

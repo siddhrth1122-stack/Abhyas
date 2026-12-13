@@ -19,11 +19,11 @@ export function StaffLastPractice({ staff, lang }: { staff: DashboardStaff[]; la
   if (staff.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{t("dash.staffTitle", lang)}</h2>
+      <h2 className="serif text-heading font-semibold">{t("dash.staffTitle", lang)}</h2>
       <ul className="flex flex-col gap-3" data-testid="staff-last-practice">
         {staff.map((s) => (
           <li key={s.id} className="flex flex-col gap-1">
-            <span className="text-base">
+            <span className="text-body">
               <span className="font-semibold">{s.name}</span>{" "}
               {s.lastPracticeAt
                 ? t("dash.lastPractice", lang, { date: dayText(s.lastPracticeAt, lang) })

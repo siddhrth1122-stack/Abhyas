@@ -19,12 +19,12 @@ export function DashboardFilters({
   dateOrderError: boolean;
   onChange: (next: DashboardFilterValues) => void;
 }) {
-  const field = "rounded-lg border border-slate-400 px-3 py-2 text-base";
+  const field = "min-h-12 rounded-md border border-ink-3 bg-surface px-3 py-2 text-body";
   const set = (patch: Partial<DashboardFilterValues>) => onChange({ ...value, ...patch });
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-3">
-        <label className="flex flex-col gap-1 text-base">
+        <label className="flex flex-col gap-1 text-body">
           {t("dash.staff", lang)}
           <select className={field} value={value.staffId} onChange={(e) => set({ staffId: e.target.value })}>
             <option value="">{t("dash.all", lang)}</option>
@@ -35,7 +35,7 @@ export function DashboardFilters({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-base">
+        <label className="flex flex-col gap-1 text-body">
           {t("dash.situation", lang)}
           <select className={field} value={value.situationId} onChange={(e) => set({ situationId: e.target.value })}>
             <option value="">{t("dash.all", lang)}</option>
@@ -48,17 +48,17 @@ export function DashboardFilters({
         </label>
       </div>
       <div className="flex flex-wrap gap-3">
-        <label className="flex flex-col gap-1 text-base">
+        <label className="flex flex-col gap-1 text-body">
           {t("dash.from", lang)}
           <input type="date" className={field} value={value.from} onChange={(e) => set({ from: e.target.value })} />
         </label>
-        <label className="flex flex-col gap-1 text-base">
+        <label className="flex flex-col gap-1 text-body">
           {t("dash.to", lang)}
           <input type="date" className={field} value={value.to} onChange={(e) => set({ to: e.target.value })} />
         </label>
       </div>
       {dateOrderError ? (
-        <p role="alert" className="text-base text-red-700">
+        <p role="alert" className="text-body text-danger">
           {t("dash.dateOrder", lang)}
         </p>
       ) : null}

@@ -153,13 +153,13 @@ export function CertificateCanvas({ data, lang, onError }: { data: CertificateIn
     };
   }, [data, lang, onError]);
 
-  if (made.status === "making") return <p className="text-base">{t("common.loading", lang)}</p>;
+  if (made.status === "making") return <p className="text-body">{t("common.loading", lang)}</p>;
   if (made.status === "error") return null;
   const mode = shareMode(typeof navigator === "undefined" ? undefined : (navigator as ShareNavigator), made.file);
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={made.url} alt={t("cert.heading", lang)} className="w-full rounded-lg border border-slate-200" />
+      <img src={made.url} alt={t("cert.heading", lang)} className="w-full rounded-lg border border-rule" />
       <BigButton
         label={t(mode === "share" ? "cert.share" : "cert.download", lang)}
         onClick={() => void shareOrDownload(made.file, navigator as ShareNavigator, downloadFile, t("cert.heading", lang))}

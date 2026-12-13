@@ -43,19 +43,19 @@ function LanguagePage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface">
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       {staff && staff.context !== "staff" ? (
-        <NavLink href={staff.context === "demo" ? "/staff" : "/staff-mode"}>{t("common.back", lang)}</NavLink>
+        <NavLink href={staff.context === "demo" ? "/staff" : "/staff-mode"} back>{t("common.back", lang)}</NavLink>
       ) : null}
-      <h1 className="text-2xl font-bold">{t("lang.title", lang)}</h1>
-      {status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-      {status === "ok"
-        ? LANGS.map((choice) => (
+      <h1 className="serif text-title">{t("lang.title", lang)}</h1>
+      {status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+      {status === "ok" ? <div className="rule-list">{LANGS.map((choice) => (
             <BigButton
+              row
               key={choice}
               label={LANG_NAMES[choice]}
               checked={choice === lang}
@@ -64,10 +64,9 @@ function LanguagePage() {
                 router.push(staffUrl("/staff/situations", staffId, { lang: choice }));
               }}
             />
-          ))
-        : null}
+          ))}</div> : null}
       {status === "ok" && staffId === null ? (
-        <button type="button" onClick={() => void logout()} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+        <button type="button" onClick={() => void logout()} className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
           {t("auth.logout", lang)}
         </button>
       ) : null}

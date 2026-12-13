@@ -1,5 +1,5 @@
-// Caption bubble (spec 3.1, 3.3 S6, design S6). Guest: left, slate-100, persona name, Roman text; tappable
-// only while it is being spoken (cuts the guest). Staff: right, sky-50, `call.you`; interim text slate-400 italic.
+// Caption bubble (spec 3.1, 3.3 S6, design spec screen 09). Guest: left, surface with a rule, persona name, Roman text; tappable
+// only while it is being spoken (cuts the guest). Staff: right, primary tint, `call.you`; interim text is italic and quiet.
 export function CaptionBubble({
   speaker,
   label,
@@ -22,8 +22,8 @@ export function CaptionBubble({
   const guest = speaker === "guest";
   const body = (
     <>
-      <span className="text-sm font-semibold text-slate-600">{label}</span>
-      <span className={interim ? "italic text-slate-400" : "text-slate-900"}>{text}</span>
+      <span className="text-caption font-semibold uppercase tracking-wide text-ink-3">{label}</span>
+      <span className={interim ? "italic text-ink-3" : "text-ink"}>{text}</span>
     </>
   );
   return (
@@ -33,15 +33,15 @@ export function CaptionBubble({
           type="button"
           onClick={onTap}
           data-testid="bubble-speaking"
-          className="flex max-w-[85%] animate-pulse flex-col gap-1 rounded-lg bg-slate-100 px-4 py-3 text-left text-base ring-2 ring-teal-700"
+          className="flex max-w-[85%] animate-pulse flex-col gap-1 rounded-xl bg-surface px-4 py-3 text-left text-body ring-2 ring-voice"
         >
           {body}
         </button>
       ) : (
-        <div className={`flex max-w-[85%] flex-col gap-1 rounded-2xl px-4 py-3 text-base ${guest ? "border border-slate-200 bg-white" : "bg-teal-50"}`}>
+        <div className={`flex max-w-[85%] flex-col gap-1 rounded-xl px-4 py-3 text-body ${guest ? "border border-rule bg-surface" : "bg-primary-tint"}`}>
           {body}
           {undoLabel && onUndo ? (
-            <button type="button" onClick={onUndo} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+            <button type="button" onClick={onUndo} className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
               {undoLabel}
             </button>
           ) : null}

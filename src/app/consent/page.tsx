@@ -59,14 +59,14 @@ function ConsentPage() {
     <PageShell back={staffId === null ? undefined : { href: "/staff-mode" }}>
       {(lang) => (
         <>
-          {staffId !== null ? <p className="text-base font-semibold">{t("smode.label", lang)}</p> : null}
-          {staffName ? <h1 className="text-2xl font-bold">{staffName}</h1> : null}
+          {staffId !== null ? <p className="text-body font-semibold">{t("smode.label", lang)}</p> : null}
+          {staffName ? <h1 className="serif text-title">{staffName}</h1> : null}
           <ConsentNotice lang={lang} checked={checked} onChange={setChecked} heading={staffName ? "h2" : "h1"} />
           <BigButton label={t("auth.continue", lang)} disabled={!checked || busy || (staffId !== null && staffName === null)} onClick={() => void agree()} />
-          {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-          {error ? <p role="alert" className="text-base text-red-600">{t(error, lang)}</p> : null}
+          {busy ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+          {error ? <p role="alert" className="text-body text-danger">{t(error, lang)}</p> : null}
           {staffId === null ? (
-            <button type="button" onClick={() => void logout()} className="flex min-h-12 items-center self-start text-base text-slate-900 underline">
+            <button type="button" onClick={() => void logout()} className="flex min-h-12 items-center self-start text-body text-ink underline">
               {t("auth.logout", lang)}
             </button>
           ) : null}

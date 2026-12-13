@@ -74,13 +74,13 @@ export default function OwnerPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-8 lg:rounded-2xl lg:bg-white lg:shadow-sm lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+    <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
       <header className="flex items-start justify-between gap-4 lg:col-span-2">
-        <span className="text-lg font-semibold">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
       {demo ? (
-        <NavLink href="/demo" className="lg:col-span-2">
+        <NavLink href="/demo" back className="lg:col-span-2">
           {t("common.back", lang)}
         </NavLink>
       ) : null}
@@ -95,24 +95,24 @@ export default function OwnerPage() {
         <LanguageSwitch value={lang} />
       </div>
       {business ? (
-        <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
-          <h1 className="text-2xl font-bold">{business.name}</h1>
-          <p className="text-base text-slate-600">
+        <div className="flex flex-col gap-2 rounded-2xl border border-rule bg-surface p-4 lg:col-span-2">
+          <h1 className="serif text-title">{business.name}</h1>
+          <p className="text-body text-ink-2">
             {business.type === "custom" && business.customTypeName ? business.customTypeName : TYPE_LABELS[business.type][lang]}
           </p>
           <UsageLine lang={lang} usage={me.status === "ok" ? me.me.usage : null} />
         </div>
       ) : (
-        <h1 className="text-2xl font-bold lg:col-span-2">{t("owner.title", lang)}</h1>
+        <h1 className="serif text-title lg:col-span-2">{t("owner.title", lang)}</h1>
       )}
-      <h2 className="text-lg font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
-      {load.status === "loading" || (load.status === "ok" && me.status === "loading") ? <p className="text-base lg:col-start-1">{t("common.loading", lang)}</p> : null}
+      <h2 className="text-heading font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
+      {load.status === "loading" || (load.status === "ok" && me.status === "loading") ? <p className="text-body lg:col-start-1">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" && me.status === "ok" ? (
         <ul className="flex flex-col gap-2 lg:col-start-1">
           {load.situations.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-base shadow-sm">
+            <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl border border-rule bg-surface p-4 text-body">
               <span>{s.title[lang]}</span>
-              <span className="shrink-0 text-slate-600">{t("owner.personaCount", lang, { n: s.personas.length }, wordingFor(me.me.business.type))}</span>
+              <span className="shrink-0 text-ink-2">{t("owner.personaCount", lang, { n: s.personas.length }, wordingFor(me.me.business.type))}</span>
             </li>
           ))}
         </ul>
@@ -124,11 +124,11 @@ export default function OwnerPage() {
           disabled={cfg.status !== "ok"}
           badge={showBadge ? <KeyNotSetBadge /> : null}
         />
-        {showKeyNotSet && cfg.status === "ok" && !ownerFlow ? <p className="text-base">{t("owner.keyNotSetBody", lang)}</p> : null}
+        {showKeyNotSet && cfg.status === "ok" && !ownerFlow ? <p className="text-body">{t("owner.keyNotSetBody", lang)}</p> : null}
         {business && !demo ? (
           <>
             <BigButton label={t("owner.staffMode", lang)} subtitle={t("owner.staffModeSub", lang)} onClick={() => void enterStaffMode()} />
-            {staffModeFailed ? <p role="alert" className="text-base text-red-600">{t("error.generic", lang)}</p> : null}
+            {staffModeFailed ? <p role="alert" className="text-body text-danger">{t("error.generic", lang)}</p> : null}
             <NavLink href="/owner/staff" row>{t("owner.staffLink", lang)}</NavLink>
           </>
         ) : null}

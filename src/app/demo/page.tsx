@@ -58,16 +58,18 @@ function DemoStart() {
       {(lang) => (
         <>
           {missing.length > 0 ? <Banner>{t("unsupported.banner", lang)}</Banner> : null}
-          <h1 className="text-3xl font-bold">{t("app.name", lang)}</h1>
-          {load.status === "loading" ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+          <h1 className="serif text-display">{t("app.name", lang)}</h1>
+          {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
           {load.status === "ok" ? (
             <>
-              <h2 className="text-lg font-semibold" data-testid="demo-heading">
+              <h2 className="text-heading font-semibold" data-testid="demo-heading">
                 {load.city ? `${load.name}, ${load.city}` : load.name}
               </h2>
-              <p className="text-base text-slate-600">{t("app.tagline", lang, {}, load.wording)}</p>
-              <BigButton label={t("start.owner", lang)} subtitle={t("start.ownerSub", lang)} onClick={() => router.push(pageUrl("/owner"))} />
-              <BigButton label={t("start.staff", lang)} subtitle={t("start.staffSub", lang, {}, load.wording)} onClick={onStaff} />
+              <p className="text-body text-ink-2">{t("app.tagline", lang, {}, load.wording)}</p>
+              <div className="rule-list">
+                <BigButton row label={t("start.owner", lang)} subtitle={t("start.ownerSub", lang)} onClick={() => router.push(pageUrl("/owner"))} />
+                <BigButton row label={t("start.staff", lang)} subtitle={t("start.staffSub", lang, {}, load.wording)} onClick={onStaff} />
+              </div>
             </>
           ) : null}
           {load.status === "error" ? (

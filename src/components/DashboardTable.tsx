@@ -13,11 +13,11 @@ export type DashboardRow = {
 };
 
 export function DashboardTable({ rows, lang }: { rows: DashboardRow[]; lang: Lang }) {
-  const th = "border-b border-slate-300 px-3 py-2 text-left font-semibold";
-  const td = "border-b border-slate-200 px-3 py-2";
+  const th = "border-b border-ink-3 px-3 py-2 text-left font-semibold";
+  const td = "border-b border-rule px-3 py-2";
   return (
     <div className="w-full overflow-x-auto">
-      <table className="min-w-full text-base" data-testid="dashboard-table">
+      <table className="min-w-full text-body" data-testid="dashboard-table">
         <thead>
           <tr>
             <th className={th}>{t("dash.staff", lang)}</th>

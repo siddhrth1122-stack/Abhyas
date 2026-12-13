@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-// Push-to-talk button (spec 3.3 S6, design 1.2; spec-clarifications.md 15.3 PM-80 to PM-82): BigButton style,
+// Push-to-talk button (spec 3.3 S6, design spec screen 09; spec-clarifications.md 15.3 PM-80 to PM-82): the marigold talk button,
 // click toggle: the first click starts recording, the second stops it. Space is the same toggle while the
 // button is on screen. Shown disabled while the call is not ready for a click (PM-81).
 export function PushToTalkButton({
@@ -48,9 +48,9 @@ export function PushToTalkButton({
         if (!disabled) onToggle();
       }}
       onContextMenu={(e) => e.preventDefault()}
-      className={`flex min-h-12 w-full touch-none select-none items-center justify-center rounded-2xl px-4 py-3 text-base font-semibold text-white ${
-        recording ? "bg-red-600" : "bg-teal-700"
-      } ${disabled ? "cursor-not-allowed opacity-50" : recording ? "" : "hover:bg-teal-800"}`}
+      className={`flex min-h-16 w-full touch-none select-none items-center justify-center rounded-full px-6 py-3 text-heading font-semibold text-[#15191d] ${
+        recording ? "bg-voice ring-4 ring-white/70" : "bg-voice"
+      } ${disabled ? "cursor-not-allowed opacity-50" : recording ? "" : "hover:brightness-95"}`}
     >
       {label}
     </button>

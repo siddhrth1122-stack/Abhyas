@@ -140,7 +140,7 @@ export default function SignupPage() {
         if (phase === "business") {
           return (
             <>
-              <h1 className="text-2xl font-bold">{t("signup.bizTitle", lang)}</h1>
+              <h1 className="serif text-title">{t("signup.bizTitle", lang)}</h1>
               <Field
                 id="bizName"
                 label={t("signup.bizName", lang)}
@@ -150,13 +150,15 @@ export default function SignupPage() {
                 onChange={(e) => setBizName(e.target.value)}
               />
               <div className="flex flex-col gap-2" role="group" aria-labelledby="type-label">
-                <span id="type-label" className="text-base font-semibold">
+                <span id="type-label" className="text-body font-semibold">
                   {t("signup.type", lang)}
                 </span>
+                <div className="rule-list">
                 {SHIPPED_TYPES.map((ty) => (
-                  <BigButton key={ty} label={TYPE_LABELS[ty][lang]} checked={type === ty} onClick={() => setType(ty)} />
+                  <BigButton row key={ty} label={TYPE_LABELS[ty][lang]} checked={type === ty} onClick={() => setType(ty)} />
                 ))}
-                {errors.type ? <p role="alert" className="text-base text-red-600">{t(errors.type, lang)}</p> : null}
+                </div>
+                {errors.type ? <p role="alert" className="text-body text-danger">{t(errors.type, lang)}</p> : null}
               </div>
               {type === "custom" ? (
                 <Field
@@ -169,7 +171,7 @@ export default function SignupPage() {
                 />
               ) : null}
               <div className="flex flex-col gap-2">
-                <span className="text-base font-semibold">{t("signup.plan", lang)}</span>
+                <span className="text-body font-semibold">{t("signup.plan", lang)}</span>
                 <PlanPicker lang={lang} value={plan} onChange={setPlan} />
               </div>
               <Field
@@ -185,15 +187,15 @@ export default function SignupPage() {
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
               />
               <BigButton label={t("signup.create", lang)} disabled={busy} onClick={() => void create()} />
-              {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-              {formError ? <p role="alert" className="text-base text-red-600">{t(formError, lang)}</p> : null}
+              {busy ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+              {formError ? <p role="alert" className="text-body text-danger">{t(formError, lang)}</p> : null}
             </>
           );
         }
         return (
           <>
             {expired ? <Banner>{t("auth.sessionEnded", lang)}</Banner> : null}
-            <h1 className="text-2xl font-bold">{t("start.signup", lang)}</h1>
+            <h1 className="serif text-title">{t("start.signup", lang)}</h1>
             <PhoneField lang={lang} value={phone} onChange={setPhone} error={phoneError ? t(phoneError, lang) : null} />
             <Field
               id="email"
@@ -208,8 +210,8 @@ export default function SignupPage() {
             />
             <ConsentNotice lang={lang} checked={consent} onChange={setConsent} />
             <BigButton label={t("auth.continue", lang)} disabled={!consent || busy} onClick={() => void start()} />
-            {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-            {formError ? <p role="alert" className="text-base text-red-600">{t(formError, lang)}</p> : null}
+            {busy ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+            {formError ? <p role="alert" className="text-body text-danger">{t(formError, lang)}</p> : null}
           </>
         );
       }}

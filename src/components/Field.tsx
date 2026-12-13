@@ -2,8 +2,8 @@
 
 import type { InputHTMLAttributes } from "react";
 
-// Form field of design.md DD-5: label (16 px, semibold), native input (full width, min 48 px high), optional hint
-// (slate-600) and an error line (red-600) under the field.
+// Form field (design spec section 5): label (small, semibold), native input (full width, min 48 px high, 6 px radius), optional
+// hint (ink-2) and an error line (error colour) under the field.
 export function Field({
   id,
   label,
@@ -20,22 +20,22 @@ export function Field({
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className">) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-base font-semibold">
+      <label htmlFor={id} className="text-small font-semibold text-ink">
         {label}
       </label>
       <div className="flex items-center gap-2">
-        {prefix ? <span className="text-base">{prefix}</span> : null}
+        {prefix ? <span className="text-body">{prefix}</span> : null}
         <input
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="min-h-12 w-full rounded-lg border border-slate-300 px-4 text-base focus:outline-none focus:ring-2 focus:ring-slate-900"
+          className="min-h-12 w-full rounded-md border border-ink-3 bg-surface px-4 text-body text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
           {...input}
         />
       </div>
-      {hint ? <p className="text-base text-slate-600">{hint}</p> : null}
+      {hint ? <p className="text-small text-ink-2">{hint}</p> : null}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-base text-red-600">
+        <p id={`${id}-error`} role="alert" className="text-small font-medium text-danger">
           {error}
         </p>
       ) : null}

@@ -88,7 +88,7 @@ function LoginPage() {
                   setFormError(null);
                   setPhase("trial");
                 }}
-                className="min-h-12 rounded-full border-2 border-teal-700 px-4 text-base font-semibold text-teal-800 hover:bg-teal-50"
+                className="min-h-12 rounded-full border-2 border-primary px-4 text-body font-semibold text-primary hover:bg-primary-tint"
               >
                 {t("trial.button", lang)}
               </button>
@@ -119,13 +119,15 @@ function LoginPage() {
         if (inTrial) {
           return (
             <>
-              <h1 className="text-2xl font-bold">{t("trial.button", lang)}</h1>
-              <p className="text-base">{t("trial.pick", lang)}</p>
+              <h1 className="serif text-title">{t("trial.button", lang)}</h1>
+              <p className="text-body">{t("trial.pick", lang)}</p>
+              <div className="rule-list">
               {SHIPPED_TYPES.map((ty) => (
-                <BigButton key={ty} label={TYPE_LABELS[ty][lang]} disabled={busy} onClick={() => void startTrial(ty)} />
+                <BigButton row key={ty} label={TYPE_LABELS[ty][lang]} disabled={busy} onClick={() => void startTrial(ty)} />
               ))}
-              {busy ? <p className="text-base">{t("trial.creating", lang)}</p> : null}
-              {formError ? <p role="alert" className="text-base text-red-600">{t(formError, lang)}</p> : null}
+              </div>
+              {busy ? <p className="text-body">{t("trial.creating", lang)}</p> : null}
+              {formError ? <p role="alert" className="text-body text-danger">{t(formError, lang)}</p> : null}
             </>
           );
         }
@@ -133,11 +135,11 @@ function LoginPage() {
           <>
             {trialButton}
             {ended ? <Banner>{t("auth.sessionEnded", lang)}</Banner> : null}
-            <h1 className="text-2xl font-bold">{t("start.login", lang)}</h1>
+            <h1 className="serif text-title">{t("start.login", lang)}</h1>
             <PhoneField lang={lang} value={phone} onChange={setPhone} error={phoneError ? t(phoneError, lang) : null} />
             <BigButton label={t("auth.continue", lang)} disabled={busy} onClick={() => void start()} />
-            {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-            {formError ? <p role="alert" className="text-base text-red-600">{t(formError, lang)}</p> : null}
+            {busy ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+            {formError ? <p role="alert" className="text-body text-danger">{t(formError, lang)}</p> : null}
           </>
         );
       }}

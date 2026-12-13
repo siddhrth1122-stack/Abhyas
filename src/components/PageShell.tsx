@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
-import { NavLink } from "@/components/NavLink";
+import { BackArrow, NavLink } from "@/components/NavLink";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { t } from "@/lib/copy";
 import { useLang } from "@/lib/lang";
@@ -25,17 +25,18 @@ export function PageShell({
   const cfg = useConfig();
   return (
     <main
-      className={`mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:p-8 lg:my-8 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm ${
+      className={`mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface ${
         wide ? "lg:max-w-[1120px]" : "lg:max-w-[720px]"
       }`}
     >
       <header className="flex items-start justify-between gap-4">
-        <span className="text-lg font-semibold text-teal-800">{t("app.name", lang)}</span>
+        <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
         <ModeBadge config={cfg.config} />
       </header>
-      {back && "href" in back ? <NavLink href={back.href} keepBiz={back.keepBiz ?? false}>{t("common.back", lang)}</NavLink> : null}
+      {back && "href" in back ? <NavLink href={back.href} keepBiz={back.keepBiz ?? false} back>{t("common.back", lang)}</NavLink> : null}
       {back && "onClick" in back ? (
-        <button type="button" onClick={back.onClick} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+        <button type="button" onClick={back.onClick} className="flex min-h-12 items-center gap-1 self-start text-body text-primary">
+          <BackArrow />
           {t("common.back", lang)}
         </button>
       ) : null}

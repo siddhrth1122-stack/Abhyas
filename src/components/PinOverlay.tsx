@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import { BackArrow } from "@/components/NavLink";
 import { Field } from "@/components/Field";
 import { t, type CopyKey } from "@/lib/copy";
 import type { Lang } from "@/lib/types";
@@ -37,12 +38,13 @@ export function PinOverlay({
   }
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-white">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-surface">
       <div className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[720px] lg:p-8">
-        <button type="button" onClick={onClose} className="min-h-12 self-start text-base text-teal-800 underline">
+        <button type="button" onClick={onClose} className="flex min-h-12 items-center gap-1 self-start text-body text-primary">
+          <BackArrow />
           {t("common.back", lang)}
         </button>
-        <h1 className="text-2xl font-semibold">{t("smode.pinTitle", lang)}</h1>
+        <h1 className="serif text-title">{t("smode.pinTitle", lang)}</h1>
         <Field
           id="pin"
           label={t("smode.pinTitle", lang)}
@@ -56,7 +58,7 @@ export function PinOverlay({
           onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
         />
         <BigButton label={t("auth.continue", lang)} disabled={pin.length !== 4 || busy || locked} onClick={() => void submit()} />
-        {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
+        {busy ? <p className="text-body">{t("common.loading", lang)}</p> : null}
       </div>
     </div>
   );

@@ -57,9 +57,9 @@ export function CodeEntry({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("otp.title", lang)}</h1>
+      <h1 className="serif text-title">{t("otp.title", lang)}</h1>
       {shownCode ? <Banner>{t("otp.demoCode", lang, { code: shownCode })}</Banner> : null}
-      {info ? <p className="text-base">{t(info, lang)}</p> : null}
+      {info ? <p className="text-body">{t(info, lang)}</p> : null}
       <Field
         id="code"
         label={t("otp.label", lang)}
@@ -71,10 +71,10 @@ export function CodeEntry({
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
       />
-      {resent ? <p className="text-base text-slate-600">{t("otp.resent", lang)}</p> : null}
+      {resent ? <p className="text-body text-ink-2">{t("otp.resent", lang)}</p> : null}
       <BigButton label={t("otp.verify", lang)} disabled={code.length !== 6 || busy || locked} onClick={() => void verify()} />
-      {busy ? <p className="text-base">{t("common.loading", lang)}</p> : null}
-      <button type="button" onClick={() => void resend()} className="flex min-h-12 items-center self-start text-base text-teal-800 underline">
+      {busy ? <p className="text-body">{t("common.loading", lang)}</p> : null}
+      <button type="button" onClick={() => void resend()} className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
         {t("otp.resend", lang)}
       </button>
     </div>

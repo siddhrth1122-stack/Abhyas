@@ -53,9 +53,9 @@ iPhone (Safari):
 3. Scroll down and tap **Add to Home Screen**.
 4. Tap **Add**. The Abhyaas icon appears on the home screen and opens the app full screen.
 
-iPhone: for a practice call, open the live link in a normal **Safari** tab (iOS 16 or newer). On iPhone, voice input in a Home Screen app is known to be unreliable, so Safari is the tested route. Tap **Allow** when Safari asks for the microphone, and tap **Start** on the briefing screen yourself (iPhone only plays sound after a tap). The iPhone voice path has not been run on a real iPhone yet (this project's build machine has no Safari engine), so please test one call and report what you hear.
+iPhone: for a practice call, open the live link in a normal **Safari** tab (iOS 16 or newer). On iPhone, voice input in a Home Screen app is known to be unreliable, so Safari is the tested route. Tap **Allow** when Safari asks for the microphone, and tap **Start** on the briefing screen yourself (iPhone only plays sound after a tap). The iPhone voice path was tried by hand on a real iPhone on 13 December 2026 and worked.
 
-Android app: tap **Install Android app** on the start screen or on owner home (or open https://abhyaas-sidprak.vercel.app/abhyaas.apk) to download the app. It opens the live link full screen. If the phone asks, allow installing from your browser. The app is signed with a self-signed key, so it is installed outside the Play Store.
+Android app: tap **Install Android app** on the start screen or on owner home (or open https://abhyaas-sidprak.vercel.app/abhyaas.apk) to download the app. It opens the live link full screen. If the phone asks, allow installing from your browser. The app (version 1.0.1) asks for the microphone permission and is signed with a self-signed key, so it is installed outside the Play Store.
 
 ## Try a practice call
 
@@ -86,7 +86,7 @@ With no keys set, everything runs in the browser:
 | Scoring | Keyword matching in Roman and Devanagari, fixed formula |
 | Feedback | Templates in Hindi, Hinglish and English |
 
-The header shows the badge "Demo mode: browser voice". Features that need a key show "key not set".
+Features that need a key show "key not set". The app no longer shows a mode badge in the header.
 
 If Chrome has no Hindi voice installed, Hindi lines are read by an English voice.
 
@@ -94,7 +94,8 @@ If Chrome has no Hindi voice installed, Hindi lines are read by an English voice
 
 - The required actions share 100 points (25 each for the seed situation).
 - Each banned phrase used costs 15 points. The minimum score is 0.
-- Pass is 80 or more.
+- Pass is 60 or more.
+- A call with a rude, dismissive or off-topic line, or where the customer's problem was not solved, is capped at 59, so it cannot pass. Each such line also costs 15 points like a banned phrase.
 - Unclear turns and turns you removed with "Yeh nahi bola" are never scored.
 - Accent, pronunciation, grammar and fluency are never scored or commented on.
 
@@ -110,7 +111,20 @@ docker compose up --build
 
 If a provider call fails or takes more than 8 seconds, that turn falls back to demo mode and the call continues. The fallback is logged.
 
-Speech-to-text providers: Wispr, Sarvam, ElevenLabs or OpenAI. Text-to-speech providers: Sarvam or ElevenLabs. Wispr provides speech-to-text only.
+Speech-to-text providers: Sarvam, ElevenLabs or OpenAI. Text-to-speech providers: Sarvam or ElevenLabs. A Wispr option exists in the settings, but its adapter is a stand-in that is not connected to the Wispr API: it fails at once and the app falls back to the browser transcript.
+
+With Sarvam active, each staff turn is transcribed by Sarvam first and the browser's own text is used only when Sarvam fails. Guest and coach voices are also Sarvam first, with the browser voice as the fallback.
+
+### Customer languages
+
+With keyed mode (Sarvam speech and an LLM) active, the briefing screen has a "Customer language" choice: Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam and Odia, besides the default Hindi, Hinglish or English. The start screen lists them. In such a call:
+
+- the customer speaks the chosen language and staff speech is transcribed in it;
+- each customer line is shown with a smaller English translation under it (on screen only: it is not spoken or saved);
+- "Don't know this language? Continue in English" switches the rest of the call to English;
+- the coach feedback is spoken in the chosen language.
+
+These nine languages were not checked by a speaker of each language.
 
 Creating a new situation as an owner needs an LLM key. Without one, the "Nayi situation" button shows "key not set" and the seed situation stays active.
 
@@ -122,7 +136,7 @@ Creating a new situation as an owner needs an LLM key. Without one, the "Nayi si
 | TTS_PROVIDER | browser, sarvam, elevenlabs | browser | Text-to-speech provider |
 | LLM_PROVIDER | none, openai, anthropic | none | LLM for guest replies, scoring and owner situations |
 | LLM_MODEL | model id | empty | Required when LLM_PROVIDER is set |
-| WISPR_API_KEY | key | empty | Wispr speech-to-text |
+| WISPR_API_KEY | key | empty | Wispr speech-to-text (stand-in only, not connected) |
 | OPENAI_API_KEY | key | empty | OpenAI speech-to-text and LLM |
 | ANTHROPIC_API_KEY | key | empty | Anthropic LLM |
 | SARVAM_API_KEY | key | empty | Sarvam speech-to-text and text-to-speech |
@@ -158,7 +172,7 @@ Chrome
       v
 Next.js server (Node 24, app container, port 3000)
   API routes: health, config, staff, situations, attempts, guest reply, stt, tts, owner, dashboard, log
-  Provider adapters (server only): Wispr, Sarvam, ElevenLabs, OpenAI, Anthropic, 8 second timeout and fallback
+  Provider adapters (server only): Sarvam, ElevenLabs, OpenAI, Anthropic and a Wispr stand-in, 8 second timeout and fallback
   Postgres access: `DATABASE_URL` (Postgres container in Docker, Neon on the live link)
 ```
 

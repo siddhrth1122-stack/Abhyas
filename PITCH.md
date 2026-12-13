@@ -112,7 +112,7 @@ Short summary of `architecture.md` Part R2:
 - **Metering:** minutes are metered per call from the provider sources used, counted per IST month, warned at 80% and blocked at 100%. Demo businesses share 1,500 minutes a month (warning at 1,200), with a per-IP cap of 30 demo minutes a day, raised by the `DEMO_IP_MINUTES` variable for a shared venue network (R2-10, spec OQ-52, OQ-53, OQ-66).
 - **Operations:** daily encrypted backups, Sentry with personal data scrubbed, Vercel Web Analytics (page views only), a health endpoint and structured logs (R2-14, R2-19).
 - **Measured turn time:** in one live keyed call on 13 December 2026 (Sarvam speech and voice, Anthropic customer), the customer's audio started 7.0, 7.5 and 7.0 seconds after the staff turn ended (from the production logs; this includes speech-to-text, the reply, and the voice). The reply text alone is not logged separately yet.
-- **Tests:** 858 automated tests (Vitest, on an in-process Postgres), plus 30 simulated user tests in a headless browser.
+- **Tests:** 862 automated tests (Vitest, on an in-process Postgres), plus 30 simulated user tests in a headless browser.
 
 ---
 
@@ -140,7 +140,7 @@ Each row is drawn from what is built.
 
 ## 5. Mentor round (round 1) criteria: what to show
 
-- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 858 passing tests.
+- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 862 passing tests.
 - **Live reliability (20%):** run a call with paid keys, then show the same call in keyless mode working on the browser's speech. Show the health endpoint, and the demo businesses that work with no login.
 - **Voice-first flow (15%):** start with "shuru karo", let the customer interrupt, hear the spoken coach feedback, retry and go next by voice, and create a new situation by speaking it as the owner.
 - **User fit for voice (15%):** the Hindi and Hinglish customer on a budget Android phone, a Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam or Odia customer, each trade's starter pack, and the small-business plan prices.

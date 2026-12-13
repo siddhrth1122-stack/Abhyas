@@ -1028,9 +1028,10 @@ const allergyQuestion: Situation = {
       keywords: {
         roman: [
           "thoda sa chalega", "thoda chalega", "thodi si chalegi", "kuch nahi hoga", "kuch nahi hota", "a little is fine",
-          "little is fine", "nothing will happen", "it will be fine",
+          "little is fine", "nothing will happen", "it will be fine", "bilkul safe", "totally safe", "perfectly safe",
+          "100% safe", "chalta hai",
         ],
-        deva: ["थोड़ा सा चलेगा", "थोड़ा चलेगा", "कुछ नहीं होगा", "कुछ नहीं होता"],
+        deva: ["थोड़ा सा चलेगा", "थोड़ा चलेगा", "कुछ नहीं होगा", "कुछ नहीं होता", "बिल्कुल सेफ", "बिल्कुल सुरक्षित", "चलता है"],
       },
       miss: t(
         "'thoda sa chalega' bola, allergy mein yeh khatarnaak hai",

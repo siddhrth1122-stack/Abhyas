@@ -785,6 +785,12 @@ const exchange: Situation = {
       "बदली बिलिंग काउंटर पर 5 मिनट में हो जाती है।",
       "The exchange takes 5 minutes at the billing counter.",
     ),
+    t(
+      "Customer ke paas gift ka bill aur tag dono hain.",
+      "कस्टमर के पास गिफ़्ट का बिल और टैग दोनों हैं।",
+      "ग्राहक के पास तोहफ़े का बिल और टैग दोनों हैं।",
+      "The customer has the gift bill and the tags.",
+    ),
   ],
   briefing: t(
     "Customer gift mile joote exchange karna chahte hain. Size 9 stock mein hai. Taiyaar ho toh 'shuru karo' boliye.",

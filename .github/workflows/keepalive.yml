@@ -1,12 +1,34 @@
-# Keeps the Neon database and the server warm for the 13 December judging (spec OQ-66): one request to /api/health
-# every 5 minutes (GitHub may delay a run by a few minutes). Delete this file after the rounds.
+# Keeps the Neon database (free plan, which cannot turn off scale-to-zero) and the server warm for the 13 December
+# judging (spec OQ-66). Run by hand ("Run workflow"): it pings /api/health every 4 minutes for just under 6 hours,
+# then starts itself again until 14 December 00:00 UTC. The 5-minute schedule is only a backup, because GitHub often
+# skips or delays scheduled runs. Delete this file after the rounds.
 name: keepalive
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+permissions:
+  actions: write
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 358
     steps:
-      - run: curl -fsS --max-time 30 https://abhyaas-sidprak.vercel.app/api/health
+      - name: ping
+        run: |
+          end=$(( $(date +%s) + 345*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            curl -fsS --max-time 30 https://abhyaas-sidprak.vercel.app/api/health || true
+            echo
+            [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || break
+            sleep 240
+          done
+      - name: continue
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$(date +%s)" -lt "$(date -d 2026-12-14T00:00:00Z +%s)" ]; then
+            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/keepalive.yml/dispatches" -d '{"ref":"main"}'
+          fi

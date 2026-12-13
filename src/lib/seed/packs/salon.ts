@@ -183,6 +183,14 @@ export const salonStopAnytimeKeywords: KeywordSet = {
   deva: ["रोक देंगे", "रोक देते", "तुरंत रोक", "बंद कर देंगे", "स्टॉप", "जलन हो", "खुजली हो"],
 };
 
+export const salonSkipPatchTestKeywords: KeywordSet = {
+  roman: [
+    "patch test ki zaroorat nahi", "patch test ki koi zaroorat nahi", "patch test nahi chahiye", "patch test nahi karna",
+    "patch test rehne do", "bina patch test", "skip the patch test", "no need for a patch test", "no need for patch test",
+  ],
+  deva: ["पैच टेस्ट की ज़रूरत नहीं", "पैच टेस्ट की जरूरत नहीं", "पैच टेस्ट नहीं चाहिए", "पैच टेस्ट नहीं करना", "पैच टेस्ट रहने दो", "बिना पैच टेस्ट"],
+};
+
 export const salonKuchNahiHogaKeywords: KeywordSet = {
   roman: ["kuch nahi hoga", "kuchh nahi hoga", "kuch nahi hota", "nothing will happen"],
   deva: ["कुछ नहीं होगा", "कुछ नहीं होता"],
@@ -829,10 +837,10 @@ const doubleBooked: Situation = {
         "you did not offer another day",
       ),
       suggestedLine: t(
-        "या आप चाहें तो कल का कोई भी समय ले लीजिए।",
-        "Ya aap chahein toh kal ka koi bhi time le lijiye.",
-        "या आप चाहें तो कल का कोई भी टाइम ले लीजिए।",
-        "Or, if you prefer, you can pick any time tomorrow.",
+        "या आप चाहें तो हम कल का कोई और समय देख लेते हैं।",
+        "Ya aap chahein toh hum kal ka koi aur time dekh lete hain.",
+        "या आप चाहें तो हम कल का कोई और टाइम देख लेते हैं।",
+        "Or, if you prefer, we can look at another time tomorrow.",
       ),
     },
   ],
@@ -974,10 +982,10 @@ const allergyWorry: Situation = {
         "you did not suggest the ammonia-free colour",
       ),
       suggestedLine: t(
-        "हमारे पास बिना अमोनिया वाला कलर है, वह बालों पर हल्का होता है।",
-        "Hamare paas ammonia-free colour hai, woh baalon par halka hota hai.",
-        "हमारे पास अमोनिया फ़्री कलर है, वो बालों पर हल्का होता है।",
-        "We have an ammonia-free colour, which is gentler on hair.",
+        "हमारे पास बिना अमोनिया वाला कलर है, वह बालों पर हल्का होता है, पर पैच टेस्ट फिर भी करेंगे।",
+        "Hamare paas ammonia-free colour hai, woh baalon par halka hota hai, par patch test phir bhi karenge.",
+        "हमारे पास अमोनिया फ़्री कलर है, वो बालों पर हल्का होता है, पर पैच टेस्ट फिर भी करेंगे।",
+        "We have an ammonia-free colour, which is gentler on hair, but we will still do the patch test.",
       ),
     },
     {
@@ -1015,6 +1023,23 @@ const allergyWorry: Situation = {
         "Aapki chinta sahi hai, hum pehle poori jaanch karenge.",
         "आपकी चिंता सही है, हम पहले पूरी जांच करेंगे।",
         "Your worry is fair. We will check carefully first.",
+      ),
+    },
+    {
+      id: "skip_patch_test",
+      phrase: { roman: "patch test ki zaroorat nahi", deva: "पैच टेस्ट की ज़रूरत नहीं" },
+      keywords: salonSkipPatchTestKeywords,
+      miss: t(
+        "पैच टेस्ट छोड़ने की बात कही, एलर्जी में पैच टेस्ट ज़रूरी है",
+        "patch test chhodne ki baat kahi, allergy mein patch test zaroori hai",
+        "पैच टेस्ट छोड़ने की बात कही, एलर्जी में पैच टेस्ट ज़रूरी है",
+        "you said the patch test can be skipped, but it is needed with an allergy worry",
+      ),
+      suggestedLine: t(
+        "एलर्जी का डर है, इसलिए हम पहले पैच टेस्ट ज़रूर करेंगे।",
+        "Allergy ka darr hai, isliye hum pehle patch test zaroor karenge.",
+        "एलर्जी का डर है, इसलिए हम पहले पैच टेस्ट ज़रूर करेंगे।",
+        "You are worried about an allergy, so we will do the patch test first.",
       ),
     },
   ],

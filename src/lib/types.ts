@@ -100,6 +100,7 @@ export type Result = {
   banned: { bannedId: string; turnId: string; line: string }[];
   score: number; // 0 to 100, integer
   passed: boolean; // score >= 60 (spec 5.1)
+  resolved?: boolean | null; // OQ-63: the guest's problem was solved; absent or null when not judged
 };
 
 export type Attempt = {

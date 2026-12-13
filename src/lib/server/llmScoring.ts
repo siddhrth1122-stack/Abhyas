@@ -3,7 +3,7 @@ import { z } from "zod";
 import { buildFeedback } from "../feedback/build";
 import { failSentence, fill, MAX_FEEDBACK_WORDS, passSentence, templateAFor, templateBFor, templateC } from "../feedback/templates";
 import type { Wording } from "../businessTypes";
-import { BANNED_PENALTY, countedTurns, PASS_SCORE, scoreAttempt } from "../scoring/score";
+import { countedTurns, PASS_SCORE, scoreAttempt, scoreFrom } from "../scoring/score";
 import type { Attempt, CustomerLang, Lang, LlmProvider, Result, Situation, Turn } from "../types";
 import { buildScoringPrompt } from "./prompts/scoring";
 import { fallbackReason, logProviderFallback, ProviderError, withTimeout } from "./timeout";
@@ -17,6 +17,7 @@ export const SCORING_TIMEOUT_MS = 8000;
 export const FORBIDDEN_TERMS = ["accent", "pronunciation", "grammar", "fluency", "उच्चारण", "व्याकरण", "लहजा", "lahja"];
 
 const CallScore = z.object({
+  guest_resolved: z.boolean().optional(), // OQ-63
   actions: z.array(z.object({ id: z.string(), done: z.boolean(), turn_id: z.string().nullable(), evidence: z.string().nullable() })),
   banned: z.array(z.object({ id: z.string(), turn_id: z.string(), evidence: z.string() })),
   feedback: z.object({
@@ -44,7 +45,7 @@ function hasEvidence(turn: Turn, evidence: string | null): boolean {
 }
 
 // Server checks of 5.2, then the 4.11 formula. Throws ProviderError("invalid_json") if validation fails.
-export function toResult(out: CallScore, situation: Situation, counted: Turn[]): Result {
+export function toResult(out: CallScore, situation: Situation, counted: Turn[], fallbackResolved: boolean | null = null): Result {
   const byId = new Map(counted.map((t) => [t.id, t]));
   const ids = out.actions.map((a) => a.id);
   const expected = situation.actions.map((a) => a.id);
@@ -72,9 +73,9 @@ export function toResult(out: CallScore, situation: Situation, counted: Turn[]):
   }
 
   if (counted.length === 0) return { actions, banned, score: 0, passed: false };
-  const raw = actions.filter((a) => a.done).length * (100 / situation.actions.length);
-  const score = Math.max(0, Math.round(raw) - BANNED_PENALTY * banned.length);
-  return { actions, banned, score, passed: score >= PASS_SCORE };
+  const resolved = out.guest_resolved ?? fallbackResolved; // OQ-63
+  const score = scoreFrom(actions.filter((a) => a.done).length, situation.actions.length, banned.length, resolved);
+  return { actions, banned, score, passed: score >= PASS_SCORE, ...(resolved === null ? {} : { resolved }) };
 }
 
 function wordCount(text: string): number {
@@ -90,7 +91,7 @@ export function hasForbiddenTerm(text: string): boolean {
 // cannot be used (an empty slot, over 75 words or a forbidden term): the template feedback is used then.
 export function composeLlmFeedback(result: Result, situation: Situation, lang: Lang, fb: CallScore["feedback"], noCountedTurns: boolean, wording: Wording = "hotel"): string | null {
   if (noCountedTurns) return templateC[lang];
-  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done);
+  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
   let text: string;
   if (missExists) {
     const praise = fb.well_done.trim().replace(/[.!।]+$/, "");
@@ -113,7 +114,7 @@ export function composeLlmFeedback(result: Result, situation: Situation, lang: L
 // feedback in the interface language is used then, AS-6).
 export function composeCustomerLangFeedback(result: Result, fb: CallScore["feedback"], noCountedTurns: boolean): string | null {
   if (noCountedTurns) return null;
-  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done);
+  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
   const parts = missExists ? [fb.well_done, fb.biggest_miss, fb.better_line] : [fb.well_done];
   const trimmed = parts.map((p) => p.trim());
   if (trimmed.some((p) => p === "")) return null;
@@ -134,8 +135,8 @@ export function composeLlmFeedbackDeva(result: Result, fb: CallScore["feedback"]
   return hasForbiddenTerm(text) ? null : text; // AC-33 also for the spoken form
 }
 
-function keywordScore(turns: Turn[], situation: Situation, lang: Lang, wording: Wording): ServerScore {
-  const result = scoreAttempt(turns, situation);
+function keywordScore(turns: Turn[], situation: Situation, lang: Lang, wording: Wording, resolved: boolean | null = null): ServerScore {
+  const result = scoreAttempt(turns, situation, resolved);
   // G3-Q2, PM-32: template C when there are no counted staff turns.
   const fb = buildFeedback(result, situation, lang, { noCountedTurns: countedTurns(turns).length === 0, wording });
   return { result, feedbackText: fb.text, feedbackLang: lang, feedbackTts: null, scoringSource: "keyword" };
@@ -149,16 +150,18 @@ export async function scoreOnServer(
   llm: LlmProvider | null,
   customerLang: CustomerLang | null = null,
   wording: Wording = "hotel", // WP-W: from the business type on the server
+  endReason: Attempt["endReason"] | null = null, // OQ-63: "guest_closed" is the keyword stand-in for a solved problem
 ): Promise<ServerScore> {
-  if (llm === null) return keywordScore(turns, situation, lang, wording);
+  const endResolved = endReason === null ? null : endReason === "guest_closed";
+  if (llm === null) return keywordScore(turns, situation, lang, wording, endResolved);
   const started = Date.now();
   const counted = countedTurns(turns);
   try {
-    const prompt = buildScoringPrompt({ situation, lang, counted, customerLang, wording });
+    const prompt = buildScoringPrompt({ situation, lang, counted, customerLang, wording, conversation: turns });
     const raw = await withTimeout((signal) => llm.completeJson(prompt, signal), SCORING_TIMEOUT_MS);
     const parsed = CallScore.safeParse(raw);
     if (!parsed.success) invalid("Score does not match the schema.");
-    const result = toResult(parsed.data, situation, counted);
+    const result = toResult(parsed.data, situation, counted, endResolved);
     const noCounted = counted.length === 0;
     if (customerLang !== null) {
       const customerText = composeCustomerLangFeedback(result, parsed.data.feedback, noCounted);
@@ -168,12 +171,12 @@ export async function scoreOnServer(
     }
     const llmText = composeLlmFeedback(result, situation, lang, parsed.data.feedback, noCounted, wording);
     const text = llmText ?? buildFeedback(result, situation, lang, { noCountedTurns: noCounted, wording }).text;
-    const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done);
+    const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
     const feedbackTts =
       lang === "hinglish" && llmText !== null && !noCounted && missExists ? composeLlmFeedbackDeva(result, parsed.data.feedback, wording) : null;
     return { result, feedbackText: text, feedbackLang: lang, feedbackTts, scoringSource: "llm" };
   } catch (err) {
     logProviderFallback("llm_scoring", llm.name, fallbackReason(err), Date.now() - started);
-    return keywordScore(turns, situation, lang, wording);
+    return keywordScore(turns, situation, lang, wording, endResolved);
   }
 }

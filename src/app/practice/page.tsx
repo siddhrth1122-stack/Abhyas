@@ -669,7 +669,7 @@ function ResultScreen({
         next = { result: attempt.result, text: attempt.feedback.text, tts, failed: false, fbLang };
       } catch (err) {
         // D-33: client keyword scoring with the same shared module (PM-32 for template C).
-        const result = scoreAttempt(turns, situation);
+        const result = scoreAttempt(turns, situation, input.endReason === "guest_closed"); // OQ-63
         const fb = buildFeedback(result, situation, lang, { noCountedTurns, wording });
         logEvent("attempt_save_failed", { reason: err instanceof Error ? err.message : "unknown" });
         next = { result, text: fb.text, tts: fb.ttsText, failed: true, fbLang: null };

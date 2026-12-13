@@ -37,6 +37,20 @@ export const failSentence: Forms = {
   en: "You need 60 to pass.",
 };
 
+// OQ-63: the miss and the line when every action was done but the guest's problem was not solved.
+export const unresolvedMiss: Forms = {
+  hinglish: "guest ki problem ka hal nahi nikla",
+  hinglishDeva: "गेस्ट की प्रॉब्लम का हल नहीं निकला",
+  hi: "मेहमान की समस्या का हल नहीं निकला",
+  en: "the guest's problem was not solved",
+};
+export const unresolvedLine: Forms = {
+  hinglish: "Aap bataiye, main ise theek karne ke liye kya kar sakta hoon?",
+  hinglishDeva: "आप बताइए, मैं इसे ठीक करने के लिए क्या कर सकता हूँ?",
+  hi: "आप बताइए, मैं इसे ठीक करने के लिए क्या कर सकता हूँ?",
+  en: "Tell me what would make this right, and I will do it.",
+};
+
 // Template B: all actions done, no banned.
 export const templateB: Forms = {
   hinglish:

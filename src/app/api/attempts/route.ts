@@ -91,7 +91,7 @@ export const POST = route(
       log("warn", "rate_limited", { kind: "ai" });
       llm = null;
     }
-    const scored = await scoreOnServer(input.turns, situation, input.lang, llm, input.customerLang ?? null, wordingFor(ctx.business.type));
+    const scored = await scoreOnServer(input.turns, situation, input.lang, llm, input.customerLang ?? null, wordingFor(ctx.business.type), input.endReason);
     const attempt: Attempt = {
       id: `att_${randomBytes(8).toString("hex")}`,
       ...input,

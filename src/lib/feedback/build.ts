@@ -9,6 +9,8 @@ import {
   templateAFor,
   templateBFor,
   templateC,
+  unresolvedLine,
+  unresolvedMiss,
 } from "./templates";
 
 // Feedback selection and composition from spec 4.12.
@@ -38,6 +40,8 @@ function compose(result: Result, situation: Situation, form: FeedbackForm, noCou
       line = firstMissed.suggestedLine;
     }
   }
+  // OQ-63: every action done but the guest's problem was not solved.
+  if (!miss && result.resolved === false) return fill(templateAFor(wording)[form], { praise, miss: unresolvedMiss[form], line: unresolvedLine[form], score: result.score, pass });
 
   if (miss && line) {
     return fill(templateAFor(wording)[form], { praise, miss: pick(miss), line: pick(line), score: result.score, pass });

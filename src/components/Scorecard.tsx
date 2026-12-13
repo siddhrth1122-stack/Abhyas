@@ -2,6 +2,7 @@ import { BigButton } from "@/components/BigButton";
 import { ScoreRow } from "@/components/ScoreRow";
 import type { Wording } from "@/lib/businessTypes";
 import { t } from "@/lib/copy";
+import { unresolvedMiss } from "@/lib/feedback/templates";
 import { countedTurns } from "@/lib/scoring/score";
 import type { Lang, Line, Persona, Result, Situation, Text3, Turn } from "@/lib/types";
 
@@ -51,6 +52,7 @@ export function shareMiss(result: Result, situation: Situation, lang: Lang): str
     const missed = situation.actions.find((a) => !result.actions.some((r) => r.actionId === a.id && r.done));
     if (missed) return missed.miss[lang];
   }
+  if (result.resolved === false) return unresolvedMiss[lang === "hinglish" ? "hinglish" : lang];
   return NO_MISS[lang];
 }
 
@@ -120,6 +122,15 @@ export function Scorecard({
           );
         })}
       </div>
+
+      {result.resolved === undefined || result.resolved === null ? null : (
+        <p
+          className={`rounded-2xl p-4 text-base font-semibold ${result.resolved ? "bg-teal-50 text-teal-900" : "bg-amber-50 text-amber-900"}`}
+          data-testid="outcome"
+        >
+          {t(result.resolved ? "result.outcomeYes" : "result.outcomeNo", lang, {}, wording)}
+        </p>
+      )}
 
       <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-3">
         <h2 className="text-xl font-semibold lg:col-span-2">{t("result.bannedTitle", lang)}</h2>

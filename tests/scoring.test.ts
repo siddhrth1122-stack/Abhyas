@@ -231,3 +231,30 @@ describe("AC-57 scoring vectors (spec-clarifications 11.7)", () => {
     });
   }
 });
+
+describe("outcome scoring (spec OQ-63)", () => {
+  const all = ["apologise", "offer_tea", "keep_luggage", "exact_time"];
+  it("all four actions with the guest not helped scores 50 and does not pass", () => {
+    const r = scoreAttempt(turnsFor(all, 0), situation, false);
+    expect(r.score).toBe(50);
+    expect(r.passed).toBe(false);
+    expect(r.resolved).toBe(false);
+  });
+  it("all four actions with the guest helped scores 100", () => {
+    const r = scoreAttempt(turnsFor(all, 0), situation, true);
+    expect(r.score).toBe(100);
+    expect(r.passed).toBe(true);
+  });
+  it("without a judgement the score is the old action score", () => {
+    const r = scoreAttempt(turnsFor(all, 0), situation);
+    expect(r.score).toBe(100);
+    expect("resolved" in r).toBe(false);
+  });
+  it("feedback names the unsolved problem instead of saying everything was done", async () => {
+    const { buildFeedback } = await import("../src/lib/feedback/build");
+    const r = scoreAttempt(turnsFor(all, 0), situation, false);
+    const text = buildFeedback(r, situation, "en").text;
+    expect(text).toContain("the guest's problem was not solved");
+    expect(text).not.toContain("You did everything");
+  });
+});

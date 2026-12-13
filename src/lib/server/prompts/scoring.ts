@@ -17,8 +17,9 @@ const nullableString = { type: ["string", "null"] } as const;
 export const callScoreSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["actions", "banned", "feedback"],
+  required: ["guest_resolved", "actions", "banned", "feedback"],
   properties: {
+    guest_resolved: { type: "boolean" },
     actions: {
       type: "array",
       items: {
@@ -63,7 +64,7 @@ export const callScoreSchema = {
 } as const;
 
 // `counted` = the counted staff turns (4.11): only these are sent.
-export function buildScoringPrompt(input: { situation: Situation; lang: Lang; counted: Turn[]; customerLang?: CustomerLang | null; wording?: Wording }): {
+export function buildScoringPrompt(input: { situation: Situation; lang: Lang; counted: Turn[]; customerLang?: CustomerLang | null; wording?: Wording; conversation?: Turn[] }): {
   system: string;
   user: string;
   schemaName: string;
@@ -81,10 +82,11 @@ export function buildScoringPrompt(input: { situation: Situation; lang: Lang; co
 Judge only whether the staff member did each required action and whether they used a banned phrase, based on what they said.
 Accept Hindi, English, Hinglish and Devanagari or Roman script. Judge meaning, not exact words: "maaf kijiye" and "sorry" are both an apology.${staffLanguageLine}
 A banned phrase counts if the staff member said it or a direct equivalent in another language (for example "I don't know" for "pata nahi").
+Also set guest_resolved: true only if the guest's own last replies show that the guest accepted a solution or is satisfied. Set it false if the guest is still unhappy or unconvinced, refused, left unhappy, or the call ended with no solution. Judge this only from what the guest said.
 Never comment on or score accent, pronunciation, grammar or fluency.
 Evidence must be copied exactly from the staff turn text.
 Write the feedback fields in ${feedbackRule}. Each feedback field is short: well_done under 8 words, biggest_miss under 12 words, better_line under 20 words and is a line the staff member could say to this guest.
-If there is no miss, biggest_miss and better_line are empty strings.
+If there is no miss, biggest_miss and better_line are empty strings. If guest_resolved is false and no other miss is bigger, biggest_miss says that the guest's problem was not solved, and better_line is a line toward a solution that uses only the situation facts.
 Use only the situation facts given below for any time, price, rule or policy in better_line. Never invent one.
 ${input.wording === "customer" ? `${CUSTOMER_WORDING_RULE}\n` : ""}Return JSON only, matching the schema.`;
 
@@ -92,6 +94,12 @@ ${input.wording === "customer" ? `${CUSTOMER_WORDING_RULE}\n` : ""}Return JSON o
   const banned = situation.banned.map((b) => `- id: ${b.id}: ${b.phrase.roman} / ${b.phrase.deva}`).join("\n");
   const facts = situation.facts.map((f) => `- ${f.en}`).join("\n");
   const turns = input.counted.map((t) => `- turn_id: ${t.id}: ${t.text}`).join("\n");
+  const countedIds = new Set(input.counted.map((t) => t.id));
+  // OQ-63: the call in order, the counted staff turns plus the guest's replies, so the guest's outcome can be judged.
+  const conversation = (input.conversation ?? [])
+    .filter((t) => (t.speaker === "staff" ? countedIds.has(t.id) : t.text.trim() !== ""))
+    .map((t) => (t.speaker === "staff" ? `- staff (${t.id}): ${t.text}` : `- guest: ${t.text}`))
+    .join("\n");
   const user = `Situation: ${situation.title.en}
 Required actions:
 ${actions}
@@ -100,7 +108,7 @@ ${banned}
 Situation facts:
 ${facts}
 Staff turns (only these count):
-${turns}`;
+${turns}${conversation ? `\nThe call in order (to judge guest_resolved):\n${conversation}` : ""}`;
 
   return { system, user, schemaName: "call_score", schema: callScoreSchema };
 }

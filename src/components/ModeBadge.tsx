@@ -43,6 +43,8 @@ export function useConfig(): ConfigState & { retry: () => void } {
   return { ...state, retry };
 }
 
+const SHOW_BADGE = false; // OQ-74
+
 // Badge lines (spec 3.1, D-23). English in every language (D-5).
 export function modeBadgeLines(config: ClientConfig): string[] {
   if (config.mode === "demo") return [t("badge.demo", "en")];
@@ -52,9 +54,10 @@ export function modeBadgeLines(config: ClientConfig): string[] {
   ];
 }
 
+// OQ-74 (user request): the badge is no longer shown in any build. The component stays so every screen keeps its place.
 // No badge until /api/config returns, and none if it fails (PM-6).
 export function ModeBadge({ config }: { config: ClientConfig | null }) {
-  if (!config) return null;
+  if (!config || !SHOW_BADGE) return null;
   const lines = modeBadgeLines(config);
   return (
     <div data-testid="mode-badge" className="text-right text-caption text-ink-3">

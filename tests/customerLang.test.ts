@@ -18,7 +18,7 @@ import { createTestDb, type TestDb } from "./helpers/testDb";
 // Providers are mocked (UNVERIFIABLE against live Sarvam and LLM). Sarvam codes checked in WP-O against docs.sarvam.ai.
 
 const ENV = ["STT_PROVIDER", "TTS_PROVIDER", "LLM_PROVIDER", "LLM_MODEL", "SARVAM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "WISPR_API_KEY", "STORAGE"];
-const LANGS: [CustomerLang, string][] = [["ta", "ta-IN"], ["te", "te-IN"], ["mr", "mr-IN"], ["bn", "bn-IN"]];
+const LANGS: [CustomerLang, string][] = [["ta", "ta-IN"], ["te", "te-IN"], ["mr", "mr-IN"], ["bn", "bn-IN"], ["kn", "kn-IN"], ["pa", "pa-IN"], ["gu", "gu-IN"], ["ml", "ml-IN"], ["od", "od-IN"]];
 const situation = seedDb.situations[0];
 
 let db: TestDb;

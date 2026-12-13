@@ -167,9 +167,9 @@ export type RoleKey =
   | "trainer"
   | "staff";
 export type PlanKey = "lite" | "starter" | "growth";
-export type CustomerLang = "ta" | "te" | "mr" | "bn"; // spec 5.9
+export type CustomerLang = "ta" | "te" | "mr" | "bn" | "kn" | "pa" | "gu" | "ml" | "od"; // spec 5.9, OQ-64
 // Speech language codes for STT and TTS adapters (spec 5.9, AS-4)
-export type SpeechLang = "hi-IN" | "en-IN" | "ta-IN" | "te-IN" | "mr-IN" | "bn-IN";
+export type SpeechLang = "hi-IN" | "en-IN" | "ta-IN" | "te-IN" | "mr-IN" | "bn-IN" | "kn-IN" | "pa-IN" | "gu-IN" | "ml-IN" | "od-IN";
 
 export type Business = {
   id: string;

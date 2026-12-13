@@ -18,4 +18,4 @@ export const istDateField = z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/).ref
 export const typeKeyField = z.enum(BUSINESS_TYPES as [BusinessType, ...BusinessType[]]);
 export const roleKeyField = z.enum(ROLE_KEYS as [RoleKey, ...RoleKey[]]);
 export const planKeyField = z.enum(PLAN_KEYS as [PlanKey, ...PlanKey[]]);
-export const customerLangField = z.enum(["ta", "te", "mr", "bn"]);
+export const customerLangField = z.enum(["ta", "te", "mr", "bn", "kn", "pa", "gu", "ml", "od"]);

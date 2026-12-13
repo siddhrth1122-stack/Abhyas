@@ -133,10 +133,10 @@ export function setPremiumTts(provider: "sarvam" | "elevenlabs" | null): void {
   premiumTts = provider;
 }
 
-export type TtsRequest = { text: string; lang: "hi-IN" | "en-IN" | "ta-IN" | "te-IN" | "mr-IN" | "bn-IN"; role: TtsRole };
+export type TtsRequest = { text: string; lang: "hi-IN" | "en-IN" | "ta-IN" | "te-IN" | "mr-IN" | "bn-IN" | "kn-IN" | "pa-IN" | "gu-IN" | "ml-IN" | "od-IN"; role: TtsRole };
 
 // WP-O (spec 5.9): Sarvam code of a customer language.
-export const customerSpeechCode = (c: CustomerLang): "ta-IN" | "te-IN" | "mr-IN" | "bn-IN" => `${c}-IN`;
+export const customerSpeechCode = (c: CustomerLang): "ta-IN" | "te-IN" | "mr-IN" | "bn-IN" | "kn-IN" | "pa-IN" | "gu-IN" | "ml-IN" | "od-IN" => `${c}-IN`;
 
 // Request body for a line. The TTS role is `ttsRole` for a guest (2.6 role bullet) or the app or coach role.
 // A Hindi line sends its Devanagari text when it has one (4.2 text choice); English sends Roman text.

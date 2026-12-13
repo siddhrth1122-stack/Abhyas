@@ -14,6 +14,11 @@ export const CUSTOMER_LANGUAGE_NAME: Record<CustomerLang, string> = {
   te: "Telugu (Telugu script)",
   mr: "Marathi (Devanagari script)",
   bn: "Bengali (Bengali script)",
+  kn: "Kannada (Kannada script)",
+  pa: "Punjabi (Gurmukhi script)",
+  gu: "Gujarati (Gujarati script)",
+  ml: "Malayalam (Malayalam script)",
+  od: "Odia (Odia script)",
 };
 
 export type GuestPromptInput = {

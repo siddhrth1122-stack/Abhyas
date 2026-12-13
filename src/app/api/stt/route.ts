@@ -15,8 +15,8 @@ export const maxDuration = 15;
 
 const STT_TIMEOUT_MS = 8000;
 
-const Lang = z.enum(["hi-IN", "en-IN", "ta-IN", "te-IN", "mr-IN", "bn-IN"]);
-const CUSTOMER_CODES: readonly string[] = ["ta-IN", "te-IN", "mr-IN", "bn-IN"]; // WP-O: spec 5.9, AS-4
+const Lang = z.enum(["hi-IN", "en-IN", "ta-IN", "te-IN", "mr-IN", "bn-IN", "kn-IN", "pa-IN", "gu-IN", "ml-IN", "od-IN"]);
+const CUSTOMER_CODES: readonly string[] = ["ta-IN", "te-IN", "mr-IN", "bn-IN", "kn-IN", "pa-IN", "gu-IN", "ml-IN", "od-IN"]; // WP-O: spec 5.9, AS-4
 
 export const POST = route(
   async ({ ctx, request, ip, now }) => {

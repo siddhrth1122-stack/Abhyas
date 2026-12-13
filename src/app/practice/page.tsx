@@ -64,8 +64,13 @@ const CUSTOMER_LANG_OPTIONS: { value: "" | CustomerLang; label: string }[] = [
   { value: "te", label: "Telugu (తెలుగు)" },
   { value: "mr", label: "Marathi (मराठी)" },
   { value: "bn", label: "Bengali (বাংলা)" },
+  { value: "kn", label: "Kannada (ಕನ್ನಡ)" },
+  { value: "pa", label: "Punjabi (ਪੰਜਾਬੀ)" },
+  { value: "gu", label: "Gujarati (ગુજરાતી)" },
+  { value: "ml", label: "Malayalam (മലയാളം)" },
+  { value: "od", label: "Odia (ଓଡ଼ିଆ)" },
 ];
-const isCustomerLang = (v: string): v is CustomerLang => v === "ta" || v === "te" || v === "mr" || v === "bn";
+const isCustomerLang = (v: string): v is CustomerLang => v === "ta" || v === "te" || v === "mr" || v === "bn" || v === "kn" || v === "pa" || v === "gu" || v === "ml" || v === "od";
 
 // 4.2: app and coach voices use the language of the UI or feedback.
 const uiVoiceLang = (lang: Lang): SpeechLang => (lang === "en" ? "en-IN" : "hi-IN");

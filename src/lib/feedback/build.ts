@@ -9,6 +9,9 @@ import {
   templateAFor,
   templateBFor,
   templateC,
+  attitudeLine,
+  attitudeMiss,
+  quoteOf,
   unresolvedLine,
   unresolvedMiss,
 } from "./templates";
@@ -33,6 +36,15 @@ function compose(result: Result, situation: Situation, form: FeedbackForm, noCou
       miss = b.miss;
       line = b.suggestedLine;
     }
+  } else if (result.attitude && result.attitude.length > 0) {
+    // OQ-65: a rude, dismissive or off-topic line comes before a missed action; the line is quoted.
+    return fill(templateAFor(wording)[form], {
+      praise,
+      miss: attitudeMiss[form].replace("{quote}", quoteOf(result.attitude[0].line)),
+      line: attitudeLine[form],
+      score: result.score,
+      pass,
+    });
   } else {
     const firstMissed = situation.actions.find((a) => !result.actions.some((r) => r.actionId === a.id && r.done));
     if (firstMissed) {

@@ -100,6 +100,7 @@ export type Result = {
   banned: { bannedId: string; turnId: string; line: string }[];
   score: number; // 0 to 100, integer
   passed: boolean; // score >= 60 (spec 5.1)
+  attitude?: { turnId: string; line: string; reason: string }[]; // OQ-65: rude, dismissive or off-topic lines, 15 off each
   resolved?: boolean | null; // OQ-63: the guest's problem was solved; absent or null when not judged
 };
 

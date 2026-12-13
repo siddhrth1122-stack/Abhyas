@@ -2,7 +2,7 @@ import { BigButton } from "@/components/BigButton";
 import { ScoreRow } from "@/components/ScoreRow";
 import type { Wording } from "@/lib/businessTypes";
 import { t } from "@/lib/copy";
-import { unresolvedMiss } from "@/lib/feedback/templates";
+import { attitudeMiss, quoteOf, unresolvedMiss } from "@/lib/feedback/templates";
 import { countedTurns } from "@/lib/scoring/score";
 import type { Lang, Line, Persona, Result, Situation, Text3, Turn } from "@/lib/types";
 
@@ -48,6 +48,8 @@ export function shareMiss(result: Result, situation: Situation, lang: Lang): str
   if (result.banned.length > 0) {
     const b = situation.banned.find((x) => x.id === result.banned[0].bannedId);
     if (b) return b.miss[lang];
+  } else if (result.attitude && result.attitude.length > 0) {
+    return attitudeMiss[lang].replace("{quote}", quoteOf(result.attitude[0].line)); // OQ-65
   } else {
     const missed = situation.actions.find((a) => !result.actions.some((r) => r.actionId === a.id && r.done));
     if (missed) return missed.miss[lang];
@@ -134,7 +136,7 @@ export function Scorecard({
 
       <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-3">
         <h2 className="text-xl font-semibold lg:col-span-2">{t("result.bannedTitle", lang)}</h2>
-        {result.banned.length === 0 ? <p className="text-base lg:col-span-2">{t("result.noBanned", lang)}</p> : null}
+        {result.banned.length === 0 && (result.attitude?.length ?? 0) === 0 ? <p className="text-base lg:col-span-2">{t("result.noBanned", lang)}</p> : null}
         {result.banned.map((hit, i) => {
           const b = situation.banned.find((x) => x.id === hit.bannedId);
           return (
@@ -151,6 +153,23 @@ export function Scorecard({
           );
         })}
       </div>
+
+      {(result.attitude ?? []).length > 0 ? (
+        <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-3">
+          {(result.attitude ?? []).map((hit) => (
+            <ScoreRow
+              key={`attitude-${hit.turnId}`}
+              tone="banned"
+              title={t("result.attitudeTitle", lang)}
+              sub={t("result.yourLine", lang)}
+              line={hit.line}
+              replayLabel={t("result.replay", lang)}
+              onReplay={() => onReplay(heard(hit.line))}
+              extra={<span className="font-semibold">-15</span>}
+            />
+          ))}
+        </div>
+      ) : null}
 
       {notes.map((n) => (
         <div key={n.turnId} className="flex flex-col gap-1 rounded-2xl bg-slate-100 p-4 text-base text-slate-700" data-testid="interruption-note">

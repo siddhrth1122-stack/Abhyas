@@ -71,6 +71,7 @@ export const COPY = {
   "result.passRule": { hinglish: "Pass ke liye 60", hi: "पास के लिए 60", en: "60 needed to pass" },
   "result.outcomeYes": { hinglish: "Guest ki problem solve hui", hi: "मेहमान की समस्या हल हुई", en: "The guest's problem was solved" },
   "result.outcomeNo": { hinglish: "Guest ki problem solve nahi hui, isliye score 59 se upar nahi", hi: "मेहमान की समस्या हल नहीं हुई, इसलिए स्कोर 59 से ऊपर नहीं", en: "The guest's problem was not solved, so the score stops at 59" },
+  "result.attitudeTitle": { hinglish: "Rude ya mudde se door line", hi: "रूखी या मुद्दे से हटकर बात", en: "Rude, dismissive or off-topic line" },
   "result.actionsTitle": { hinglish: "Karna tha", hi: "करना था", en: "What to do" },
   "result.bannedTitle": { hinglish: "Kabhi mat bolna", hi: "कभी मत बोलना", en: "Never say" },
   "result.noBanned": { hinglish: "Koi mana kiya hua shabd nahi bola.", hi: "कोई मना किया हुआ शब्द नहीं बोला।", en: "No banned phrases used." },

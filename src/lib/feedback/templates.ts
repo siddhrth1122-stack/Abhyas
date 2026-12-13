@@ -37,6 +37,25 @@ export const failSentence: Forms = {
   en: "You need 60 to pass.",
 };
 
+// OQ-65: the miss (with the staff line quoted in {quote}) and the better line when a line was rude, dismissive or off the point.
+export const attitudeMiss: Forms = {
+  hinglish: "aapne '{quote}' bola, jo rude ya mudde se door lagta hai",
+  hinglishDeva: "आपने '{quote}' बोला, जो रूड या मुद्दे से दूर लगता है",
+  hi: "आपने '{quote}' कहा, जो रूखा या मुद्दे से हटकर लगता है",
+  en: "you said '{quote}', which sounds rude, dismissive or off the point",
+};
+export const attitudeLine: Forms = {
+  hinglish: "Maaf kijiye, main abhi aapki madad karta hoon.",
+  hinglishDeva: "माफ़ कीजिए, मैं अभी आपकी मदद करता हूँ।",
+  hi: "माफ़ कीजिए, मैं अभी आपकी मदद करता हूँ।",
+  en: "I am sorry. Let me help you with this right now.",
+};
+// The first 10 words of a staff line, for quoting.
+export function quoteOf(line: string): string {
+  const w = line.trim().split(/\s+/);
+  return w.length > 10 ? `${w.slice(0, 10).join(" ")}...` : w.join(" ");
+}
+
 // OQ-63: the miss and the line when every action was done but the guest's problem was not solved.
 export const unresolvedMiss: Forms = {
   hinglish: "guest ki problem ka hal nahi nikla",

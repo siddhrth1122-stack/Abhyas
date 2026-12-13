@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { buildFeedback } from "../feedback/build";
-import { failSentence, fill, MAX_FEEDBACK_WORDS, passSentence, templateAFor, templateBFor, templateC } from "../feedback/templates";
+import { detectRude } from "../detection/rude";
+import { attitudeLine, attitudeMiss, failSentence, fill, MAX_FEEDBACK_WORDS, passSentence, quoteOf, templateAFor, templateBFor, templateC } from "../feedback/templates";
 import type { Wording } from "../businessTypes";
 import { countedTurns, PASS_SCORE, scoreAttempt, scoreFrom } from "../scoring/score";
 import type { Attempt, CustomerLang, Lang, LlmProvider, Result, Situation, Turn } from "../types";
@@ -18,6 +19,7 @@ export const FORBIDDEN_TERMS = ["accent", "pronunciation", "grammar", "fluency",
 
 const CallScore = z.object({
   guest_resolved: z.boolean().optional(), // OQ-63
+  attitude: z.array(z.object({ turn_id: z.string(), evidence: z.string(), reason: z.string() })).optional(), // OQ-65
   actions: z.array(z.object({ id: z.string(), done: z.boolean(), turn_id: z.string().nullable(), evidence: z.string().nullable() })),
   banned: z.array(z.object({ id: z.string(), turn_id: z.string(), evidence: z.string() })),
   feedback: z.object({
@@ -74,8 +76,16 @@ export function toResult(out: CallScore, situation: Situation, counted: Turn[], 
 
   if (counted.length === 0) return { actions, banned, score: 0, passed: false };
   const resolved = out.guest_resolved ?? fallbackResolved; // OQ-63
-  const score = scoreFrom(actions.filter((a) => a.done).length, situation.actions.length, banned.length, resolved);
-  return { actions, banned, score, passed: score >= PASS_SCORE, ...(resolved === null ? {} : { resolved }) };
+  // OQ-65: attitude lines from the LLM (evidence must be in the turn), plus the keyword rude check as a safety net.
+  const attitude: NonNullable<Result["attitude"]> = [];
+  for (const a of out.attitude ?? []) {
+    const turn = byId.get(a.turn_id);
+    if (!turn || !hasEvidence(turn, a.evidence) || attitude.some((x) => x.turnId === turn.id)) continue;
+    attitude.push({ turnId: turn.id, line: turn.text, reason: a.reason.trim() || "attitude" });
+  }
+  for (const r of detectRude(counted)) if (!attitude.some((x) => x.turnId === r.turnId)) attitude.push(r);
+  const score = scoreFrom(actions.filter((a) => a.done).length, situation.actions.length, banned.length, resolved, attitude.length);
+  return { actions, banned, score, passed: score >= PASS_SCORE, ...(attitude.length > 0 ? { attitude } : {}), ...(resolved === null ? {} : { resolved }) };
 }
 
 function wordCount(text: string): number {
@@ -91,12 +101,14 @@ export function hasForbiddenTerm(text: string): boolean {
 // cannot be used (an empty slot, over 75 words or a forbidden term): the template feedback is used then.
 export function composeLlmFeedback(result: Result, situation: Situation, lang: Lang, fb: CallScore["feedback"], noCountedTurns: boolean, wording: Wording = "hotel"): string | null {
   if (noCountedTurns) return templateC[lang];
-  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
+  const missExists = result.banned.length > 0 || (result.attitude?.length ?? 0) > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
   let text: string;
   if (missExists) {
     const praise = fb.well_done.trim().replace(/[.!।]+$/, "");
-    const miss = fb.biggest_miss.trim().replace(/[.!।]+$/, "");
-    const line = fb.better_line.trim();
+    // OQ-65: a rude, dismissive or off-topic line is named by quoting it, unless a banned phrase is the miss.
+    const quoted = result.banned.length === 0 && result.attitude && result.attitude.length > 0;
+    const miss = quoted ? attitudeMiss[lang].replace("{quote}", quoteOf(result.attitude![0].line)) : fb.biggest_miss.trim().replace(/[.!।]+$/, "");
+    const line = quoted ? attitudeLine[lang] : fb.better_line.trim();
     if (praise === "" || miss === "" || line === "") return null;
     const pass = result.passed ? passSentence[lang] : failSentence[lang];
     text = fill(templateAFor(wording)[lang], { praise, miss, line, score: result.score, pass });
@@ -114,7 +126,7 @@ export function composeLlmFeedback(result: Result, situation: Situation, lang: L
 // feedback in the interface language is used then, AS-6).
 export function composeCustomerLangFeedback(result: Result, fb: CallScore["feedback"], noCountedTurns: boolean): string | null {
   if (noCountedTurns) return null;
-  const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
+  const missExists = result.banned.length > 0 || (result.attitude?.length ?? 0) > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
   const parts = missExists ? [fb.well_done, fb.biggest_miss, fb.better_line] : [fb.well_done];
   const trimmed = parts.map((p) => p.trim());
   if (trimmed.some((p) => p === "")) return null;
@@ -127,8 +139,9 @@ export function composeCustomerLangFeedback(result: Result, fb: CallScore["feedb
 // null or empty, or when the shown text is not the LLM template A text.
 export function composeLlmFeedbackDeva(result: Result, fb: CallScore["feedback"], wording: Wording = "hotel"): string | null {
   const praise = (fb.well_done_devanagari ?? "").trim().replace(/[.!।]+$/, "");
-  const miss = (fb.biggest_miss_devanagari ?? "").trim().replace(/[.!।]+$/, "");
-  const line = (fb.better_line_devanagari ?? "").trim();
+  const quoted = result.banned.length === 0 && result.attitude && result.attitude.length > 0; // OQ-65, same as the shown text
+  const miss = quoted ? attitudeMiss.hinglishDeva.replace("{quote}", quoteOf(result.attitude![0].line)) : (fb.biggest_miss_devanagari ?? "").trim().replace(/[.!।]+$/, "");
+  const line = quoted ? attitudeLine.hinglishDeva : (fb.better_line_devanagari ?? "").trim();
   if (praise === "" || miss === "" || line === "") return null;
   const pass = result.passed ? passSentence.hinglishDeva : failSentence.hinglishDeva;
   const text = fill(templateAFor(wording).hinglishDeva, { praise, miss, line, score: result.score, pass });
@@ -171,7 +184,7 @@ export async function scoreOnServer(
     }
     const llmText = composeLlmFeedback(result, situation, lang, parsed.data.feedback, noCounted, wording);
     const text = llmText ?? buildFeedback(result, situation, lang, { noCountedTurns: noCounted, wording }).text;
-    const missExists = result.banned.length > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
+    const missExists = result.banned.length > 0 || (result.attitude?.length ?? 0) > 0 || result.actions.some((a) => !a.done) || result.resolved === false;
     const feedbackTts =
       lang === "hinglish" && llmText !== null && !noCounted && missExists ? composeLlmFeedbackDeva(result, parsed.data.feedback, wording) : null;
     return { result, feedbackText: text, feedbackLang: lang, feedbackTts, scoringSource: "llm" };

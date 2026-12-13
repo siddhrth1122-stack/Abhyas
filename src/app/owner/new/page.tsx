@@ -10,6 +10,7 @@ import { MicIndicator } from "@/components/MicIndicator";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { OwnerChecklist } from "@/components/OwnerChecklist";
 import { OwnerPersonaPicker } from "@/components/OwnerPersonaPicker";
+import { Waveform } from "@/components/Waveform";
 import { postJson, withBiz } from "@/lib/client/api";
 import type { Wording } from "@/lib/businessTypes";
 import { useBusiness } from "@/lib/client/business";
@@ -437,28 +438,29 @@ export default function NewSituationPage() {
           e.preventDefault();
           back();
         }}
-        className="flex min-h-12 items-center self-start text-body text-ink underline"
+        className="flex min-h-12 items-center self-start text-body text-primary"
       >
         {t("common.back", lang)}
       </Link>
       {noHindiPhase !== null && noHindiPhase === phase ? <Banner>{t("voice.noHindi", lang)}</Banner> : null}
       <MicIndicator on={micOn} lang={lang} />
-      {status ? <p className="text-body">{status}</p> : null}
+      {status ? <p className="serif text-heading font-semibold">{status}</p> : null}
+      {vs === "listening" ? <Waveform active /> : null}
 
       {phase === "describe" && vs === "listening" ? (
         <>
-          <div className="min-h-24 rounded-2xl border border-rule bg-surface p-4 text-body" aria-live="polite">
+          <div className="min-h-24 border-y border-rule py-4 text-body" aria-live="polite">
             {caption}
           </div>
-          <BigButton label={t("owner.done", lang)} onClick={() => void finishDescribe()} />
+          <BigButton large label={t("owner.done", lang)} onClick={() => void finishDescribe()} />
         </>
       ) : null}
 
       {phase === "confirm" && draft ? (
         <>
           <OwnerChecklist draft={draft} lang={lang} />
-          <BigButton label={t("owner.yes", lang)} onClick={() => void save()} disabled={vs === "thinking"} />
-          <BigButton label={t("owner.speakAgain", lang)} onClick={onSpeakAgain} disabled={!speakingInConfirm} />
+          <BigButton large label={t("owner.yes", lang)} onClick={() => void save()} disabled={vs === "thinking"} />
+          <BigButton secondary label={t("owner.speakAgain", lang)} onClick={onSpeakAgain} disabled={!speakingInConfirm} />
         </>
       ) : null}
 

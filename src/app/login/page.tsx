@@ -120,11 +120,11 @@ function LoginPage() {
           return (
             <>
               <h1 className="serif text-title">{t("trial.button", lang)}</h1>
-              <p className="text-body">{t("trial.pick", lang)}</p>
+              <p className="text-body text-ink-2">{t("trial.pick", lang)}</p>
               <div className="rule-list">
-              {SHIPPED_TYPES.map((ty) => (
-                <BigButton row key={ty} label={TYPE_LABELS[ty][lang]} disabled={busy} onClick={() => void startTrial(ty)} />
-              ))}
+                {SHIPPED_TYPES.map((ty) => (
+                  <BigButton row key={ty} label={TYPE_LABELS[ty][lang]} disabled={busy} onClick={() => void startTrial(ty)} />
+                ))}
               </div>
               {busy ? <p className="text-body">{t("trial.creating", lang)}</p> : null}
               {formError ? <p role="alert" className="text-body text-danger">{t(formError, lang)}</p> : null}

@@ -13,12 +13,14 @@ export type DashboardRow = {
 };
 
 export function DashboardTable({ rows, lang }: { rows: DashboardRow[]; lang: Lang }) {
-  const th = "border-b border-ink-3 px-3 py-2 text-left font-semibold";
-  const td = "border-b border-rule px-3 py-2";
+  // Wide screens: a plain table (dark rule under the header, light row rules). Phones: the same rows as ruled list rows.
+  const th = "border-b-2 border-rule-dark px-3 py-2 text-left font-semibold";
+  const td = "border-b border-rule px-3 py-2 max-lg:block max-lg:border-b-0 max-lg:px-0 max-lg:py-0.5";
+  const label = "text-small text-ink-2 lg:hidden";
   return (
     <div className="w-full overflow-x-auto">
-      <table className="min-w-full text-body" data-testid="dashboard-table">
-        <thead>
+      <table className="min-w-full text-body max-lg:block" data-testid="dashboard-table">
+        <thead className="max-lg:sr-only">
           <tr>
             <th className={th}>{t("dash.staff", lang)}</th>
             <th className={th}>{t("dash.situation", lang)}</th>
@@ -27,14 +29,23 @@ export function DashboardTable({ rows, lang }: { rows: DashboardRow[]; lang: Lan
             <th className={th}>{t("dash.attempts", lang)}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-lg:block max-lg:border-t-2 max-lg:border-rule-dark">
           {rows.map((r) => (
-            <tr key={`${r.staffId}-${r.situationId}`}>
-              <td className={td}>{r.staffName}</td>
-              <td className={td}>{r.situationTitle[lang]}</td>
-              <td className={td}>{r.bestScore}</td>
-              <td className={td}>{t(r.passed ? "common.yes" : "common.no", lang)}</td>
-              <td className={td}>{r.attempts}</td>
+            <tr key={`${r.staffId}-${r.situationId}`} className="max-lg:grid max-lg:grid-cols-3 max-lg:gap-x-3 max-lg:border-b max-lg:border-rule max-lg:py-3">
+              <td className={`${td} max-lg:col-span-3 max-lg:font-semibold`}>{r.staffName}</td>
+              <td className={`${td} max-lg:col-span-3 max-lg:text-ink-2`}>{r.situationTitle[lang]}</td>
+              <td className={td}>
+                <span className={label}>{t("dash.best", lang)} </span>
+                {r.bestScore}
+              </td>
+              <td className={td}>
+                <span className={label}>{t("dash.passed", lang)} </span>
+                {t(r.passed ? "common.yes" : "common.no", lang)}
+              </td>
+              <td className={td}>
+                <span className={label}>{t("dash.attempts", lang)} </span>
+                {r.attempts}
+              </td>
             </tr>
           ))}
         </tbody>

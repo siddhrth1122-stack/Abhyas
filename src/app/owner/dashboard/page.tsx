@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { BigButton } from "@/components/BigButton";
 import { DashboardFilters, type DashboardFilterValues } from "@/components/DashboardFilters";
 import { DashboardTable, type DashboardRow } from "@/components/DashboardTable";
 import { FullScreenNotice } from "@/components/FullScreenNotice";
@@ -96,9 +97,7 @@ export default function DashboardPage() {
         <p className="text-body">{t(Object.values(filters).every((v) => v === "") ? "dash.empty" : "dash.noMatch", lang)}</p>
       ) : null}
       {load.status === "ok" && load.rows.length > 0 ? <DashboardTable rows={load.rows} lang={lang} /> : null}
-      <button type="button" className="min-h-12 rounded-lg bg-primary px-4 py-3 text-body font-semibold text-white hover:bg-primary-dark" onClick={exportCsv}>
-        {t("dash.export", lang)}
-      </button>
+      <BigButton secondary label={t("dash.export", lang)} onClick={exportCsv} />
       {exportError ? (
         <p role="alert" className="text-body text-danger">
           {t("dash.exportNeedsDates", lang)}

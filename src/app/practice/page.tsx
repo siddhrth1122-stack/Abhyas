@@ -448,8 +448,9 @@ function Briefing({ header, lang, wording, situation, persona, customerLanguages
           <span className="text-ink-2">{t("briefing.headphonesHint", lang, {}, wording)}</span>
         </span>
       </label>
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-4 border-t-2 border-rule-dark pt-3">
         <MicIndicator on={voice.micOn} lang={lang} />
+        <Waveform active={voice.vs === "speaking"} tone="guest" bars={8} />
         {status ? <span className="text-body" data-testid="status">{t(status, lang)}</span> : null}
       </div>
       <BigButton label={t("briefing.start", lang)} onClick={go} disabled={blocked !== null} />

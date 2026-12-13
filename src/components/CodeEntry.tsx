@@ -56,7 +56,7 @@ export function CodeEntry({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5 py-2">
       <h1 className="serif text-title">{t("otp.title", lang)}</h1>
       {shownCode ? <Banner>{t("otp.demoCode", lang, { code: shownCode })}</Banner> : null}
       {info ? <p className="text-body">{t(info, lang)}</p> : null}

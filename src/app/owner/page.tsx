@@ -51,6 +51,8 @@ export default function OwnerPage() {
 
   const business = me.status === "ok" ? me.me.business : null;
   const demo = business?.isDemo === true;
+  const usage = me.status === "ok" ? me.me.usage : null;
+  const usagePct = usage && usage.included > 0 ? Math.min(100, Math.round((usage.used / usage.included) * 100)) : null;
 
   // `owner.new`: disabled while the config loads (PM-16) and when it failed (U-1).
   const ownerFlow = cfg.status === "ok" ? cfg.config.features.ownerFlow : false;
@@ -95,46 +97,55 @@ export default function OwnerPage() {
         <LanguageSwitch value={lang} />
       </div>
       {business ? (
-        <div className="flex flex-col gap-2 rounded-2xl border border-rule bg-surface p-4 lg:col-span-2">
+        <div className="flex flex-col gap-2 lg:col-span-2">
+          <p className="text-caption text-ink-3">{t("owner.title", lang)}</p>
           <h1 className="serif text-title">{business.name}</h1>
           <p className="text-body text-ink-2">
             {business.type === "custom" && business.customTypeName ? business.customTypeName : TYPE_LABELS[business.type][lang]}
           </p>
+          {usagePct !== null ? (
+            <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-rule">
+              <div className={`h-full rounded-full ${usagePct >= 100 ? "bg-danger" : usagePct >= 80 ? "bg-warn" : "bg-primary"}`} style={{ width: `${usagePct}%` }} />
+            </div>
+          ) : null}
           <UsageLine lang={lang} usage={me.status === "ok" ? me.me.usage : null} />
         </div>
       ) : (
         <h1 className="serif text-title lg:col-span-2">{t("owner.title", lang)}</h1>
       )}
-      <h2 className="text-heading font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
+      <h2 className="serif text-heading font-semibold lg:col-span-2">{t("owner.situations", lang)}</h2>
       {load.status === "loading" || (load.status === "ok" && me.status === "loading") ? <p className="text-body lg:col-start-1">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" && me.status === "ok" ? (
-        <ul className="flex flex-col gap-2 lg:col-start-1">
+        <ul className="rule-list lg:col-start-1">
           {load.situations.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl border border-rule bg-surface p-4 text-body">
+            <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 border-b border-rule py-3 text-body">
               <span>{s.title[lang]}</span>
               <span className="shrink-0 text-ink-2">{t("owner.personaCount", lang, { n: s.personas.length }, wordingFor(me.me.business.type))}</span>
             </li>
           ))}
         </ul>
       ) : null}
-      <div className="contents lg:flex lg:flex-col lg:gap-4">
+      <div className="flex flex-col gap-4">
         <BigButton
+          large
           label={t("owner.new", lang)}
           onClick={onNew}
           disabled={cfg.status !== "ok"}
           badge={showBadge ? <KeyNotSetBadge /> : null}
         />
         {showKeyNotSet && cfg.status === "ok" && !ownerFlow ? <p className="text-body">{t("owner.keyNotSetBody", lang)}</p> : null}
-        {business && !demo ? (
-          <>
-            <BigButton label={t("owner.staffMode", lang)} subtitle={t("owner.staffModeSub", lang)} onClick={() => void enterStaffMode()} />
-            {staffModeFailed ? <p role="alert" className="text-body text-danger">{t("error.generic", lang)}</p> : null}
-            <NavLink href="/owner/staff" row>{t("owner.staffLink", lang)}</NavLink>
-          </>
-        ) : null}
-        <NavLink href="/owner/dashboard" row>{t("owner.dashboard", lang)}</NavLink>
-        <NavLink href="/progress" row>{t("progress.title", lang)}</NavLink>
-        {business && !demo ? <NavLink href="/owner/settings" row>{t("owner.settings", lang)}</NavLink> : null}
+        <div className="rule-list">
+          {business && !demo ? (
+            <>
+              <BigButton row label={t("owner.staffMode", lang)} subtitle={t("owner.staffModeSub", lang)} onClick={() => void enterStaffMode()} />
+              {staffModeFailed ? <p role="alert" className="border-b border-rule py-3 text-body text-danger">{t("error.generic", lang)}</p> : null}
+              <NavLink href="/owner/staff" row>{t("owner.staffLink", lang)}</NavLink>
+            </>
+          ) : null}
+          <NavLink href="/owner/dashboard" row>{t("owner.dashboard", lang)}</NavLink>
+          <NavLink href="/progress" row>{t("progress.title", lang)}</NavLink>
+          {business && !demo ? <NavLink href="/owner/settings" row>{t("owner.settings", lang)}</NavLink> : null}
+        </div>
         <InstallAppLink />
       </div>
       {load.status === "error" ? (

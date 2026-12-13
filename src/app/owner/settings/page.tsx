@@ -129,8 +129,8 @@ export default function SettingsPage() {
             {business?.isTrial ? <Banner>{t("settings.trialNote", lang)}</Banner> : null}
             {business?.isTrial ? null : (
               <>
-            <section className="flex flex-col gap-4 rounded-2xl border border-rule bg-surface p-4">
-            <h2 className="text-heading font-semibold">{t("auth.email", lang)}</h2>
+            <section className="flex flex-col gap-4 border-t-2 border-rule-dark pt-4">
+            <h2 className="serif text-heading font-semibold">{t("auth.email", lang)}</h2>
             {business?.ownerEmail ? <p className="text-body">{t("settings.emailNow", lang, { email: business.ownerEmail })}</p> : null}
             <Field
               id="newEmail"
@@ -146,21 +146,21 @@ export default function SettingsPage() {
             </section>
               </>
             )}
-            <section className="flex flex-col gap-4 rounded-2xl border border-rule bg-surface p-4">
-            <h2 className="text-heading font-semibold">{t("signup.plan", lang)}</h2>
+            <section className="flex flex-col gap-4 border-t-2 border-rule-dark pt-4">
+            <h2 className="serif text-heading font-semibold">{t("signup.plan", lang)}</h2>
             {chosenPlan ? <PlanPicker lang={lang} value={chosenPlan} onChange={setPlan} /> : null}
             <BigButton label={t("settings.planSave", lang)} disabled={busy || chosenPlan === null || chosenPlan === currentPlan} onClick={() => void savePlan()} />
             {planError ? <p role="alert" className="text-body text-danger">{t(planError, lang)}</p> : null}
             </section>
-            <BigButton label={t("auth.logout", lang)} onClick={() => void logout()} />
+            <BigButton secondary label={t("auth.logout", lang)} onClick={() => void logout()} />
             {business?.isTrial ? null : (
               <>
-            <section className="flex flex-col gap-4 rounded-2xl border border-red-200 bg-surface p-4">
-            <h2 className="text-heading font-semibold">{t("settings.deleteTitle", lang)}</h2>
+            <section className="flex flex-col gap-4 border-t-2 border-rule-dark pt-4">
+            <h2 className="serif text-heading font-semibold text-danger">{t("settings.deleteTitle", lang)}</h2>
             {business ? <p className="text-body">{t("settings.deleteBody", lang, { name: business.name })}</p> : null}
             <input
               aria-label={t("settings.deleteTitle", lang)}
-              className="min-h-12 w-full rounded-lg border border-ink-3 px-4 text-body focus:outline-none focus:ring-2 focus:ring-primary"
+              className="min-h-12 w-full rounded-md border border-ink-3 px-4 text-body focus:outline-none focus:ring-2 focus:ring-primary"
               value={confirmName}
               onChange={(e) => setConfirmName(e.target.value)}
               data-testid="delete-confirm"
@@ -169,7 +169,7 @@ export default function SettingsPage() {
               type="button"
               disabled={busy || !business || confirmName !== business.name}
               onClick={() => void deleteBusiness()}
-              className="min-h-12 w-full rounded-lg bg-danger px-4 py-3 text-left text-body font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-12 w-full rounded-full bg-danger px-6 py-2 text-center text-body font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t("settings.deleteButton", lang)}
             </button>

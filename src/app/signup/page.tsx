@@ -154,9 +154,9 @@ export default function SignupPage() {
                   {t("signup.type", lang)}
                 </span>
                 <div className="rule-list">
-                {SHIPPED_TYPES.map((ty) => (
-                  <BigButton row key={ty} label={TYPE_LABELS[ty][lang]} checked={type === ty} onClick={() => setType(ty)} />
-                ))}
+                  {SHIPPED_TYPES.map((ty) => (
+                    <BigButton row key={ty} label={TYPE_LABELS[ty][lang]} checked={type === ty} onClick={() => setType(ty)} />
+                  ))}
                 </div>
                 {errors.type ? <p role="alert" className="text-body text-danger">{t(errors.type, lang)}</p> : null}
               </div>

@@ -79,11 +79,11 @@ function ProgressPage() {
       {load.status === "ok"
         ? load.staff.map((s) => {
             const cert = load.certs[s.staffId];
-            const th = "border-b border-ink-3 px-3 py-2 text-left font-semibold";
+            const th = "border-b border-rule-dark px-3 py-2 text-left text-small font-semibold text-ink-2";
             const td = "border-b border-rule px-3 py-2";
             return (
-              <section key={s.staffId} className="flex flex-col gap-4 rounded-2xl border border-rule bg-surface p-4" data-testid="progress-staff">
-                <h2 className="text-heading font-semibold">{s.name}</h2>
+              <section key={s.staffId} className="flex flex-col gap-4 border-t-2 border-rule-dark pt-4" data-testid="progress-staff">
+                <h2 className="serif text-heading font-semibold">{s.name}</h2>
                 {s.rows.length === 0 ? (
                   <p className="text-body">{t("dash.empty", lang)}</p>
                 ) : (
@@ -119,7 +119,7 @@ function ProgressPage() {
                     {t("cert.view", lang)}
                   </NavLink>
                 ) : (
-                  <p className="text-body">{t("cert.notYet", lang, { done: cert.done, total: cert.total })}</p>
+                  <p className="rounded-xl bg-primary-tint px-4 py-3 text-body text-ink">{t("cert.notYet", lang, { done: cert.done, total: cert.total })}</p>
                 )}
               </section>
             );

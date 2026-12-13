@@ -41,10 +41,10 @@ export function certificateLines(c: CertificateInput, lang: Lang): CertificateLi
 }
 
 const WIDTH = 1600;
-const FONT = "system-ui, 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', sans-serif";
-const INK = "#0f172a"; // slate-900
+const FONT = "Newsreader, Georgia, 'Noto Serif Devanagari', 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', serif";
+const INK = "#15191d";
 
-// Draws on a 2D context: white, 8 px slate-900 border, centred text.
+// Draws on a 2D context: white, 8 px ink border, centred text.
 export function drawCertificate(ctx: CanvasRenderingContext2D, c: CertificateInput, lang: Lang, height: number): void {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, WIDTH, height);
@@ -158,10 +158,13 @@ export function CertificateCanvas({ data, lang, onError }: { data: CertificateIn
   const mode = shareMode(typeof navigator === "undefined" ? undefined : (navigator as ShareNavigator), made.file);
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={made.url} alt={t("cert.heading", lang)} className="w-full rounded-lg border border-rule" />
+      <div className="border-[3px] border-ink p-1.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={made.url} alt={t("cert.heading", lang)} className="w-full border border-ink" />
+      </div>
       <BigButton
         label={t(mode === "share" ? "cert.share" : "cert.download", lang)}
+        secondary={mode === "download"}
         onClick={() => void shareOrDownload(made.file, navigator as ShareNavigator, downloadFile, t("cert.heading", lang))}
       />
     </>

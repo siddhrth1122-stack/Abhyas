@@ -53,7 +53,7 @@ function CertificatePage() {
       <NavLink href={buildUrl("/progress", { staff })} back>{t("common.back", lang)}</NavLink>
       {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
       {load.status === "ok" && !load.data.earned ? (
-        <p className="text-body">{t("cert.notYet", lang, { done: load.data.done, total: load.data.total })}</p>
+        <p className="rounded-xl bg-primary-tint px-4 py-3 text-body text-ink">{t("cert.notYet", lang, { done: load.data.done, total: load.data.total })}</p>
       ) : null}
       {load.status === "ok" && load.data.earned && load.data.dateEarned !== null ? (
         <CertificateCanvas data={{ ...load.data, dateEarned: load.data.dateEarned }} lang={lang} onError={onDrawError} />

@@ -20,9 +20,9 @@ export function StaffLastPractice({ staff, lang }: { staff: DashboardStaff[]; la
   return (
     <section className="flex flex-col gap-2">
       <h2 className="serif text-heading font-semibold">{t("dash.staffTitle", lang)}</h2>
-      <ul className="flex flex-col gap-3" data-testid="staff-last-practice">
+      <ul className="rule-list" data-testid="staff-last-practice">
         {staff.map((s) => (
-          <li key={s.id} className="flex flex-col gap-1">
+          <li key={s.id} className="flex flex-col gap-1 border-b border-rule py-3">
             <span className="text-body">
               <span className="font-semibold">{s.name}</span>{" "}
               {s.lastPracticeAt

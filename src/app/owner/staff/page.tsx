@@ -96,29 +96,36 @@ export default function StaffListPage() {
           {load.status === "loading" ? <p className="text-body">{t("common.loading", lang)}</p> : null}
           {load.status === "ok" && load.staff.length === 0 ? <p className="text-body">{t("staffm.empty", lang)}</p> : null}
           {load.status === "ok" ? (
-            <ul className="flex flex-col gap-2">
+            <ul className="rule-list">
               {load.staff.map((s) => (
-                <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-rule bg-surface p-4 text-body">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="font-semibold">{s.name}</span>
-                    <span className="shrink-0 text-ink-2">{ROLE_LABELS[s.roleKey][lang]}</span>
+                <li key={s.id} className="flex flex-col gap-2 border-b border-rule py-3 text-body">
+                  <div className="flex items-start gap-3">
+                    <span aria-hidden="true" className="serif flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-tint text-heading font-semibold text-primary">
+                      {s.name.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="font-semibold">{s.name}</span>
+                        <span className="shrink-0 text-small text-ink-2">{ROLE_LABELS[s.roleKey][lang]}</span>
+                      </div>
+                      <span className="text-small text-ink-2">+91 {s.phone}</span>
+                      {!s.hasEmail ? <span className="text-small text-ink-2">{t("staffm.noEmail", lang)}</span> : null}
+                    </div>
                   </div>
-                  <span>+91 {s.phone}</span>
-                  {!s.hasEmail ? <span className="text-ink-2">{t("staffm.noEmail", lang)}</span> : null}
                   {confirmId === s.id ? (
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 rounded-xl bg-warn-bg p-4">
                       <p>{t("staffm.removeConfirm", lang, { name: s.name })}</p>
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => void remove(s)} className="min-h-12 rounded-lg bg-primary px-4 text-body font-semibold text-white hover:bg-primary-dark">
+                        <button type="button" onClick={() => void remove(s)} className="min-h-12 rounded-full bg-primary px-6 text-body font-semibold text-white hover:bg-primary-dark">
                           {t("common.yes", lang)}
                         </button>
-                        <button type="button" onClick={() => setConfirmId(null)} className="min-h-12 rounded-lg border-2 border-primary px-4 text-body font-semibold text-primary hover:bg-primary-tint">
+                        <button type="button" onClick={() => setConfirmId(null)} className="min-h-12 rounded-full border-2 border-primary px-6 text-body font-semibold text-primary hover:bg-primary-tint">
                           {t("common.no", lang)}
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <button type="button" onClick={() => setConfirmId(s.id)} className="min-h-12 self-end rounded-lg border-2 border-primary px-4 text-body font-semibold text-primary hover:bg-primary-tint">
+                    <button type="button" onClick={() => setConfirmId(s.id)} className="min-h-12 self-end px-2 text-body font-semibold text-danger underline">
                       {t("staffm.remove", lang)}
                     </button>
                   )}
@@ -129,7 +136,7 @@ export default function StaffListPage() {
           {load.status === "error" ? (
             <FullScreenNotice notice={{ kind: "error", message: "error.load", onRetry: fetchStaff }} lang={lang} onBack={() => router.push("/owner")} />
           ) : null}
-          <h2 className="text-heading font-semibold">{t("staffm.addTitle", lang)}</h2>
+          <h2 className="serif border-t-2 border-rule-dark pt-4 text-heading font-semibold">{t("staffm.addTitle", lang)}</h2>
           <Field
             id="staffName"
             label={t("staffm.name", lang)}

@@ -14,3 +14,6 @@ playwright-report/
 *.keystore
 *.jks
 *.keystore-password.txt
+
+# TypeScript build cache
+*.tsbuildinfo

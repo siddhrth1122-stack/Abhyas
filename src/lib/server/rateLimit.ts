@@ -12,7 +12,11 @@ const BUSINESS_PAID_LIMIT = 120;
 const OTP_WINDOW_SEC = 3600;
 const OTP_IP_LIMIT = 60; // spec OQ-54 (was 10)
 const DEMO_WINDOW_SEC = 86_400; // spec OQ-52
-const DEMO_IP_MINUTES = 30;
+// OQ-66: `DEMO_IP_MINUTES` raises the per-network cap for a venue where many people share one network (default 30).
+export function demoIpMinutes(): number {
+  const v = Number.parseInt(process.env.DEMO_IP_MINUTES ?? "", 10);
+  return Number.isFinite(v) && v >= 1 && v <= 100_000 ? v : 30;
+}
 
 function paidBuckets(kind: PaidKind, ip: string, businessId: string): Bucket[] {
   return [
@@ -51,7 +55,7 @@ export async function recordOtpIp(ip: string, now: Date): Promise<void> {
 
 // Spec OQ-52: per-IP cap on demo minutes, bucket `ip:<ip>:demomin`, one hit per metered minute, 30 per 86400 s.
 function demoBucket(ip: string): Bucket {
-  return { bucket: `ip:${ip}:demomin`, windowSec: DEMO_WINDOW_SEC, limit: DEMO_IP_MINUTES };
+  return { bucket: `ip:${ip}:demomin`, windowSec: DEMO_WINDOW_SEC, limit: demoIpMinutes() };
 }
 
 // POST /api/calls/start in a demo business: true when the IP has used fewer than 30 demo minutes. Records nothing.

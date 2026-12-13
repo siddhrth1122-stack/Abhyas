@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../lib/copy"; // relative so tests can import this file
+import { setRecorderFallback } from "../lib/voice/support";
 
 // The fields of GET /api/config (spec 2.9) that the screens use.
 export type ClientConfig = {
@@ -24,7 +25,10 @@ export function useConfig(): ConfigState & { retry: () => void } {
     let live = true;
     fetch("/api/config")
       .then((res) => (res.ok ? (res.json() as Promise<ClientConfig>) : Promise.reject(new Error("config"))))
-      .then((config) => live && setState({ status: "ok", config }))
+      .then((config) => {
+        setRecorderFallback(config.features?.premiumStt === true); // spec OQ-67: browser recognition is optional with Sarvam STT
+        if (live) setState({ status: "ok", config });
+      })
       .catch(() => live && setState({ status: "error", config: null }));
     return () => {
       live = false;

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson, withBiz } from "../client/api";
 import { logEvent } from "../client/log";
 import type { CustomerLang, Lang, Persona, Situation, Turn, TtsRole } from "../types";
+import { acquireMic, releaseMic } from "../voice/mic";
+import { premiumTranscript } from "../voice/premiumStt";
 import { createRecognizer, type Recognizer, type RecognizerLang } from "../voice/recognizer";
 import { cancel as cancelSpeech, customerSpeechCode, speak } from "../voice/synth";
 import {
@@ -82,34 +84,7 @@ export async function keyedReply(
 // also recorded with MediaRecorder and posted to POST /api/stt at turn end. A transcript within the 9 s client
 // abort (4.4; the server times out at 8 s and logs `provider_fallback`) replaces the browser transcript for
 // that turn. Any failure, or MediaRecorder not starting, keeps the browser transcript.
-export const STT_CLIENT_TIMEOUT_MS = 9000;
-const STT_SOURCES: readonly PremiumTranscript["source"][] = ["wispr", "sarvam", "elevenlabs", "openai"];
-
-export async function premiumTranscript(
-  audio: Blob,
-  lang: RecognizerLang | `${CustomerLang}-IN`, // WP-O: a customer language sends its Sarvam code
-  fetchImpl: typeof fetch = fetch,
-): Promise<PremiumTranscript | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), STT_CLIENT_TIMEOUT_MS);
-  try {
-    const form = new FormData();
-    form.append("audio", audio, audio.type.includes("ogg") ? "turn.ogg" : audio.type.includes("mp4") ? "turn.m4a" : "turn.webm");
-    form.append("lang", lang);
-    const res = await fetchImpl(withBiz("/api/stt"), { method: "POST", body: form, signal: ctrl.signal });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { text?: unknown; confidence?: unknown; source?: unknown };
-    // An empty premium transcript does not replace the browser one.
-    if (typeof body.text !== "string" || body.text.trim() === "") return null;
-    if (!STT_SOURCES.includes(body.source as PremiumTranscript["source"])) return null;
-    const confidence = typeof body.confidence === "number" ? body.confidence : null;
-    return { text: body.text.trim(), confidence, source: body.source as PremiumTranscript["source"] };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+export { premiumTranscript, STT_CLIENT_TIMEOUT_MS } from "../voice/premiumStt";
 
 // The call state with the premium transcript in place of the browser text of staff turn `turnId`, so the
 // keyed reply request sends it.
@@ -136,8 +111,8 @@ class TurnRecorder {
   async open() {
     try {
       if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (this.closed) stream.getTracks().forEach((t) => t.stop());
+      const stream = await acquireMic(); // shared with the recorder-based recogniser (spec OQ-67)
+      if (this.closed) releaseMic();
       else this.stream = stream;
     } catch {
       this.stream = null;
@@ -201,7 +176,7 @@ class TurnRecorder {
   close() {
     this.closed = true;
     this.discard();
-    this.stream?.getTracks().forEach((t) => t.stop());
+    if (this.stream) releaseMic();
     this.stream = null;
   }
 }
@@ -354,7 +329,7 @@ export function useCall(opts: {
         if (e.kind === "mic") dispatch({ type: "MIC_DENIED", now: e.t });
         else if (e.kind !== "ignore") dispatch({ type: "FATAL_ERROR", now: e.t, kind: e.kind });
       },
-    });
+    }, { fallbackMode: "ptt" }); // OQ-67
     if (optsRef.current.premiumStt) {
       const rec = new TurnRecorder();
       recorder.current = rec;

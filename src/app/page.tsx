@@ -12,7 +12,7 @@ import { callApi, type Me } from "@/lib/client/authApi";
 import { t } from "@/lib/copy";
 import { useLang } from "@/lib/lang";
 import type { BusinessType } from "@/lib/types";
-import { missingVoiceSupport, type Missing } from "@/lib/voice/support";
+import { loadRecorderFallback, missingVoiceSupport, type Missing } from "@/lib/voice/support";
 
 type DemoBusiness = { id: string; name: string; city: string; type: BusinessType; customTypeName: string | null };
 type Load = { status: "loading" } | { status: "error" } | { status: "ok"; businesses: DemoBusiness[] };
@@ -28,7 +28,10 @@ function Start() {
   const [demoView, setDemoView] = useState(false);
 
   // Checked after mount so the server render and the first client render match.
-  useEffect(() => setMissing(missingVoiceSupport()), []);
+  useEffect(() => {
+    setMissing(missingVoiceSupport());
+    void loadRecorderFallback().then(() => setMissing(missingVoiceSupport())); // OQ-67
+  }, []);
   // O6 sends `/?deleted=1` after the business was deleted.
   useEffect(() => setDeleted(new URLSearchParams(window.location.search).get("deleted") === "1"), []);
   // Spec OQ-58: `/?demo=1` is the demo view (business list); `/` is the main view. Read from the URL on every navigation.
@@ -52,9 +55,12 @@ function Start() {
 
   const fetchDemos = useCallback(() => {
     setLoad({ status: "loading" });
-    void callApi<{ businesses: DemoBusiness[] }>("GET", "/api/demo-businesses").then((r) =>
-      setLoad(r.ok && r.data ? { status: "ok", businesses: r.data.businesses } : { status: "error" }),
-    );
+    // OQ-66: a cold start can take many seconds, so a longer wait and one automatic retry before the error shows.
+    void (async () => {
+      let r = await callApi<{ businesses: DemoBusiness[] }>("GET", "/api/demo-businesses", undefined, 25000);
+      if (!r.ok || !r.data) r = await callApi<{ businesses: DemoBusiness[] }>("GET", "/api/demo-businesses", undefined, 25000);
+      setLoad(r.ok && r.data ? { status: "ok", businesses: r.data.businesses } : { status: "error" });
+    })();
   }, []);
   useEffect(fetchDemos, [fetchDemos]);
 

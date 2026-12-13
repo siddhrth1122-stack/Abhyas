@@ -1,5 +1,7 @@
 import { logEvent } from "../client/log";
+import { makeRecorderRecognition, type RecorderMode } from "./recorderRecognition";
 import { installSimFeed } from "./simFeed";
+import { recorderFallbackActive } from "./support";
 
 // Sim speech feed selection (4.15): only in builds made with NEXT_PUBLIC_SIM_SPEECH=1.
 if (process.env.NEXT_PUBLIC_SIM_SPEECH === "1" && typeof window !== "undefined") installSimFeed();
@@ -61,22 +63,28 @@ export function classifyRecognizerError(code: string): RecognizerErrorKind {
   return "generic";
 }
 
-function getCtor(): SRCtor | null {
+// Spec OQ-67: with premium STT active and no browser recogniser, the recorder-based stand-in is used.
+function getCtor(mode: RecorderMode): SRCtor | null {
   const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? (recorderFallbackActive() ? (makeRecorderRecognition(mode) as unknown as SRCtor) : null);
 }
 
 const nowMs = () => performance.now();
 
-export function createRecognizer(h: RecognizerHandlers, opts: { now?: () => number; ctor?: SRCtor } = {}): Recognizer {
+// `fallbackMode` (OQ-67): "ptt" for calls (the call's own recording gives the text), "segments" for listening screens.
+export function createRecognizer(h: RecognizerHandlers, opts: { now?: () => number; ctor?: SRCtor; fallbackMode?: RecorderMode } = {}): Recognizer {
   const now = opts.now ?? nowMs;
-  const Ctor = opts.ctor ?? getCtor();
+  const fallbackMode = opts.fallbackMode ?? "segments";
+  const Ctor = opts.ctor ?? getCtor(fallbackMode);
   if (!Ctor) throw new Error("SpeechRecognition is not supported");
 
-  const rec = new Ctor();
+  let rec = new Ctor();
   rec.continuous = true;
   rec.interimResults = true;
   rec.maxAlternatives = 1;
+  const w = (typeof window === "undefined" ? {} : window) as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+  let usingFallback = opts.ctor === undefined && !(w.SpeechRecognition ?? w.webkitSpeechRecognition); // OQ-67
+  let lastLang = "hi-IN";
 
   let wanted = false;
   let active = false; // a session is running (between start() and onend)
@@ -95,69 +103,86 @@ export function createRecognizer(h: RecognizerHandlers, opts: { now?: () => numb
     }
   };
 
-  rec.onstart = () => {
-    active = true;
-    ignoreUntilStart = false;
-    h.onRunning?.(true, now());
-  };
+  const wire = (r: SR) => {
+    r.onstart = () => {
+      active = true;
+      ignoreUntilStart = false;
+      h.onRunning?.(true, now());
+    };
 
-  rec.onresult = (e) => {
-    if (ignoreUntilStart) return;
-    const finals: string[] = [];
-    const conf: number[] = [];
-    const interim: string[] = [];
-    let lastFinal = false;
-    for (let i = 0; i < e.results.length; i++) {
-      const r = e.results[i];
-      const alt = r[0];
-      if (!alt) continue;
-      const text = alt.transcript.trim();
-      lastFinal = r.isFinal;
-      if (r.isFinal) {
-        if (text) finals.push(text);
-        if (alt.confidence > 0) conf.push(alt.confidence);
-      } else if (text) {
-        interim.push(text);
+    r.onresult = (e) => {
+      if (ignoreUntilStart) return;
+      const finals: string[] = [];
+      const conf: number[] = [];
+      const interim: string[] = [];
+      let lastFinal = false;
+      for (let i = 0; i < e.results.length; i++) {
+        const r = e.results[i];
+        const alt = r[0];
+        if (!alt) continue;
+        const text = alt.transcript.trim();
+        lastFinal = r.isFinal;
+        if (r.isFinal) {
+          if (text) finals.push(text);
+          if (alt.confidence > 0) conf.push(alt.confidence);
+        } else if (text) {
+          interim.push(text);
+        }
       }
-    }
-    sessionFinals = finals;
-    sessionConf = conf;
-    const allConf = [...committedConf, ...sessionConf];
-    h.onResult?.({
-      text: [...committedFinals, ...sessionFinals, ...interim].join(" "),
-      isFinal: lastFinal,
-      confidence: allConf.length > 0 ? allConf.reduce((a, b) => a + b, 0) / allConf.length : null,
-      t: now(),
-    });
-  };
+      sessionFinals = finals;
+      sessionConf = conf;
+      const allConf = [...committedConf, ...sessionConf];
+      h.onResult?.({
+        text: [...committedFinals, ...sessionFinals, ...interim].join(" "),
+        isFinal: lastFinal,
+        confidence: allConf.length > 0 ? allConf.reduce((a, b) => a + b, 0) / allConf.length : null,
+        t: now(),
+      });
+    };
 
-  rec.onspeechstart = () => {
-    if (!ignoreUntilStart) h.onSpeechStart?.(now());
-  };
-  rec.onspeechend = () => {
-    if (!ignoreUntilStart) h.onSpeechEnd?.(now());
-  };
+    r.onspeechstart = () => {
+      if (!ignoreUntilStart) h.onSpeechStart?.(now());
+    };
+    r.onspeechend = () => {
+      if (!ignoreUntilStart) h.onSpeechEnd?.(now());
+    };
 
-  rec.onerror = (e) => {
-    const code = e.error;
-    const kind = classifyRecognizerError(code);
-    logEvent("recognizer_error", { errorCode: code });
-    if (kind === "mic") logEvent("mic_denied", { errorCode: code });
-    if (kind !== "ignore") wanted = false;
-    h.onError?.({ code, kind, t: now() });
-  };
+    r.onerror = (e) => {
+      const code = e.error;
+      // OQ-67: iPhone Safari raises service-not-allowed when Siri and Dictation are off. With premium STT active, switch
+      // to the recorder-based stand-in instead of showing the microphone error.
+      if (code === "service-not-allowed" && !usingFallback && recorderFallbackActive()) {
+        logEvent("recognizer_fallback", { errorCode: code });
+        usingFallback = true;
+        active = false;
+        ignoreUntilStart = false;
+        rec = new (makeRecorderRecognition(fallbackMode) as unknown as SRCtor)();
+        rec.lang = lastLang;
+        wire(rec);
+        if (wanted) tryStart();
+        return;
+      }
+      const kind = classifyRecognizerError(code);
+      logEvent("recognizer_error", { errorCode: code });
+      if (kind === "mic") logEvent("mic_denied", { errorCode: code });
+      if (kind !== "ignore") wanted = false;
+      h.onError?.({ code, kind, t: now() });
+    };
 
-  rec.onend = () => {
-    active = false;
-    if (!ignoreUntilStart) {
-      committedFinals = [...committedFinals, ...sessionFinals];
-      committedConf = [...committedConf, ...sessionConf];
-    }
-    sessionFinals = [];
-    sessionConf = [];
-    h.onRunning?.(false, now());
-    if (wanted) tryStart();
+    r.onend = () => {
+      active = false;
+      if (!ignoreUntilStart) {
+        committedFinals = [...committedFinals, ...sessionFinals];
+        committedConf = [...committedConf, ...sessionConf];
+      }
+      sessionFinals = [];
+      sessionConf = [];
+      h.onRunning?.(false, now());
+      if (wanted) tryStart();
+    };
+
   };
+  wire(rec);
 
   return {
     start(lang, startOpts = {}) {
@@ -173,6 +198,7 @@ export function createRecognizer(h: RecognizerHandlers, opts: { now?: () => numb
       sessionFinals = [];
       sessionConf = [];
       rec.lang = lang;
+      lastLang = lang;
       if (active) {
         // A session is still running: drop it; onend starts the new one.
         ignoreUntilStart = true;

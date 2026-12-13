@@ -238,6 +238,9 @@ export async function insertDemoContent(sql: Sql, demo: DemoBusiness, at: Date):
 // For every shipped demo business that does not exist: insert it with its content. Existing rows are never touched
 // (R2-5.2, AC-1, AC-2). One transaction with an advisory lock, so parallel starts cannot seed twice.
 export async function seedDemoIfMissing(sql: Sql, at: Date = now()): Promise<string[]> {
+  // OQ-66: when every shipped demo business is already there, skip the transaction and the advisory lock.
+  const present = new Set((await sql.query<{ id: string }>("select id from businesses where is_demo")).map((r) => r.id));
+  if (shippedDemoBusinesses().every((d) => present.has(d.id))) return [];
   const seeded = await sql.tx(async (tx) => {
     await tx.query("select pg_advisory_xact_lock($1)", [SEED_LOCK_KEY]);
     const rows = await tx.query<{ id: string }>("select id from businesses where is_demo");

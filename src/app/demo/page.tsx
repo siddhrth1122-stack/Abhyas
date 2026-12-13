@@ -9,7 +9,7 @@ import { PageShell } from "@/components/PageShell";
 import { wordingFor, type Wording } from "@/lib/businessTypes";
 import { callApi, pageUrl, type Me } from "@/lib/client/authApi";
 import { t } from "@/lib/copy";
-import { missingVoiceSupport, type Missing } from "@/lib/voice/support";
+import { loadRecorderFallback, missingVoiceSupport, type Missing } from "@/lib/voice/support";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ok"; name: string; city: string | null; wording: Wording };
 
@@ -20,7 +20,10 @@ function DemoStart() {
   const [missing, setMissing] = useState<Missing[]>([]);
   const [showN1, setShowN1] = useState(false);
 
-  useEffect(() => setMissing(missingVoiceSupport()), []);
+  useEffect(() => {
+    setMissing(missingVoiceSupport());
+    void loadRecorderFallback().then(() => setMissing(missingVoiceSupport())); // OQ-67
+  }, []);
 
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).get("biz")) {

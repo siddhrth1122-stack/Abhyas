@@ -32,7 +32,7 @@ import { countedTurns, scoreAttempt } from "@/lib/scoring/score";
 import type { CustomerLang, Difficulty, Lang, Line, Persona, Result, Situation, Usage } from "@/lib/types";
 import { usageBlockedText } from "@/lib/usageText";
 import { checkMicPermission, createRecognizer, type Recognizer, type RecognizerLang } from "@/lib/voice/recognizer";
-import { missingVoiceSupport, isSecure } from "@/lib/voice/support";
+import { missingVoiceSupport, isSecure, setRecorderFallback } from "@/lib/voice/support";
 import { cancel as cancelSpeech, customerSpeechCode, onNoHindiVoice, setPremiumTts, speak, unlockAudio, type SpeechLang, type SynthRole } from "@/lib/voice/synth";
 
 // /practice: S5 briefing, S6 call and S7 result as phases of one client page (spec 3.2, 3.3, design S5 to S7).
@@ -214,6 +214,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
           return;
         }
         setPremiumTts(config.features.premiumTts ? (config.tts.provider as "sarvam" | "elevenlabs") : null); // T16
+        setRecorderFallback(config.features.premiumStt); // OQ-67
         setLoad({ status: "ok", situation: situBody.situation, persona, config, staff: who.staff });
       })
       .catch((e) => setLoad({ status: e === 404 ? "invalid" : "error" }));

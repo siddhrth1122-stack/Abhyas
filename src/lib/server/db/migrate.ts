@@ -11,7 +11,20 @@ export const SCHEMA_LOCK_KEY = 7_465_782_361;
 
 const done = new WeakMap<Sql, Promise<void>>();
 
+// OQ-66: one plain query tells whether every migration is already recorded, so a cold start on an up-to-date database
+// skips the transaction, the advisory lock and the create-table round trips.
+async function upToDate(sql: Sql): Promise<boolean> {
+  try {
+    const rows = await sql.query<{ version: string }>("select version from schema_migrations");
+    const have = new Set(rows.map((r) => r.version));
+    return migrations.every((m) => have.has(m.version));
+  } catch {
+    return false; // the table does not exist yet: run the migrations
+  }
+}
+
 async function migrate(sql: Sql): Promise<void> {
+  if (await upToDate(sql)) return;
   const applied = await sql.tx(async (tx) => {
     await tx.query("select pg_advisory_xact_lock($1)", [SCHEMA_LOCK_KEY]);
     await tx.exec("create table if not exists schema_migrations (version text primary key, applied_at timestamptz not null)");

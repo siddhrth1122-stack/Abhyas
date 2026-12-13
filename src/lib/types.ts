@@ -6,7 +6,7 @@ export type Difficulty = "easy" | "medium" | "hard";
 // A string available in all three UI languages, plus Devanagari for Hinglish TTS
 export type Text3 = { hi: string; hinglish: string; hinglishDeva: string; en: string };
 
-export type Line = { roman: string; deva: string | null }; // guest line: captions use roman, hi-IN TTS uses deva
+export type Line = { roman: string; deva: string | null; en?: string }; // guest line: captions use roman, hi-IN TTS uses deva
 
 export type KeywordSet = { roman: string[]; deva: string[] };
 
@@ -73,6 +73,7 @@ export type Turn = {
   speaker: "staff" | "guest";
   text: string; // staff: as heard; guest: roman
   textDeva: string | null; // guest only
+  textEn?: string; // guest only: English translation of a customer-language line (OQ-71); shown on screen, not stored
   status: "ok" | "unclear" | "interrupted" | "cut";
   // staff: ok | unclear | interrupted ; guest: ok | cut (staff tapped bubble)
   kind:

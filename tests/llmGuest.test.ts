@@ -229,6 +229,28 @@ function lastGuest(s: CallState): Turn {
   return s.turns.filter((t) => t.speaker === "guest").at(-1)!;
 }
 
+describe("OQ-71 English translation of a customer-language reply", () => {
+  it("is returned for a customer language and left out otherwise", async () => {
+    keyed();
+    const reply = { reply_roman: "ಎರಡು ಗಂಟೆಗೆ? ತುಂಬಾ ತಡ.", reply_devanagari: null, reply_english: "At two? That is very late.", kind: "pushback" };
+    vi.stubGlobal("fetch", vi.fn(async () => openAiOk(reply)));
+    const kn = await (await post({ ...body(), customerLang: "kn" })).json();
+    expect(kn).toMatchObject({ text: "ಎರಡು ಗಂಟೆಗೆ? ತುಂಬಾ ತಡ.", english: "At two? That is very late." });
+    const plain = await (await post(body())).json();
+    expect(plain).not.toHaveProperty("english");
+  });
+
+  it("reaches the guest turn as textEn, and the prompt asks for it", async () => {
+    const { state, req, now } = toThinking(persona("p-gupta"));
+    const post = vi.fn(async () => ({ text: "ಎರಡು ಗಂಟೆಗೆ?", deva: null, english: "At two?", kind: "pushback", source: "llm" })) as never;
+    const ev = await keyedReply(state, req.turnId, req.interrupted, "hinglish", post, "kn");
+    const r = step(state, { ...ev, now: now + 500 } as CallEvent);
+    expect(lastGuest(r.state)).toMatchObject({ text: "ಎರಡು ಗಂಟೆಗೆ?", textEn: "At two?" });
+    const p = buildGuestPrompt({ hotel: { id: "h", name: "Hotel Kesar", city: "Jaipur" }, situation, persona: persona("p-gupta"), turns: [], state: { pushbacksDone: 0, escalationsUsed: 0, insistsUsed: 0 }, interrupted: false, customerLang: "kn" });
+    expect(p.system).toContain("reply_english");
+  });
+});
+
 describe("useCall keyed reply", () => {
   it("AC-43 (mock): an LLM reply is spoken and saved with replySource llm", async () => {
     const { state, req, now } = toThinking(persona("p-gupta"));

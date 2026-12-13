@@ -14,11 +14,12 @@ export const MAX_REPLY_WORDS = 25; // reply_roman must have fewer than 25 words
 const GuestReplyOut = z.object({
   reply_roman: z.string().min(1),
   reply_devanagari: z.string().nullable(),
+  reply_english: z.string().nullable().optional(), // OQ-71: English translation for a customer-language call
   kind: z.enum(["pushback", "escalate", "insist", "accept", "unhappy_close", "other"]),
 });
 
 export type GuestReplyKind = z.infer<typeof GuestReplyOut>["kind"];
-export type GuestReplyOk = { text: string; deva: string | null; kind: GuestReplyKind };
+export type GuestReplyOk = { text: string; deva: string | null; english: string | null; kind: GuestReplyKind };
 
 export function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
@@ -40,7 +41,7 @@ export async function llmGuestReply(
     if (out.kind === "accept" && input.state.pushbacksDone < input.persona.pushbacks) {
       throw new ProviderError("guard", "Guest accepted before the required pushbacks.");
     }
-    return { ok: true, reply: { text: out.reply_roman.trim(), deva: input.customerLang ? null : out.reply_devanagari, kind: out.kind } }; // WP-O: no Devanagari field for a customer language
+    return { ok: true, reply: { text: out.reply_roman.trim(), deva: input.customerLang ? null : out.reply_devanagari, english: input.customerLang ? out.reply_english?.trim() || null : null, kind: out.kind } }; // WP-O: no Devanagari field for a customer language
   } catch (err) {
     const reason = fallbackReason(err);
     logProviderFallback("llm_guest", llm.name, reason, Date.now() - started);

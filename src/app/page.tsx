@@ -109,6 +109,7 @@ function Start() {
         <>
           <h1 className="mt-4 serif text-display">{t("app.name", lang)}</h1>
           <p className="text-heading text-ink-2">{t("app.tagline", lang)}</p>
+          <p className="text-body text-ink-2" data-testid="more-languages">{t("start.moreLangs", lang)}</p>
           <div className="rule-list mt-4">
             <BigButton row label={t("start.demoTitle", lang)} subtitle={t("start.demoSub", lang)} onClick={() => router.push("/?demo=1")} />
             <BigButton row label={t("start.login", lang)} subtitle={t("start.loginSub", lang)} onClick={() => router.push("/login")} />

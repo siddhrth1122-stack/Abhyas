@@ -4,6 +4,7 @@ export function CaptionBubble({
   speaker,
   label,
   text,
+  translation,
   interim = false,
   speaking = false,
   onTap,
@@ -13,6 +14,7 @@ export function CaptionBubble({
   speaker: "guest" | "staff";
   label: string;
   text: string;
+  translation?: string; // English translation shown under the line (OQ-71)
   interim?: boolean;
   speaking?: boolean; // this guest line is being spoken: pulsing outline, tappable
   onTap?: () => void;
@@ -24,6 +26,11 @@ export function CaptionBubble({
     <>
       <span className="text-caption font-semibold uppercase tracking-wide text-ink-3">{label}</span>
       <span className={interim ? "italic text-ink-3" : "text-ink"}>{text}</span>
+      {translation ? (
+        <span className="text-ink-2" data-testid="bubble-translation">
+          {translation}
+        </span>
+      ) : null}
     </>
   );
   return (

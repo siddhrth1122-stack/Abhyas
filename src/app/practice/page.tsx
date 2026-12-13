@@ -531,6 +531,7 @@ function CallRun({ header, lang, wording, situation, persona, llmGuest, premiumS
         speaker: "guest",
         label: persona.name,
         text: turn.text,
+        translation: turn.textEn,
         speaking: speakingThis,
         onTap: () => send({ type: "TAP_GUEST_BUBBLE" }),
       });

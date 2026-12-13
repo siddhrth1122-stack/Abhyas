@@ -27,7 +27,7 @@ import {
 export const GUEST_CLIENT_TIMEOUT_MS = 9000;
 
 export type { LlmReplyKind } from "./callMachine";
-type GuestReplyBody = { text: string; deva: string | null; kind: LlmReplyKind; source: "llm" };
+type GuestReplyBody = { text: string; deva: string | null; english?: string | null; kind: LlmReplyKind; source: "llm" };
 type ReplyReadyInput = Omit<Extract<CallEvent, { type: "REPLY_READY" }>, "now">;
 
 // 5.1 user message: the conversation "excluding unclear turns" (unclear staff turns and the guest's unclear lines).
@@ -71,7 +71,7 @@ export async function keyedReply(
     return {
       type: "REPLY_READY",
       turnId,
-      reply: { line: { roman: body.text, deva: body.deva }, kind: "llm", ends: endReason !== null, endReason },
+      reply: { line: { roman: body.text, deva: body.deva, ...(body.english ? { en: body.english } : {}) }, kind: "llm", ends: endReason !== null, endReason },
       replySource: "llm",
       llmKind: body.kind,
     };

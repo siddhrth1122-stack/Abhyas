@@ -143,6 +143,7 @@ export const COPY = {
   "dash.empty": { hinglish: "Abhi koi practice nahi hui.", hi: "अभी कोई अभ्यास नहीं हुआ।", en: "No practice yet." },
   // WP-I: design.md R2-1 (step 1 screens) and R2-3 (plans and minutes). Labels quoted in ACs are fixed English (spec OQ-39).
   "start.demoTitle": { hinglish: "Try a demo", hi: "Try a demo", en: "Try a demo" },
+  "start.moreLangs": { hinglish: "Customer ki bhasha mein bhi practice: Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam, Odia.", hi: "ग्राहक की भाषा में भी अभ्यास: तमिल, तेलुगु, मराठी, बंगाली, कन्नड़, पंजाबी, गुजराती, मलयालम, ओड़िया।", en: "Practise in your customer's language too: Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam, Odia." },
   "start.demoSub": { hinglish: "Bina sign up ke, har business type ka ek demo.", hi: "बिना साइन अप के, हर बिज़नेस प्रकार का एक डेमो।", en: "One demo per business type, no sign-up needed." },
   "start.signup": { hinglish: "Sign up", hi: "Sign up", en: "Sign up" },
   "start.signupSub": { hinglish: "Apna business jodiye", hi: "अपना बिज़नेस जोड़िए", en: "Add your business" },

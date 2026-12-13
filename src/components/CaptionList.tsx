@@ -8,6 +8,7 @@ export type CaptionItem = {
   speaker: "guest" | "staff";
   label: string;
   text: string;
+  translation?: string; // English line under a customer-language guest line (OQ-71)
   interim?: boolean;
   speaking?: boolean;
   onTap?: () => void;

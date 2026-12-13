@@ -71,7 +71,7 @@ export const POST = route(
       if (out.reason === "timeout") return errorResponse(504, "provider_timeout", "The LLM timed out.");
       return errorResponse(502, "provider_failed", "The LLM reply could not be used.");
     }
-    return Response.json({ text: out.reply.text, deva: out.reply.deva, kind: out.reply.kind, source: "llm" });
+    return Response.json({ text: out.reply.text, deva: out.reply.deva, ...(out.reply.english ? { english: out.reply.english } : {}), kind: out.reply.kind, source: "llm" });
   },
   { context: { demo: "yes", owner: "yes", staffMode: "yes", staff: "yes" } },
 );

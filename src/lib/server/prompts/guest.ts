@@ -46,6 +46,10 @@ export const guestReplySchema = {
       type: ["string", "null"],
       description: "Same reply in Devanagari for Hindi or Hinglish replies; null for English replies.",
     },
+    reply_english: {
+      type: ["string", "null"],
+      description: "Only when the guest speaks a customer language other than Hindi or English: the same reply translated into English. Otherwise null.",
+    },
     kind: { type: "string", enum: ["pushback", "escalate", "insist", "accept", "unhappy_close", "other"] },
   },
 } as const;
@@ -58,7 +62,7 @@ function languageRule(persona: Persona, customerLang?: CustomerLang | null): str
   if (customerLang) {
     return (
       `Speak only ${CUSTOMER_LANGUAGE_NAME[customerLang]}, even if the staff member speaks another language. ` +
-      "Write reply_roman in that language's own script (not Roman letters) and set reply_devanagari to null."
+      "Write reply_roman in that language's own script (not Roman letters), set reply_devanagari to null and put the same reply translated into English in reply_english."
     );
   }
   if (persona.englishOnly) return "Speak only English, even if the staff member speaks Hindi.";

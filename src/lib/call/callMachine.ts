@@ -272,6 +272,7 @@ class Draft {
       speaker: "guest",
       text: line.roman,
       textDeva: line.deva,
+      ...(line.en ? { textEn: line.en } : {}),
       status: "ok",
       kind,
       atMs: this.callMs(),

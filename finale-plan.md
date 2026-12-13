@@ -22,12 +22,20 @@ Rounds start about 17:00 IST. Code starts only after the other session has pushe
 
 Only these three syncs need both sessions to stop. Nothing else waits, because component props stay the same and the style rules below are fixed now.
 
-## Style rules (both sessions)
+## Style rules (design spec of 13 December 2026, replaces the card style)
 
-- Primary colour `teal-700` (hover `teal-800`), text `slate-900`, secondary text `slate-600`, page background `slate-50`.
-- Card: `rounded-2xl border border-slate-200 bg-white p-4 shadow-sm`.
-- Screen title `text-2xl font-bold`, section title `text-lg font-semibold`, `gap-4` between blocks.
-- Buttons only through `BigButton` (props unchanged), frame only through `PageShell`.
+The earlier rules (teal-700, slate text, `rounded-2xl` cards with `shadow-sm`) are retired. The tokens are in `src/app/globals.css`.
+
+- **Fonts:** Newsreader for titles, scores and the coach line (`serif` class); Hind for everything else, including Devanagari. Both come from the `@fontsource` npm packages, so no CSP change.
+- **Type sizes:** `text-score` 104, `text-display` 36/40, `text-title` 28/34, `text-heading` 20/26, `text-body` 17/25, `text-small` 15/21, `text-caption` 13/18. A screen title is `serif text-title`, a section title is `serif text-heading font-semibold`.
+- **Colours (Tailwind tokens):** page `bg-paper` (#F4F5F2), fields and sheets `bg-surface`, text `text-ink` / `text-ink-2` / `text-ink-3`, primary `bg-primary` / `text-primary` (#0B5563, hover `bg-primary-dark`), selection tint `bg-primary-tint`, success `text-ok`, warning `text-warn` on `bg-warn-bg`, error `text-danger`, rules `border-rule` and `border-rule-dark`.
+- **Voice marigold** (`bg-voice`, #F2A31B) is only for the talk button and the waveform. The call screen is dark: wrap it in `call-surface`.
+- **No cards, no shadows.** A list is a `rule-list` (a dark 2 px rule opens it) with light `border-b border-rule` rows. Shadows only on bottom sheets.
+- **Radius:** 6 px for fields (`rounded-md`), 12 px for notes (`rounded-xl`), 20 px for sheets, full for buttons (12 px on iOS).
+- **Spacing:** 4, 8, 12, 16, 20, 24, 32, 48, 64. Targets 48 px (44 px on iOS). Motion 150, 240, 400 ms; the waveform loops at 900 ms and stops for reduced motion.
+- **Components:** buttons only through `BigButton` (`row` for list rows with a chevron, `secondary` for outlined, `large` for the main action), frame through `PageShell` (`ownerNav` adds the owner tab bar), back links through `NavLink back`. Owner navigation is `OwnerNav` (tab bar on phones, sidebar from 1280 px, hidden in the demo business).
+- **Platforms:** `PlatformMark` sets `html[data-platform="ios"]` on iPhone and iPad. Use the `android-only` and `ios-only` classes for platform differences; the rest is in `globals.css`.
+- **Not built:** six-slot code entry, photos, score above the coach tip on the scorecard, TalkBack and VoiceOver testing.
 
 ## File ownership
 
@@ -41,6 +49,8 @@ Only these three syncs need both sessions to stop. Nothing else waits, because c
 `src/lib/copy.ts` is shared: each adds keys only in its own marked block at the end.
 
 ## Brief for session B (paste now)
+
+Historical: this brief used the retired card style. The current style rules are above.
 
 ```
 Abhyaas redesign, two sessions in parallel. Deadline 5 PM IST, 13 December 2026.

@@ -1,8 +1,10 @@
 # Abhyaas
 
-Voice practice for hotel front-desk staff.
+Voice practice for front-line staff at small businesses.
 
-Abhyaas lets front-desk staff at small hotels, guesthouses and homestays practise real guest conversations by speaking. An AI guest pushes back like a real guest, then a coach gives spoken feedback and a scorecard. Owners can create new practice situations by speaking.
+Abhyaas lets front-line staff at small hotels, restaurants, shops, salons, clinics and gyms practise real customer conversations by speaking, in Hindi, Hinglish, English and other Indian languages. An AI customer pushes back like a real customer, then a coach gives spoken feedback and a scorecard. Owners can create new practice situations by speaking.
+
+With Sarvam and an LLM active, the customer can also speak Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam or Odia. Urdu and Bhojpuri are not supported yet.
 
 Built for Round 2 of the India Runs on Voice hackathon by Scaler and Wispr Flow. Theme: Livelihoods and small business.
 

@@ -164,13 +164,14 @@ export async function scoreOnServer(
   customerLang: CustomerLang | null = null,
   wording: Wording = "hotel", // WP-W: from the business type on the server
   endReason: Attempt["endReason"] | null = null, // OQ-63: "guest_closed" is the keyword stand-in for a solved problem
+  guestGender: "male" | "female" | null = null, // OQ-68: the form of address in better_line
 ): Promise<ServerScore> {
   const endResolved = endReason === null ? null : endReason === "guest_closed";
   if (llm === null) return keywordScore(turns, situation, lang, wording, endResolved);
   const started = Date.now();
   const counted = countedTurns(turns);
   try {
-    const prompt = buildScoringPrompt({ situation, lang, counted, customerLang, wording, conversation: turns });
+    const prompt = buildScoringPrompt({ situation, lang, counted, customerLang, wording, conversation: turns, guestGender });
     const raw = await withTimeout((signal) => llm.completeJson(prompt, signal), SCORING_TIMEOUT_MS);
     const parsed = CallScore.safeParse(raw);
     if (!parsed.success) invalid("Score does not match the schema.");

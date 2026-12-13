@@ -19,6 +19,7 @@ import { type CallState, callMsAt, canUndo } from "@/lib/call/callMachine";
 import { type EndedCall, useCall } from "@/lib/call/useCall";
 import { saveAttempt, withBiz } from "@/lib/client/api";
 import { buildUrl, callApi } from "@/lib/client/authApi";
+import { addressFor } from "@/lib/address";
 import { startErrorKey } from "@/lib/client/startOutcome";
 import { useBusiness } from "@/lib/client/business";
 import { resolveStaff, staffHome, staffUrl, type StaffRef } from "@/lib/client/staffContext";
@@ -602,7 +603,7 @@ function ResultScreen({
   staffId,
   staffName,
   home,
-  situation,
+  situation: rawSituation,
   persona,
   mode,
   call,
@@ -623,6 +624,7 @@ function ResultScreen({
   onRetry: () => void;
   onNext: () => void;
 }) {
+  const situation = addressFor(rawSituation, persona.id); // OQ-68: Sir or Madam by the persona's gender
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saved, setSaved] = useState<{ result: Result; text: string; tts: string; failed: boolean; fbLang: CustomerLang | null } | null>(null);
   const leaving = useRef(false);

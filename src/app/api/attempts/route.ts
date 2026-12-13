@@ -9,6 +9,7 @@ import { insertAttempt, listAttempts } from "@/lib/server/db/attempts";
 import { getSituation } from "@/lib/server/db/situations";
 import { getActiveStaff, hasConsent } from "@/lib/server/db/users";
 import { errorResponse, route } from "@/lib/server/http";
+import { addressFor } from "@/lib/address";
 import { scoreOnServer } from "@/lib/server/llmScoring";
 import { log } from "@/lib/server/log";
 import { tryConsumeAiForScoring, tryConsumeDemoMinutes } from "@/lib/server/rateLimit";
@@ -91,7 +92,7 @@ export const POST = route(
       log("warn", "rate_limited", { kind: "ai" });
       llm = null;
     }
-    const scored = await scoreOnServer(input.turns, situation, input.lang, llm, input.customerLang ?? null, wordingFor(ctx.business.type), input.endReason);
+    const scored = await scoreOnServer(input.turns, addressFor(situation, input.personaId), input.lang, llm, input.customerLang ?? null, wordingFor(ctx.business.type), input.endReason, situation.personas.find((p) => p.id === input.personaId)?.gender ?? null);
     const attempt: Attempt = {
       id: `att_${randomBytes(8).toString("hex")}`,
       ...input,

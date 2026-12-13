@@ -51,9 +51,11 @@ How to read these:
 | On-the-job learning | Watch a senior, then face real customers | Mistakes happen with real customers; no record of skill |
 | Classroom or trainer visits | Group sessions, role-play with a trainer | Staff must leave the floor; costs a trainer's time; no practice afterwards |
 | Training videos | Watch and listen | No speaking practice; staff are never answered back |
-| Generic AI role-play and training tools | Text or voice chat with an AI | Mostly English-first and built for large companies; not set up for a small business's own situations or price point |
+| ChatGPT or Gemini voice mode used for role-play | The owner prompts a general assistant to play a customer. ChatGPT Plus is ₹1,999 a month and ChatGPT Go ₹399 in India; Google AI Pro is ₹1,950 and AI Plus ₹399, and Gemini Live is in the free Gemini app (sources 4 to 7) | The owner must write the prompt and the situations, no per-staff score record, no certificate or reminders, one login per person, and nothing keeps the owner's own situations |
+| AI role-play coaching tools for sales teams (Yoodli, Second Nature, Hyperbound) | Voice role-play with AI scoring for company sales teams. Yoodli's individual plan is from $8 a month on annual billing; Second Nature does not publish prices (a third-party estimate is $30 to $40 per user per month); Hyperbound publishes a free tier and no paid price (sources 8 to 10) | Built for sales teams at larger companies, in English, quoted per seat; not set for a shop, salon or clinic, and not for Hindi or Hinglish customers |
+| Classroom or trainer visits (see above) | A trainer role-plays with the group | No price was found; the cost is the trainer's time and staff off the floor |
 
-(No competitor prices are given: none were fetched.)
+Why not ChatGPT voice? Because Abhyaas gives the owner their own situations, a score record per staff member, customers who speak Indian languages, and a shared cheap phone with nothing to set up. Prices above are as reported by the cited pages (several dated December 2025) and should be rechecked before they are quoted.
 
 ### Why voice wins
 
@@ -63,7 +65,8 @@ How to read these:
 
 ### Our edge (what is built)
 
-- **Languages:** the interface and the customer speak Hindi, Hinglish or English. With Sarvam and the LLM active, the customer can also speak Tamil, Telugu, Marathi or Bengali, and the coach gives feedback in that language (spec 5.9).
+- **Languages:** the interface and the customer speak Hindi, Hinglish or English. With Sarvam and the LLM active, the customer can also speak Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam or Odia, and the coach gives feedback in that language (spec 5.9, OQ-64). Urdu and Bhojpuri are not yet supported.
+- **Scores that cannot be gamed by saying the right words:** the score covers the four required actions, rude, dismissive or off-topic lines cost points and are quoted by the coach, and a call that leaves the customer unhelped cannot pass (spec OQ-63, OQ-65).
 - **Voice-first:** live captions, a customer who interrupts and pushes back, spoken coach feedback (spec-round1 section 2, D-2).
 - **The owner creates situations by voice:** the owner describes a situation out loud, the app turns it into a practice situation with customer personas, and the owner confirms with "Haan" (spec-round1 Flow 1, D-20).
 - **Ready for each trade:** starter packs for hotel, restaurant or cafe, retail shop, salon and spa, clinic and pharmacy, gym, and custom types, with roles named per trade (spec 5.1). Demo businesses let anyone try each trade with no sign-up (spec 5.2).
@@ -77,7 +80,11 @@ How to read these:
 | Starter | ₹9,000/month | 500 | ₹18 |
 | Growth | ₹16,000/month | 1,000 | ₹16 |
 
-Extra minutes cost ₹24/min on every plan, more than any plan's per-minute rate, so the plan that covers your month is always the cheaper choice (Starter beats Lite plus extra minutes above 400 minutes a month; Growth beats Starter plus extra minutes above about 792). For a 4-staff business practising 3 times a week, about 52 calls of 3 to 5 minutes a month, that is Starter at about ₹173 a call. The cost per minute to us (about ₹2 to ₹6) is an assumption not yet measured; at these prices every plan keeps a wide margin over it. Extra minutes are shown, not sold, this round: at 100% new calls stop until the next IST month or a plan change. Calls that use only the browser's speech are not metered.
+Extra minutes cost ₹24/min on every plan, more than any plan's per-minute rate, so the plan that covers your month is always the cheaper choice (Starter beats Lite plus extra minutes above 400 minutes a month; Growth beats Starter plus extra minutes above about 792). For a 4-staff business practising 3 times a week, about 52 calls of 3 to 5 minutes a month, that is Starter at about ₹173 a call. Cost to us per call minute: from Sarvam list prices alone (speech-to-text ₹30 an hour, Bulbul v3 voice ₹30 per 10,000 characters, source 11) and about 400 spoken characters a minute (my estimate), about ₹1.5 a minute; the LLM cost per minute is not yet measured or priced here. The earlier "about ₹2 to ₹6" was an assumption; this is a list-price calculation, not a measurement from billing. At these prices every plan keeps a wide margin over it. Extra minutes are shown, not sold, this round: at 100% new calls stop until the next IST month or a plan change. Calls that use only the browser's speech are not metered.
+
+### Focus: seven trades, one product
+
+Launch order: hotels first (the deepest pack, the pilot demo and the one tested the most), then salons and clinics (owner-run, high customer contact), then restaurants, retail and gyms. The packs share one situation format (a customer problem, required actions, banned phrases, personas), so a new trade is content work, not new code. That is shown by six non-hotel packs and the custom type built on the same format (spec 5.1).
 
 ### The moat
 
@@ -100,11 +107,12 @@ Short summary of `architecture.md` Part R2:
 - **App:** Next.js (App Router) and TypeScript in strict mode, with zod on every request body and every LLM output. Hosted on Vercel; also runs with `docker compose up` (Postgres 17 plus the app).
 - **Data:** Postgres (Neon on the live link), with no ORM. Every query is scoped to the signed-in business, and route-level permission tests cover every API route (`tests/routeMatrix.test.ts`).
 - **Voice pipeline:** speech-to-text from the browser, Sarvam, ElevenLabs, OpenAI or Wispr. The customer's reply comes from a script or from an LLM (OpenAI or Anthropic). Text-to-speech comes from the browser, Sarvam or ElevenLabs. Each provider call times out at 8 seconds and falls back to the keyless path for that turn (R1 D-21).
-- **Scoring:** LLM scoring with a keyword fallback; the same keyword module also runs on the phone if the save request fails (R1 D-33).
+- **Scoring:** LLM scoring (actions, banned phrases, attitude and whether the customer's problem was solved) with a keyword fallback that also catches rude phrases; the same keyword module also runs on the phone if the save request fails (R1 D-33).
 - **Accounts:** phone plus email OTP; roles of owner, Staff mode and staff; per-staff consent before practice (R2-7).
-- **Metering:** minutes are metered per call from the provider sources used, counted per IST month, warned at 80% and blocked at 100%. Demo businesses share 1,500 minutes a month (warning at 1,200), with a per-IP cap of 30 demo minutes a day (R2-10, spec OQ-52, OQ-53).
+- **Metering:** minutes are metered per call from the provider sources used, counted per IST month, warned at 80% and blocked at 100%. Demo businesses share 1,500 minutes a month (warning at 1,200), with a per-IP cap of 30 demo minutes a day, raised by the `DEMO_IP_MINUTES` variable for a shared venue network (R2-10, spec OQ-52, OQ-53, OQ-66).
 - **Operations:** daily encrypted backups, Sentry with personal data scrubbed, Vercel Web Analytics (page views only), a health endpoint and structured logs (R2-14, R2-19).
-- **Tests:** 802 automated tests (Vitest, on an in-process Postgres), plus simulated user tests in a headless browser.
+- **Measured turn time:** in one live keyed call on 13 December 2026 (Sarvam speech and voice, Anthropic customer), the customer's audio started 7.0, 7.5 and 7.0 seconds after the staff turn ended (from the production logs; this includes speech-to-text, the reply, and the voice). The reply text alone is not logged separately yet.
+- **Tests:** 858 automated tests (Vitest, on an in-process Postgres), plus 30 simulated user tests in a headless browser.
 
 ---
 
@@ -121,17 +129,21 @@ Each row is drawn from what is built.
 | AI scoring errors | The LLM gives a wrong or invalid score | LLM output is validated with zod; when it fails, keyword scoring is used. Keyword matching has known limits, for example it does not handle negation (R1 D-29) |
 | Privacy and consent | Staff voices and data are mishandled | No audio is recorded or stored; staff give consent before practice; Sentry events are scrubbed of phones, emails, codes, PINs and transcripts; owners can delete their business and all its data (spec 5.10, 5.11) |
 | Data loss | The database is lost or corrupted | Neon's own restore, plus a daily backup encrypted with AES-256-GCM and kept for about 6 days (spec 5.10, OQ-50); a restore script is in `scripts/` |
-| Shared Wi-Fi | Everyone at one venue shares one IP, so they share the 30-minute demo cap | Known and accepted (OQ-52); signed-up businesses are not affected. When trial accounts are on, a mentor can open a Trial account (their own signed-in business, no minutes cap) instead (OQ-56) |
-| Language coverage | Tamil, Telugu, Marathi and Bengali need paid providers | They appear only when Sarvam and the LLM are active; Hindi, Hinglish and English always work (spec 5.9) |
+| Will owners pay? | Owners may not pay ₹3,000 to ₹16,000 a month | Not yet tested: no payment step exists and there are no paying users. Plan: test two price points (Lite at ₹3,000 and ₹1,500) across the first 10 pilot businesses and keep the one more owners accept |
+| Staff may not practise unless pushed | Practice stays unused after the first week | WhatsApp reminders and push reminders go to staff, and the owner's progress view and report show who has practised (spec 5.7). Pilot target: at least 3 calls per staff member per week for 4 weeks, to be measured, not yet achieved |
+| No users yet | The product has had no real customers or staff | Honest state: demo and test use only. Pilot targets (targets, not results): 10 businesses, 40 staff, 500 completed calls and a measured score gain between a staff member's first and fifth call within 8 weeks |
+| AI scoring credibility | Owners may not trust a score from an AI | The score is the sum of named checks the owner can see: each required action with the line that matched, banned phrases, rude or off-topic lines (quoted), and whether the customer was helped. A call with a rude line or an unhappy customer cannot pass (spec OQ-63, OQ-65). Not yet checked against human raters |
+| Shared Wi-Fi | Everyone at one venue shares one IP, so they share the 30-minute demo cap | The cap is raised by an environment variable for the venue day (OQ-66); signed-up businesses are not affected. When trial accounts are on, a mentor can open a Trial account (their own signed-in business, no minutes cap) instead (OQ-56) |
+| Language coverage | The nine Indian customer languages need paid providers | They appear only when Sarvam and the LLM are active; Hindi, Hinglish and English always work (spec 5.9) |
 
 ---
 
 ## 5. Mentor round (round 1) criteria: what to show
 
-- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 802 passing tests.
+- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 858 passing tests.
 - **Live reliability (20%):** run a call with paid keys, then show the same call in keyless mode working on the browser's speech. Show the health endpoint, and the demo businesses that work with no login.
 - **Voice-first flow (15%):** start with "shuru karo", let the customer interrupt, hear the spoken coach feedback, retry and go next by voice, and create a new situation by speaking it as the owner.
-- **User fit for voice (15%):** the Hindi and Hinglish customer on a budget Android phone, a Tamil, Telugu, Marathi or Bengali customer, each trade's starter pack, and the small-business plan prices.
+- **User fit for voice (15%):** the Hindi and Hinglish customer on a budget Android phone, a Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam or Odia customer, each trade's starter pack, and the small-business plan prices.
 
 ---
 
@@ -143,4 +155,15 @@ All fetched on 12 December 2026:
 2. PIB, "From Enterprise to Empowerment: The MSME Story", 26 June 2026: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jun/doc2026626903401.pdf
 3. IAMAI and Kantar, "Internet in India 2024" (ICUBE 2024): https://www.iamai.in/sites/default/files/research/Kantar_%20IAMAI%20report_2024_.pdf
 
-Not found or not fetched: per-employee training cost, front-line attrition rates for Indian retail and hospitality, the number of MSMEs per trade, and competitor prices.
+Competitor and provider prices (sources 4 to 11) were read from web search results on 13 December 2026, not from the vendors' pages directly, and several are dated December 2025. Recheck before quoting:
+
+4. TechCrunch, "OpenAI launches a sub-$5 ChatGPT plan in India" (ChatGPT Go ₹399): https://techcrunch.com/2025/08/18/openai-launches-a-sub-5-chatgpt-plan-in-india
+5. Free Press Journal, "ChatGPT Rolls Out India Pricing; UPI Payments Now Accepted" (Plus ₹1,999): https://www.freepressjournal.in/tech/chatgpt-rolls-out-india-pricing-upi-payments-now-accepted
+6. Google, Gemini subscriptions for India (AI Pro ₹1,950; Gemini Live in the free app): https://gemini.google/in/subscriptions/?hl=en-IN
+7. Google, "Google AI Plus now in India" (AI Plus ₹399): https://blog.google/intl/en-in/company-news/technology/do-more-with-ai-for-less-google-ai-plus-now-in-india/
+8. AI Tools Bakery, "Yoodli Pricing (2026)": https://aitoolsbakery.com/blog/yoodli-pricing-2026/
+9. Teachfloor, "Second Nature Review 2026" (no published price; third-party estimate): https://www.teachfloor.com/blog/second-nature-review
+10. AI Tools Bakery, "Hyperbound Pricing (2026)": https://aitoolsbakery.com/blog/hyperbound-pricing-2026/
+11. Sarvam AI pricing: https://docs.sarvam.ai/api/getting-started/pricing
+
+Not found or not fetched: per-employee training cost, front-line attrition rates for Indian retail and hospitality, the number of MSMEs per trade, a trainer's price, and a Hyperbound paid price.

@@ -73,7 +73,7 @@ export const callScoreSchema = {
 } as const;
 
 // `counted` = the counted staff turns (4.11): only these are sent.
-export function buildScoringPrompt(input: { situation: Situation; lang: Lang; counted: Turn[]; customerLang?: CustomerLang | null; wording?: Wording; conversation?: Turn[] }): {
+export function buildScoringPrompt(input: { situation: Situation; lang: Lang; counted: Turn[]; customerLang?: CustomerLang | null; wording?: Wording; conversation?: Turn[]; guestGender?: "male" | "female" | null }): {
   system: string;
   user: string;
   schemaName: string;
@@ -93,7 +93,7 @@ Accept Hindi, English, Hinglish and Devanagari or Roman script. Judge meaning, n
 A banned phrase counts if the staff member said it or a direct equivalent in another language (for example "I don't know" for "pata nahi").
 Also set guest_resolved: true only if the guest's own last replies show that the guest accepted a solution or is satisfied. Set it false if the guest is still unhappy or unconvinced, refused, left unhappy, or the call ended with no solution. Judge this only from what the guest said.
 Also list in attitude every staff line that is rude, dismissive, curt, refuses to help, blames the guest, or is chat unrelated to the guest's problem (for example sports or gossip). Use the exact words as evidence and a short reason. A polite line that gives a limit or says no with a reason is not an attitude problem. If there is none, attitude is an empty array.
-Never comment on or score accent, pronunciation, grammar or fluency.
+${input.guestGender === "female" ? "The guest is a woman: address her as Madam, never Sir, in better_line.\n" : input.guestGender === "male" ? "The guest is a man: address him as Sir in better_line.\n" : ""}Never comment on or score accent, pronunciation, grammar or fluency.
 Evidence must be copied exactly from the staff turn text.
 Write the feedback fields in ${feedbackRule}. Each feedback field is short: well_done under 8 words, biggest_miss under 12 words, better_line under 20 words and is a line the staff member could say to this guest.
 If there is no miss, biggest_miss and better_line are empty strings. If guest_resolved is false and no other miss is bigger, biggest_miss says that the guest's problem was not solved, and better_line is a line toward a solution that uses only the situation facts.

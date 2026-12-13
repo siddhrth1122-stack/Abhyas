@@ -102,45 +102,89 @@ Launch order: hotels first (the deepest pack, the pilot demo and the one tested 
 
 ## 3. Technical depth and relevance (25%)
 
-Short summary of `architecture.md` Part R2:
+Short summary of `architecture.md` Part R2.
+
+### How the product works
+
+1. A call starts. The customer speaks first. The staff member answers by voice (push to talk, or hands free with headphones).
+2. Each staff turn is transcribed (Sarvam first, the browser's own recogniser as the fallback). Unclear turns are never scored.
+3. The customer's reply comes from an LLM that plays the persona, or from our own scripted engine when the LLM is off or fails. The reply is spoken by a Sarvam voice, with the browser voice as the fallback.
+4. When the call ends, the call is scored (LLM scoring, with our keyword scorer as the fallback), a coach gives spoken feedback with a better line for every missed action, and the result goes to the owner's progress view, the dashboard and the staff member's certificate.
+
+### What we built ourselves on top of the APIs (not just a chatbot)
+
+The APIs give us speech and language. The product is the logic around them, all written by us:
+
+- **The call state machine** (`callMachine.ts`): turns, timers for end of turn, a silence nudge, a hard interrupt when a staff member talks for 20 seconds, a push-to-talk limit and a microphone guard, half-duplex audio so the customer is not heard as staff, interruption by tapping the customer bubble, undo of the last staff turn, and spoken commands such as "shuru karo" and "end".
+- **The customer engine** (scripted, `engine/`): a persona has a fixed number of pushbacks, escalates when a banned phrase is heard, insists when the staff member has not done enough, and accepts or leaves unhappy. The LLM is held to the same rules by guards on its output: under 25 words, no accepting before the required pushbacks, and a fixed JSON shape checked with zod.
+- **The scoring formula** (`score.ts`): each required action is detected in the staff transcript (Roman and Devanagari keyword sets); score = actions done / actions counted x 100, minus 15 for every banned phrase and every rude or off-topic line, never below 0. Pass is 60. A call with a rude line, or where the customer's problem was not solved, is capped at 59, so it cannot pass.
+- **LLM scoring with a rubric** (`llmScoring.ts`): the LLM judges the same checks plus attitude and whether the customer was helped; the server checks its output and quotes the lines it relied on, so the owner can see why.
+- **Feedback builder** (`feedback/`): templates in three languages that quote the staff member's own line, say what was missed, and give a better line; spoken by the coach voice.
+- **Form of address**: Sir or Madam is chosen from the persona's gender in the lines the coach quotes (`address.ts`).
+- **Trade packs**: seven starter packs of situations, personas, actions and banned phrases in four language forms, copied into every new business.
+- **Owner voice flow**: the owner speaks a situation; we extract its actions, facts and banned phrases with the LLM and turn them into a practice situation.
+- **Metering and limits**: minutes per call from the provider sources actually used, per IST month, with warning and block thresholds; Postgres-backed rate limits that work across server instances; OTP lockouts.
+- **Speech plumbing**: a recorder-based stand-in for the browser's speech recogniser (level detector, push-to-talk, turn audio sent for transcription) so phones without a browser recogniser still work; a sentence-by-sentence voice queue; a voice chooser for the browser fallback.
+- **Customer languages**: nine Indian languages for the customer, with an English line shown under each customer line and a one-tap switch to English for a worker who does not know the language.
+
+### Fallbacks, API by API
+
+| API | What it does here | If it is slow, down or wrong |
+|---|---|---|
+| Sarvam speech-to-text | Transcribes each staff turn | After 8 to 9 seconds, or on any error, the browser's own transcript is used; an empty result never replaces a browser one. A phone with no browser recogniser uses our recorder stand-in |
+| Sarvam text-to-speech | Speaks customer and coach lines | On any error, a 409 for a role with no voice, or after 9 seconds, the same line is spoken by the browser's voice |
+| Anthropic (customer reply) | Plays the customer | After 8 seconds, on invalid output or when a guard fails, our scripted engine gives the reply and the call goes on |
+| Anthropic (scoring) | Judges the call | On failure the keyword scorer on the server is used; if the save request itself fails, the same keyword module runs on the phone |
+| Anthropic (owner situations) | Turns the owner's speech into a situation | With no key the button says "key not set" and the existing situations stay |
+| Neon Postgres | Stores everything | The first request after a quiet spell retries; a keep-alive ping runs during the rounds; daily encrypted backups can be restored with a script |
+| Wispr Flow | Speech-to-text (stand-in only) | Not connected to the Wispr API yet; the adapter fails at once and the browser transcript is used |
+
+Every provider call that fails is logged as `provider_fallback` with the provider, the kind and the reason, so a fallback is visible, not silent.
+
+### The rest of the stack
 
 - **App:** Next.js (App Router) and TypeScript in strict mode, with zod on every request body and every LLM output. Hosted on Vercel; also runs with `docker compose up` (Postgres 17 plus the app).
 - **Data:** Postgres (Neon on the live link), with no ORM. Every query is scoped to the signed-in business, and route-level permission tests cover every API route (`tests/routeMatrix.test.ts`).
-- **Voice pipeline:** speech-to-text from the browser, Sarvam, ElevenLabs, OpenAI or Wispr. The customer's reply comes from a script or from an LLM (OpenAI or Anthropic). Text-to-speech comes from the browser, Sarvam or ElevenLabs. Each provider call times out at 8 seconds and falls back to the keyless path for that turn (R1 D-21).
-- **Scoring:** LLM scoring (actions, banned phrases, attitude and whether the customer's problem was solved) with a keyword fallback that also catches rude phrases; the same keyword module also runs on the phone if the save request fails (R1 D-33).
 - **Accounts:** phone plus email OTP; roles of owner, Staff mode and staff; per-staff consent before practice (R2-7).
-- **Metering:** minutes are metered per call from the provider sources used, counted per IST month, warned at 80% and blocked at 100%. Demo businesses share 1,500 minutes a month (warning at 1,200), with a per-IP cap of 30 demo minutes a day, raised by the `DEMO_IP_MINUTES` variable for a shared venue network (R2-10, spec OQ-52, OQ-53, OQ-66).
 - **Operations:** daily encrypted backups, Sentry with personal data scrubbed, Vercel Web Analytics (page views only), a health endpoint and structured logs (R2-14, R2-19).
-- **Measured turn time:** in one live keyed call on 13 December 2026 (Sarvam speech and voice, Anthropic customer), the customer's audio started 7.0, 7.5 and 7.0 seconds after the staff turn ended (from the production logs; this includes speech-to-text, the reply, and the voice). The reply text alone is not logged separately yet.
-- **Tests:** 862 automated tests (Vitest, on an in-process Postgres), plus 30 simulated user tests in a headless browser.
+- **Measured turn time:** in one live keyed call on 13 December 2026 (Sarvam speech and voice, Anthropic customer), the customer's audio started 7.0, 7.5 and 7.0 seconds after the staff turn ended (from the production logs; this includes speech-to-text, the reply, and the voice). In separate live runs the whole path took about 6 to 8 seconds.
+- **Tests:** 864 automated tests (Vitest, on an in-process Postgres), plus 30 simulated user tests in a headless browser.
 
 ---
 
-## 4. Risks and challenges (25%)
+## 4. Risks and how each is controlled (25%)
 
-Each row is drawn from what is built.
+Each row is drawn from what is built. "Level" is the risk that remains after the control, as we judge it.
 
-| Risk | What could go wrong | How it is handled (built) |
+| Risk | Level | Control (built) |
 |---|---|---|
-| Provider cost | Paid speech and LLM calls cost money per minute | Every call that uses a paid provider is metered in minutes per IST month; warning at 80%, new calls refused at 100% (409 `minutes_used_up`), and calls already running still finish and save (spec 5.5, AC-36) |
-| Demo abuse | Anonymous requests use up the shared 1,500 demo minutes | Call length is capped at 300 s per attempt (OQ-48), and each IP is capped at 30 demo minutes per 24 hours (OQ-52) |
-| Request abuse | Scripts flood the paid endpoints | Postgres-backed rate limits across server instances: per IP 30 speech and 20 AI requests a minute, 120 paid requests a minute per business, and 60 OTP sends an hour per IP (spec S-5, OQ-54). Phones lock for 15 minutes after 5 wrong codes |
-| Provider outage | Sarvam, ElevenLabs, OpenAI or Anthropic is slow or down | 8-second timeout, then the browser's speech or the scripted customer for that turn; `provider_fallback` is logged (R1 D-21) |
-| AI scoring errors | The LLM gives a wrong or invalid score | LLM output is validated with zod; when it fails, keyword scoring is used. Keyword matching has known limits, for example it does not handle negation (R1 D-29) |
-| Privacy and consent | Staff voices and data are mishandled | No audio is recorded or stored; staff give consent before practice; Sentry events are scrubbed of phones, emails, codes, PINs and transcripts; owners can delete their business and all its data (spec 5.10, 5.11) |
-| Data loss | The database is lost or corrupted | Neon's own restore, plus a daily backup encrypted with AES-256-GCM and kept for about 6 days (spec 5.10, OQ-50); a restore script is in `scripts/` |
-| Will owners pay? | Owners may not pay ₹3,000 to ₹16,000 a month | Not yet tested: no payment step exists and there are no paying users. Plan: test two price points (Lite at ₹3,000 and ₹1,500) across the first 10 pilot businesses and keep the one more owners accept |
-| Staff may not practise unless pushed | Practice stays unused after the first week | WhatsApp reminders and push reminders go to staff, and the owner's progress view and report show who has practised (spec 5.7). Pilot target: at least 3 calls per staff member per week for 4 weeks, to be measured, not yet achieved |
-| No users yet | The product has had no real customers or staff | Honest state: demo and test use only. Pilot targets (targets, not results): 10 businesses, 40 staff, 500 completed calls and a measured score gain between a staff member's first and fifth call within 8 weeks |
-| AI scoring credibility | Owners may not trust a score from an AI | The score is the sum of named checks the owner can see: each required action with the line that matched, banned phrases, rude or off-topic lines (quoted), and whether the customer was helped. A call with a rude line or an unhappy customer cannot pass (spec OQ-63, OQ-65). Not yet checked against human raters |
-| Shared Wi-Fi | Everyone at one venue shares one IP, so they share the 30-minute demo cap | The cap is raised by an environment variable for the venue day (OQ-66); signed-up businesses are not affected. When trial accounts are on, a mentor can open a Trial account (their own signed-in business, no minutes cap) instead (OQ-56) |
-| Language coverage | The nine Indian customer languages need paid providers | They appear only when Sarvam and the LLM are active; Hindi, Hinglish and English always work (spec 5.9) |
+| Provider cost | Low | Every call that uses a paid provider is metered in minutes per IST month; warning at 80%, new calls refused at 100% (409 `minutes_used_up`), and calls already running still finish and save (spec 5.5, AC-36). Estimated list-price cost is about ₹1.5 a minute, to be confirmed on real bills |
+| Demo abuse | Low | Call length is capped at 300 s per attempt (OQ-48), and each IP is capped at 30 demo minutes per 24 hours (OQ-52) |
+| Request abuse | Low | Postgres-backed rate limits across server instances: per IP 30 speech and 20 AI requests a minute, 120 paid requests a minute per business, and 60 OTP sends an hour per IP (spec S-5, OQ-54). Phones lock for 15 minutes after 5 wrong codes |
+| Provider outage | Low | Every provider has a fallback that keeps the call going (see the fallback table above); each fallback is logged |
+| Reply time | Low to medium | About 6 to 8 seconds from the end of the staff turn to the customer's voice, measured live. The call stays usable because of the "thinking" state and the fallbacks. Streaming the first sentence is the next step |
+| AI scoring errors | Low to medium | LLM output is validated with zod; when it fails, keyword scoring is used. The score is a sum of named checks the owner can see. Keyword matching has known limits, for example it does not handle negation (R1 D-29) |
+| Privacy and consent | Low | No audio is recorded or stored; staff give consent before practice; Sentry events are scrubbed of phones, emails, codes, PINs and transcripts; owners can delete their business and all its data (spec 5.10, 5.11) |
+| Data loss | Low | Neon's own restore, plus a daily backup encrypted with AES-256-GCM and kept for about 6 days (spec 5.10, OQ-50); a restore script is in `scripts/` |
+| Shared Wi-Fi at a venue | Low | The cap is raised by an environment variable for the venue day (OQ-66); signed-up businesses are not affected. A mentor can also open a Trial account (their own signed-in business, no minutes cap) (OQ-56) |
+| Language coverage | Low | Hindi, Hinglish and English always work; the nine Indian customer languages appear when Sarvam and the LLM are active, and a worker who does not know the language can continue in English (spec 5.9, OQ-73). Quality in each language is not yet checked by a speaker of it |
+| AI scoring credibility | To validate | The score is the sum of named checks the owner can see: each required action with the line that matched, banned phrases, rude or off-topic lines (quoted), and whether the customer was helped. A call with a rude line or an unhappy customer cannot pass (spec OQ-63, OQ-65). Comparison with human raters is part of the pilot |
+
+### To validate in the pilot
+
+These are about the market, not the build. Nothing here is hidden: no step has been measured with paying users yet.
+
+| Question | Plan |
+|---|---|
+| Will owners pay ₹3,000 to ₹16,000 a month? | There is no payment step yet. Test two price points (Lite at ₹3,000 and ₹1,500) across the first 10 pilot businesses and keep the one more owners accept |
+| Will staff keep practising? | WhatsApp and push reminders go to staff, and the owner's progress view and report show who has practised (spec 5.7). Pilot target: at least 3 calls per staff member per week for 4 weeks |
+| Does practice improve calls? | The product has had demo and test use only. Pilot targets (targets, not results): 10 businesses, 40 staff, 500 completed calls and a measured score gain between a staff member's first and fifth call within 8 weeks |
 
 ---
 
 ## 5. Mentor round (round 1) criteria: what to show
 
-- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 862 passing tests.
+- **Build depth (50%):** sign up with OTP, add staff, Staff mode with PIN, a practice call, the scorecard, progress and the certificate, the dashboard with CSV export, plans and the minutes meter, and the 864 passing tests.
 - **Live reliability (20%):** run a call with paid keys, then show the same call in keyless mode working on the browser's speech. Show the health endpoint, and the demo businesses that work with no login.
 - **Voice-first flow (15%):** start with "shuru karo", let the customer interrupt, hear the spoken coach feedback, retry and go next by voice, and create a new situation by speaking it as the owner.
 - **User fit for voice (15%):** the Hindi and Hinglish customer on a budget Android phone, a Tamil, Telugu, Marathi, Bengali, Kannada, Punjabi, Gujarati, Malayalam or Odia customer, each trade's starter pack, and the small-business plan prices.

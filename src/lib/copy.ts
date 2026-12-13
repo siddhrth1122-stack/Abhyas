@@ -50,6 +50,7 @@ export const COPY = {
   "call.pttNotice": { hinglish: "Shor zyada hai. Ab button dabaa kar boliye.", hi: "शोर ज़्यादा है। अब बटन दबाकर बोलिए।", en: "Too much noise. Now hold the button while you speak." },
   "call.pttButton": { hinglish: "Dabaa kar boliye", hi: "दबाकर बोलिए", en: "Tap to talk" },
   "call.pttStop": { hinglish: "Rokne ke liye dabaiye", hi: "रोकने के लिए दबाइए", en: "Tap to stop" },
+  "call.switchLang": { hinglish: "Yeh bhasha nahi aati? English mein jaari rakhiye", hi: "यह भाषा नहीं आती? अंग्रेज़ी में जारी रखिए", en: "Don't know this language? Continue in English" },
   "call.end": { hinglish: "End", hi: "End", en: "End" },
   "call.undo": { hinglish: "Yeh nahi bola", hi: "यह नहीं बोला", en: "Yeh nahi bola (I did not say this)" },
   "call.endHint": { hinglish: "Khatam karne ke liye 'call khatam' boliye", hi: "खत्म करने के लिए 'कॉल खत्म' बोलिए", en: "Say 'call khatam' to end" },

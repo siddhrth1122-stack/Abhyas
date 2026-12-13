@@ -302,6 +302,7 @@ function PracticeInner({ restart, customerLang, setCustomerLang }: { restart: ()
         llmGuest={config.features.llmGuest}
         premiumStt={config.features.premiumStt}
         customerLang={config.features.customerLanguages === true ? customerLang : null}
+        onSwitchLang={() => setCustomerLang(null)} // OQ-73: the worker does not know the customer's language
         noHindi={noHindiOn === "call"}
         onLeave={() => router.push(s4Url)}
         onEnded={(call) => {
@@ -472,12 +473,12 @@ const STATUS: Partial<Record<CallState["name"], "call.speaking" | "call.listenin
 };
 
 // S6 Call. A retry after a fatal error starts a new call (machine `error` has no exit, 4.3).
-function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void }) {
+function CallScreen(props: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; onSwitchLang: () => void; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void }) {
   const [run, setRun] = useState(0);
   return <CallRun key={run} {...props} onRestart={() => setRun((n) => n + 1)} />;
 }
 
-function CallRun({ header, lang, wording, situation, persona, llmGuest, premiumStt, customerLang, noHindi, onEnded, onLeave, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void; onRestart: () => void }) {
+function CallRun({ header, lang, wording, situation, persona, llmGuest, premiumStt, customerLang, onSwitchLang, noHindi, onEnded, onLeave, onRestart }: ScreenProps & { llmGuest: boolean; premiumStt: boolean; customerLang: CustomerLang | null; onSwitchLang: () => void; noHindi: boolean; onEnded: (call: EndedCall) => void; onLeave: () => void; onRestart: () => void }) {
   const headphones = useMemo(() => readHeadphones(), []);
   const callId = useMemo(() => `call_${Math.random().toString(36).slice(2, 10)}`, []);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -588,6 +589,11 @@ function CallRun({ header, lang, wording, situation, persona, llmGuest, premiumS
           </span>
         </div>
         <span className="text-small text-ink-2">{t("call.endHint", lang)}</span>
+        {customerLang && !isEnded ? (
+          <button type="button" onClick={onSwitchLang} data-testid="switch-language" className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
+            {t("call.switchLang", lang)}
+          </button>
+        ) : null}
         {state.pushToTalk ? (
           <PushToTalkButton
             label={t(state.pttHeld ? "call.pttStop" : "call.pttButton", lang)}

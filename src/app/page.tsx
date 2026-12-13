@@ -6,6 +6,7 @@ import { Banner } from "@/components/Banner";
 import { BigButton } from "@/components/BigButton";
 import { InstallAppLink } from "@/components/InstallAppLink";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { BackArrow } from "@/components/NavLink";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
 import { TYPE_LABELS } from "@/lib/businessTypes";
 import { callApi, type Me } from "@/lib/client/authApi";
@@ -77,7 +78,8 @@ function Start() {
       {deleted ? <Banner>{t("settings.deleted", lang)}</Banner> : null}
       {demoView ? (
         <>
-          <button type="button" onClick={() => router.push("/")} className="flex min-h-12 items-center self-start text-body text-primary underline underline-offset-4">
+          <button type="button" onClick={() => router.push("/")} className="flex min-h-12 items-center gap-1 self-start text-body text-primary">
+            <BackArrow />
             {t("common.back", lang)}
           </button>
           <h1 className="serif text-title">{t("start.demoTitle", lang)}</h1>

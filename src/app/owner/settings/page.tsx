@@ -106,7 +106,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <PageShell back={phase === "code" ? { onClick: () => setPhase("main") } : { href: "/owner" }}>
+    <PageShell back={phase === "code" ? { onClick: () => setPhase("main") } : { href: "/owner" }} ownerNav>
       {(lang) => {
         if (me.status === "error") {
           return <FullScreenNotice notice={{ kind: "error", message: "error.load", onRetry: me.reload }} lang={lang} onBack={() => router.push("/owner")} />;

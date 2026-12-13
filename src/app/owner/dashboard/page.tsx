@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import { OwnerNav } from "@/components/OwnerNav";
 import { DashboardFilters, type DashboardFilterValues } from "@/components/DashboardFilters";
 import { DashboardTable, type DashboardRow } from "@/components/DashboardTable";
 import { FullScreenNotice } from "@/components/FullScreenNotice";
@@ -72,6 +73,7 @@ export default function DashboardPage() {
   };
 
   return (
+    <>
     <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface">
       <header className="flex items-start justify-between gap-4">
         <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
@@ -112,5 +114,7 @@ export default function DashboardPage() {
         />
       ) : null}
     </main>
+    <OwnerNav lang={lang} />
+    </>
   );
 }

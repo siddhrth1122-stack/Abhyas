@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { OwnerNav } from "@/components/OwnerNav";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { BackArrow, NavLink } from "@/components/NavLink";
 import { ModeBadge, useConfig } from "@/components/ModeBadge";
@@ -14,16 +15,19 @@ export function PageShell({
   back,
   wide = false,
   languageSwitch = false,
+  ownerNav = false,
   children,
 }: {
   back?: { href: string; keepBiz?: boolean } | { onClick: () => void };
   wide?: boolean;
   languageSwitch?: boolean;
+  ownerNav?: boolean; // the owner tab bar and sidebar (design spec section 3)
   children: (lang: Lang) => ReactNode;
 }) {
   const lang = useLang();
   const cfg = useConfig();
   return (
+    <>
     <main
       className={`mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface ${
         wide ? "lg:max-w-[1120px]" : "lg:max-w-[720px]"
@@ -47,5 +51,7 @@ export function PageShell({
       ) : null}
       {children(lang)}
     </main>
+    {ownerNav ? <OwnerNav lang={lang} /> : null}
+    </>
   );
 }

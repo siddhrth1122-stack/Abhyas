@@ -55,6 +55,7 @@ export function FullScreenNotice({ notice, lang, onBack }: { notice: Notice; lan
         {notice.kind === "mic" ? (
           <>
             <h1 className="serif text-title">{t("mic.title", lang)}</h1>
+            <div className="android-only flex flex-col gap-4">
             <h2 className="serif text-heading font-semibold">{t("mic.desktopTitle", lang)}</h2>
             <p className="text-body">{t("mic.desktop1", lang)}</p>
             <p className="text-body">{t("mic.desktop2", lang)}</p>
@@ -64,6 +65,7 @@ export function FullScreenNotice({ notice, lang, onBack }: { notice: Notice; lan
             <p className="text-body">{t("mic.android2", lang)}</p>
             <p className="text-body">{t("mic.android3", lang)}</p>
             <p className="text-body">{t("mic.android4", lang)}</p>
+            </div>
             <BigButton label={t("mic.retry", lang)} onClick={notice.onRetry} />
           </>
         ) : null}

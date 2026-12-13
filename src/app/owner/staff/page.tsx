@@ -88,7 +88,7 @@ export default function StaffListPage() {
   }
 
   return (
-    <PageShell back={{ href: "/owner" }}>
+    <PageShell back={{ href: "/owner" }} ownerNav>
       {(lang) => (
         <>
           <h1 className="serif text-title">{t("staffm.title", lang)}</h1>

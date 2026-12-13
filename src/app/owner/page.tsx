@@ -14,6 +14,7 @@ import { UsageLine } from "@/components/UsageLine";
 import { TYPE_LABELS, wordingFor } from "@/lib/businessTypes";
 import { callApi, pageUrl, useMe } from "@/lib/client/authApi";
 import { t } from "@/lib/copy";
+import { OwnerNav } from "@/components/OwnerNav";
 import { useLang } from "@/lib/lang";
 import type { Situation } from "@/lib/types";
 import { missingVoiceSupport } from "@/lib/voice/support";
@@ -76,6 +77,7 @@ export default function OwnerPage() {
   }
 
   return (
+    <>
     <main className="mx-auto flex max-w-[480px] flex-col gap-4 p-4 lg:max-w-[1120px] lg:p-8 lg:my-0 lg:min-h-screen lg:border-x lg:border-rule lg:bg-surface lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
       <header className="flex items-start justify-between gap-4 lg:col-span-2">
         <span className="serif text-heading font-semibold text-primary">{t("app.name", lang)}</span>
@@ -160,5 +162,7 @@ export default function OwnerPage() {
         <FullScreenNotice notice={notice} lang={lang} onBack={() => setNotice(null)} />
       ) : null}
     </main>
+    <OwnerNav lang={lang} />
+    </>
   );
 }

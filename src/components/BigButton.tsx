@@ -63,7 +63,7 @@ export function BigButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={checked || undefined}
-      className={`flex w-full items-center justify-center gap-3 rounded-full border-2 px-6 text-center ${
+      className={`btn flex w-full items-center justify-center gap-3 rounded-full border-2 px-6 text-center ${
         large ? "min-h-14 py-3 text-heading" : "min-h-12 py-2 text-body"
       } ${
         secondary ? "border-primary bg-transparent text-primary" : "border-primary bg-primary text-white"

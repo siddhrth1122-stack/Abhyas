@@ -46,8 +46,13 @@ export function NavLink({
 // The arrow of the back link (Android: arrow, iOS: chevron; one app uses the arrow).
 export function BackArrow() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.25">
-      <path d="M19 12H5M11 6l-6 6 6 6" />
-    </svg>
+    <>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="android-only h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.25">
+        <path d="M19 12H5M11 6l-6 6 6 6" />
+      </svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="ios-only h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+    </>
   );
 }

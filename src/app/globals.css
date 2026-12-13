@@ -134,3 +134,117 @@ select {
   background: var(--color-call);
   color: var(--color-ink);
 }
+
+/* Owner navigation. Phones: a bottom tab bar; from 1280 px: a left sidebar. */
+.owner-tabs {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 30;
+  display: flex;
+  justify-content: space-around;
+  height: 72px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-rule);
+}
+.owner-side {
+  display: none;
+}
+.owner-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 48px;
+  color: var(--color-ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.owner-tab-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 32px;
+  border-radius: 9999px;
+}
+.owner-tab-active {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.owner-tab-active .owner-tab-pill {
+  background: var(--color-primary-tint);
+}
+body:has(.owner-tabs) main {
+  padding-bottom: 96px;
+}
+@media (min-width: 1280px) {
+  .owner-tabs {
+    display: none;
+  }
+  .owner-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 224px;
+    padding: 80px 12px 0;
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-rule);
+  }
+  .owner-side .owner-tab {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    min-height: 48px;
+    gap: 12px;
+    padding: 0 12px;
+    border-radius: 12px;
+    font-size: 17px;
+  }
+  .owner-side .owner-tab-pill {
+    width: auto;
+    height: auto;
+    background: none !important;
+  }
+  .owner-side .owner-tab-active {
+    background: var(--color-primary-tint);
+  }
+  body:has(.owner-side) main {
+    margin-left: 224px;
+    margin-right: auto;
+    padding-bottom: 32px;
+  }
+}
+
+/* iOS column of the design spec, section 7. */
+html[data-platform="ios"] .btn {
+  border-radius: 12px;
+}
+html[data-platform="ios"] .min-h-12 {
+  min-height: 44px;
+}
+html[data-platform="ios"] .android-only {
+  display: none !important;
+}
+html:not([data-platform="ios"]) .ios-only {
+  display: none !important;
+}
+html[data-platform="ios"] .owner-tabs {
+  height: 56px;
+}
+html[data-platform="ios"] .owner-tab-pill {
+  width: auto;
+  height: auto;
+}
+html[data-platform="ios"] .owner-tab-active .owner-tab-pill {
+  background: none;
+}
+@media (min-width: 1280px) {
+  html[data-platform="ios"] .owner-side .owner-tab {
+    min-height: 44px;
+  }
+}
